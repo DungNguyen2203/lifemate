@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lifemate-starter"
+version = "0.1.0"
+description = "Basic offline LifeMate agent infrastructure, with an explicitly simulated demo"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+lifemate = "lifemate.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
