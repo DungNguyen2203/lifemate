@@ -152,6 +152,13 @@ src/lifemate/
 
 Đọc [CONTRIBUTING.md](CONTRIBUTING.md), [roadmap](docs/roadmap.md), [thiết kế](docs/superpowers/specs/2026-10-26-lifemate-starter-design.md) và [plan](docs/superpowers/plans/2026-10-26-lifemate-starter.md).
 
+## Trạng thái kiểm chứng starter
+
+- Local Windows: **42/42 tests pass** trên Python 3.10 và 3.12; editable install, wheel build, demo và inspect hai split chạy được.
+- SDK integration smoke: một mẫu train, một ToolEnv, không gọi tool hành động; log/hash lấy từ SDK. Không phải kiểm chứng năng lực giải bài.
+- Code đã tự review; chưa có review độc lập.
+- [GitHub Actions](https://github.com/DungNguyen2203/lifemate-starter/actions) đã cấu hình nhưng lần chạy đầu **bị chặn trước mọi step**: “The job was not started because recent account payments have failed or your spending limit needs to be increased.” Chủ tài khoản cần kiểm tra **Settings → Billing & plans** và re-run workflow sau khi giải quyết. Chưa xác nhận CI pass trên Linux/Windows hosted runners. Không cần đổi repo public, bật trả phí hay giảm bảo mật để dùng starter local.
+
 ## 6. Các giới hạn thi đấu phải giữ
 
 - Toàn hệ thống **<6B** tham số; LLM **<5B**; context tối đa **16.384 tokens**.

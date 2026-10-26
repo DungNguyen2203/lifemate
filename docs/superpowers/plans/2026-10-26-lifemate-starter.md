@@ -76,7 +76,9 @@
 - [x] Implement demo fake và CLI; docs tiếng Việt mô tả đúng giới hạn, cách cắm plugins, không public dataset; CI Windows/Linux Python 3.10/3.12.
 - [x] Chạy full suite, demo, inspect local, smoke SDK train một mẫu; scan git filelist/history không có dữ liệu BTC/secrets.
 - [x] Commit; review riêng toàn bộ code/plan/spec; không dùng subagent chưa được yêu cầu.
-- [ ] Đổi nhánh bootstrap thành main; tạo repo private `DungNguyen2203/lifemate-starter`, push; kiểm remote SHA, visibility và CI.
+- [x] Đổi nhánh bootstrap thành main; tạo repo private `DungNguyen2203/lifemate-starter`, push; kiểm remote SHA, visibility và CI.
+
+**Kết quả publication:** Repo private và remote SHA đã xác minh. GitHub Actions bị chặn trước khi chạy bất kỳ step nào do Billing/spending limit tài khoản; chưa có bằng chứng CI pass. Local Python 3.10/3.12 đều 42/42 tests pass. Cần chủ tài khoản giải quyết Billing rồi re-run workflow; không đổi repo public hoặc cài đặt trả phí để né vấn đề.
 
 ## Audit thực hiện
 
