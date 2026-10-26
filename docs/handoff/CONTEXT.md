@@ -1,0 +1,129 @@
+# LifeMate — context bàn giao cho session mới
+
+**Snapshot:** 26/10/2026. Đọc file trên đĩa và Git trước khi làm; snapshot không thay thế trạng thái hiện tại.
+
+## 1. Người dùng muốn gì?
+
+- Tiếp tục dự án LifeMate từ starter đến lời giải offline end-to-end thật.
+- Chia nhỏ theo phase; không dồn nhiều subsystem vào một phase/session.
+- Mỗi session làm một phase, kiểm thử, ghi evidence và tạo prompt để session tiếp theo làm tiếp.
+- Nhóm có **4 người**. README dùng chung, không cá nhân hóa theo máy hoặc cố định nhóm hai người. Cụm “hai người bắt đầu cộng tác” đã được bỏ; cảnh báo demo giả lập vẫn giữ.
+- Người dùng yêu cầu đặt dataset trong workspace repository; dữ liệu đã xuất hiện tại root mới trong lúc bàn giao. **Đặt dữ liệu trong folder local không có nghĩa commit dataset lên GitHub.**
+
+## 2. Repo và baseline
+
+- Workspace hiện tại: `E:\LifeMate`.
+- Remote: `https://github.com/DungNguyen2203/lifemate-starter` (**private**).
+- Branch khi bắt đầu viết handoff: `main`.
+- Baseline source/docs đã publish trước handoff: `a6ae0748ecccf48143675e1b34a264a820a6d11f`.
+- Commit này đã chứa starter + README portable. Sau khi thêm handoff, HEAD có thể mới hơn: luôn `git log`/`git status`, không reset về SHA baseline.
+- Python virtualenv đã có tại `.venv`; core Python >=3.10, chỉ stdlib. `pyproject.toml` có setuptools để đóng gói, chưa có ML dependencies.
+- Kiểm baseline trong phiên bàn giao: **42/42 unittest pass trên Python virtualenv hiện tại**, CLI help hoạt động. Trước đó cả Python 3.10 và 3.12 local đã pass; không coi đó là kiểm mới của session tương lai.
+- CI có workflow 4 jobs Linux/Windows × Python 3.10/3.12. Lần kiểm trước báo Billing/spending limit, jobs bị chặn trước steps (run `40344555938`), không phải test code fail. Chưa xác minh tài khoản đã được xử lý; không thay Billing hoặc visibility để né vấn đề.
+
+Lệnh baseline:
+
+```powershell
+Set-Location E:\LifeMate
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+.\.venv\Scripts\python.exe -m lifemate --help
+git status --short
+git log -3 --oneline
+```
+
+## 3. Dataset: đã làm và chưa làm
+
+**Quan sát khi viết handoff:**
+
+- Đầu phiên root cũ còn có, root mới chưa có; trong lần kiểm cuối, `E:\LifeMate\dataset\train+public_test` **đã tồn tại**, root cũ `E:\dataset\train+public_test` không còn được quan sát thấy.
+- Đã đọc README/VERSION tại root mới và chạy CLI inspect: train 1545/46 apps/147 tools, public 634/36 apps/122 tools, schema 2.7.0, không mở môi trường.
+- Trợ lý không thực hiện move/copy/delete dataset; chỉ ghi nhận thay đổi và kiểm allowed inputs. Session mới vẫn phải xác minh lại root hiện tại.
+- `.gitignore` đã có `dataset/`, `data/`, các split, `**/*_environment/`, `**/zaic_tools/`, audio/JSONL/weights/outputs/secrets. `git check-ignore` đã xác nhận các path dataset dự kiến bị ignore.
+- Dataset gói đã kiểm tra: release **v3.2.0**, catalog **2.7.0**, **1.545 train**, **634 public**; chưa có private trong lần kiểm trước. Nếu version khác, đọc evidence thật, không ép counts cũ.
+- WAV đã kiểm header trước đây: 16 kHz/mono/16-bit PCM, tổng 6.969 file kể cả user history. Không có đánh giá ASR thật từ thống kê header.
+- Catalog train 46 apps/147 tools, public 36 apps/122 tools (bao gồm sys). Public có 11 apps/34 tool names ngoài train catalog; cần schema-driven, không hard-code theo tập train.
+
+Với layout đã quan sát ở root mới:
+
+```powershell
+$env:LIFEMATE_DATA_ROOT = (Resolve-Path '.\dataset\train+public_test').Path
+.\.venv\Scripts\python.exe -m lifemate inspect `
+  --data-root "$env:LIFEMATE_DATA_ROOT" --split train
+.\.venv\Scripts\python.exe -m lifemate inspect `
+  --data-root "$env:LIFEMATE_DATA_ROOT" --split public_test
+```
+
+CLI **không tự đọc `.env` hoặc biến `LIFEMATE_DATA_ROOT`**. Phải truyền `--data-root`; biến chỉ giúp viết lệnh. `Dataset(root, split)` đã nhận root bất kỳ hợp lệ; chuyển folder không đòi viết lại adapter.
+
+Không dùng `Get-ChildItem -Recurse`, search toàn dataset, zip/tar cả repo, Docker build hoặc upload artifacts mà chưa loại dữ liệu hạn chế. Không đọc/copy/parse file dưới `*_environment/` để “kiểm tra nhanh”. Có thể đọc README/VERSION/manifest/catalog, audio được phép và mã SDK; state chỉ do SDK chính thức tự nạp.
+
+### Những việc local còn thiếu và file ngoài phạm vi
+
+- `.dockerignore` và `.env.example` **chưa tồn tại** khi kiểm cuối. P00 vẫn pending vì chưa hoàn tất các guard/setup artifact; không đánh dấu complete chỉ vì root/inspect đã kiểm được.
+- Working tree có `.agents/` và `docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md` do thay đổi bên ngoài phần handoff, đang untracked khi snapshot. Trợ lý không tạo/sửa/xóa hoặc stage các mục này. Giữ nguyên công việc của người dùng/thành viên khác; không `git add .` hoặc `git clean` để xử lý.
+- File phân tích đề bài trên có thể đọc thêm nếu cần, nhưng handoff không phụ thuộc việc file đó đã được Git theo dõi.
+
+## 4. Code hiện có: tiếp tục, không viết lại
+
+| File | Chức năng và giới hạn |
+|---|---|
+| `src/lifemate/contracts.py` | Dataclasses `Sample`, `ToolCall`, `Request`, `Observation`; Protocols `Transcriber`, `Planner`, `Environment`. Docstring cũ còn nhắc two contributors, không phải giới hạn kỹ thuật hoặc thông tin team hiện tại. |
+| `data.py` | `Dataset(root, split).load_samples()`/`.load_catalog()`. Input sạch, không trả label/audio_text; user history audio thành Path; không scan environment. |
+| `catalog.py` | `tools_for_sample(catalog, context)` lọc đúng installed tool names + `sys.ask_missing_info`, giữ extensions. |
+| `agent.py` | `build_request` ASR các user history rồi audio cuối; `run_sample` loop validate → call → observations, lấy SDK log/hash. Mặc định 8 quyết định, 30s **cooperative**, chưa hard preemption. |
+| `runtime.py` | `ToolEnvFactory(dataset)(sample_id)` import SDK đúng split, từ chối cache sai; nhớ IDs đã tạo trong factory. Một factory/run, không tạo factory mới để reset; synchronous adapter, không coi là sandbox hoặc thread-safe global enforcement. |
+| `submission.py` | UTF-8 JSONL strict types/duplicate IDs/coverage/hash hex64, no overwrite; pass `forbidden_root=dataset.root`. Không replay, không chấm điểm, không chứng minh hash đúng. |
+| `demo.py` | Scripted transcriber/planner/toy memory environment, 3 kịch bản tự tạo. **Không phải ASR/LLM thật hoặc SDK/hash BTC.** |
+| `cli.py` | Chỉ `demo`, `inspect`, `validate`; chưa `infer`, `train`, `score`. |
+| `tests/` | 42 tests với fixtures tự tạo và SDK double; không dataset/GPU required. |
+
+API phải giữ hoặc đổi có kế hoạch/tests:
+
+```text
+Transcriber.transcribe(audio: Path) -> str
+Planner.next_call(request: Request, tools: list[dict], observations: list[Observation]) -> ToolCall | None
+ToolEnvFactory(dataset)(sample_id: str) -> Environment
+run_sample(sample, catalog, transcriber, planner, env_factory,
+           *, max_steps=8, budget_seconds=30.0, clock=time.monotonic) -> dict
+write_submission(path, rows, *, forbidden_root=None) -> None
+validate_submission(path, expected_ids) -> list[dict]
+```
+
+`Request` chứa `sample_id`, `text`, `context`, `history`. `Observation` chứa `call`, `result`, `executed`; validation không thực thi có `executed=False`. `None` là stop, không tự khẳng định tác vụ thành công. `ok:true, done:false` phải được planner xử lý như no-op, không phải thành công mặc định.
+
+## 5. Những gì CHƯA được thực hiện
+
+- Chưa chọn/download ASR hoặc LLM, chưa cài ML stack, chưa code plugin model thật.
+- Chưa có GPU inventory/khả năng A30 local, model parameter manifest, token-budget prompt, training/holdout pipeline hoặc WER/dev task score.
+- Chưa batch inference, checkpoint/resume, hard timeout worker, real infer CLI.
+- Chưa có scorer đầy đủ được kiểm chứng, Docker contract/image/offline container test, public/private inference hoặc portal submission.
+- SDK smoke trước đây chỉ một train ToolEnv, zero calls, log/hash từ SDK. **Không dùng evidence đó để gọi là agent giải đúng một mẫu.**
+
+## 6. Luật không được quên
+
+- Không đọc/copy/parse `*_environment/`; không full-state shortcut vào planner.
+- Đúng một ToolEnv/mẫu/run; không clone/reset để thử trajectories hoặc replay gold.
+- History đã áp dụng vào initial environment; không chạy lại, không chép history calls vào log lượt cuối.
+- Train `audio_text` và `label` là gold cho phát triển, không được lọt vào input inference/holdout test. Nếu cần đọc gold để train/evaluate, tạo reader train-only riêng; không sửa `Dataset.load_samples()` để trả nhãn cho agent.
+- Public/private không được gán nhãn bằng tay hay external model để train/tune.
+- Runtime/canonical hash khác nhau theo split; đổi split phải dùng SDK tương ứng, tránh module cache.
+- `sys.ask_missing_info` arguments là `tool_name` và `params`; `x-one-of` yêu cầu ít nhất một nhóm; `x-ref` không được bịa ID.
+- Tool đặt xe local là `ride_hailing.book`, bắt buộc `pickup/dropoff/vehicle`; không copy `ride.book` với `from/to` từ ví dụ Description.
+- Mọi executed calls, cả rejected calls, lấy từ SDK log; `state_hash` lấy qua SDK. `label.final_state` chỉ chứa app thay đổi, không phải full state để hash gold.
+- Tổng <6B, LLM <5B, context ≤16,384, offline và 30s/mẫu theo phần cứng BTC; model/data public đúng điều kiện phát hành trước 26/10/2026 và license.
+- State hash mismatch hoặc M=0 → 0 khi gold không rỗng; tool matching one-to-one, fuzzy token-F1 >0.6 sau lowercase/NFC; gold rỗng chỉ đúng khi submitted calls rỗng. Không có scorer chuẩn thì ghi rõ proxy/giới hạn.
+
+## 7. Tài liệu cần đọc và thứ tự
+
+1. File này, [phase status](PHASE_STATUS.md) và [prompt tiếp tục](PROMPT_NEXT_SESSION.md).
+2. [Scope end-to-end](../superpowers/specs/2026-10-26-lifemate-end-to-end-scope.md).
+3. [Roadmap P00–P29](../superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md) và [phase template](PHASE_TEMPLATE.md).
+4. README, CONTRIBUTING, code/tests liên quan phase.
+5. `docs/implementation-log.md` và starter plan/spec để hiểu lịch sử, không coi non-goals cũ là lệnh cấm mở rộng dự án sau yêu cầu mới.
+6. README/VERSION/README SDK trong gói dữ liệu tại root thực tế, không mở state files.
+
+Không cần đọc memory của agent hoặc các project khác để tiếp tục. Source luật ưu tiên [portal BTC](https://challenge.zalo.ai/portal/lifemate); phải kiểm nguồn mới khi model/Docker/rules thay đổi.
+
+## 8. Việc đầu tiên của session mới
+
+**Chỉ P00** nếu người dùng chưa chỉ định phase khác. Root mới đã kiểm được ở snapshot, nhưng vẫn cần chốt cấu hình local và Git/build boundary (đặc biệt `.dockerignore`/`.env.example` còn thiếu), baseline tests rồi tạo báo cáo P00. Nếu root thay đổi/không còn có, hỏi đúng đường dẫn; không tự suy đã xong, không tải model để “làm tiếp trong lúc chờ”. Không tạo tracking goal, subagents, worktrees, remote mới hoặc bắt đầu tính phí chỉ vì đọc handoff; theo quyền người dùng cấp trong session đó.

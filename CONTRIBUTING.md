@@ -12,7 +12,7 @@ cd lifemate-starter
 git switch -c feat/ten-hang-muc  # chọn nhánh tương ứng với phần việc
 ```
 
-Cài môi trường và chạy tests theo README. Dataset tải riêng theo quyền đội thi, không nằm trong repo.
+Cài môi trường và chạy tests theo README. Dataset tải riêng theo quyền đội thi, không được Git theo dõi. Có thể đặt dữ liệu local trong `dataset/` đã được ignore; không đưa vào commit, Docker build context hoặc artifact chia sẻ.
 
 ## Làm việc bằng nhánh và Pull Request
 

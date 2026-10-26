@@ -71,7 +71,7 @@ Nếu output đã tồn tại, chọn tên file khác. Writer cố ý không ghi
 
 ## 2. Chuẩn bị dữ liệu
 
-Tải và giải nén dữ liệu theo hướng dẫn của BTC. Giữ dữ liệu **bên ngoài repository**. Ví dụ bố trí hai thư mục cạnh nhau:
+Tải và giải nén dữ liệu theo hướng dẫn của BTC. Giữ dữ liệu **ngoài Git**: có thể đặt bên ngoài thư mục mã nguồn hoặc trong `dataset/` local đã được `.gitignore` bỏ qua. Đặt dataset trong workspace **không có nghĩa** được commit/push dữ liệu. Ví dụ bố trí hai thư mục cạnh nhau:
 
 ```text
 workspace/
@@ -111,6 +111,14 @@ export LIFEMATE_DATA_ROOT="$(cd ../lifemate-data && pwd)"
 ```
 
 `LIFEMATE_DATA_ROOT` là biến tiện dụng cho shell và ví dụ Python; CLI vẫn nhận đường dẫn qua `--data-root`, không tự đọc biến này.
+
+Nếu đặt gói dữ liệu trong workspace tại `dataset/train+public_test/`, dùng root đó thay cho `../lifemate-data`, ví dụ PowerShell:
+
+```powershell
+$env:LIFEMATE_DATA_ROOT = (Resolve-Path "./dataset/train+public_test").Path
+```
+
+Xác minh thư mục này trực tiếp chứa các split trước khi chạy. Không chuyển dữ liệu chỉ để khớp ví dụ; chọn đúng root thực tế. Khi có dataset trong workspace, phải loại khỏi Docker/package/archive context; không build hoặc đóng gói toàn thư mục trước khi kiểm tra biên an toàn.
 
 Gói v3.2.0 đã được kiểm tra có catalog schema 2.7.0, **1.545 mẫu train** và **634 mẫu public test**. Số lượng/phiên bản có thể thay đổi theo bản phát hành; luôn lấy ID từ manifest thay vì hard-code.
 
@@ -270,6 +278,10 @@ git push -u origin feat/ten-hang-muc
 ```
 
 Xem thêm [CONTRIBUTING.md](CONTRIBUTING.md), [roadmap](docs/roadmap.md), [thiết kế starter](docs/superpowers/specs/2026-10-26-lifemate-starter-design.md) và [plan triển khai starter](docs/superpowers/plans/2026-10-26-lifemate-starter.md). Thiết kế/plan ghi lại phạm vi của lần khởi tạo; roadmap là backlog phát triển tiếp theo.
+
+### Tiếp tục theo từng phase
+
+Để chuyển việc sang session mới, đọc [context bàn giao](docs/handoff/CONTEXT.md), [roadmap theo phase](docs/superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md), [trạng thái phase](docs/handoff/PHASE_STATUS.md) và sao chép [prompt mở session](docs/handoff/PROMPT_NEXT_SESSION.md). Mặc định session mới chỉ làm **P00**; mỗi phase có một đầu ra chính và kết thúc bằng báo cáo/prompt cho phase tiếp theo. Không chạy toàn bộ roadmap trong một phiên hoặc viết lại starter từ đầu.
 
 ### Kiểm thử và CI
 
