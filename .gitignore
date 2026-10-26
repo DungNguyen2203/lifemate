@@ -1,0 +1,43 @@
+# Restricted competition assets: never commit these, even to a private repo.
+data/
+dataset/
+train/
+public_test/
+private_test/
+**/*_environment/
+**/zaic_tools/
+*.jsonl
+*.wav
+*.mp3
+*.flac
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+models/
+weights/
+result/
+outputs/
+logs/
+# Local configuration / credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Python and tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.coverage
+.pytest_cache/
+.ruff_cache/
+.superpowers/
+.worktrees/
+.vscode/
+.idea/
+.DS_Store

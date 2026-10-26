@@ -1,0 +1,9 @@
+# Execution ledger — LifeMate starter
+
+Plan: `docs/superpowers/plans/2026-10-26-lifemate-starter.md`.
+
+- Scope approved: user accepted basic fake ASR/planner starter + private new repo, then requested continue.
+- Workspace: fresh `E:\LifeMate`, branch `bootstrap/starter`; no existing project or shared main. No additional worktree needed in this user-selected fresh workspace.
+- Pre-flight: Task 1 Sample/catalog → Task 2 Request/loop → Task 3 Environment/JSONL → Task 4 CLI; interfaces agree.
+- Ruling: execute directly and self-review, no subagents — operator has not authorized delegation. Costs: no independent fresh reviewer.
+- Ruling: no full solution inference CLI until real ASR/planner exists — avoids representing empty calls as successful baseline. Costs: collaborators must wire their model plugins before running competition inference.
