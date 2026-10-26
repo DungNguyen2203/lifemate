@@ -10,6 +10,19 @@ from .data import require_safe_path
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 
 
+def _check_json_types(value) -> None:
+    if isinstance(value, dict):
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("JSON object keys must be strings")
+        for item in value.values():
+            _check_json_types(item)
+    elif isinstance(value, list):
+        for item in value:
+            _check_json_types(item)
+    elif value is not None and not isinstance(value, (str, int, float, bool)):
+        raise ValueError("value is not a JSON type")
+
+
 def _check_row(row: dict) -> None:
     if not isinstance(row, dict) or set(row) != {"id", "tool_calls", "state_hash"}:
         raise ValueError("each row must contain exactly id, tool_calls, state_hash")
@@ -26,7 +39,8 @@ def _check_row(row: dict) -> None:
             raise ValueError("each tool call needs a nonempty name and object arguments")
     try:
         json.dumps(row, ensure_ascii=False, allow_nan=False)
-    except (ValueError, TypeError):
+        _check_json_types(row)
+    except (ValueError, TypeError, RecursionError):
         raise ValueError("row contains non-JSON or nonfinite values") from None
 
 

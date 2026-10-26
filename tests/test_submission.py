@@ -51,6 +51,17 @@ class SubmissionTests(unittest.TestCase):
                 write_submission(self.path, [item])
             self.assertFalse(self.path.exists())
 
+    def test_nested_nonstring_keys_and_python_only_values_rejected(self):
+        from lifemate.submission import write_submission
+        for index, args in enumerate(({"nested": {1: "first", "1": "collision"}}, {"nested": (1, 2)})):
+            with self.subTest(args=args):
+                path = self.root / f"invalid-{index}.jsonl"
+                item = row()
+                item["tool_calls"] = [{"name": "lamp.set", "arguments": args}]
+                with self.assertRaisesRegex(ValueError, "JSON"):
+                    write_submission(path, [item])
+                self.assertFalse(path.exists())
+
     def test_duplicate_ids_rejected(self):
         from lifemate.submission import write_submission
         with self.assertRaisesRegex(ValueError, "duplicate"):
