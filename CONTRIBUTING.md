@@ -1,0 +1,44 @@
+# Cùng phát triển LifeMate
+
+## Tham gia repo private
+
+Chủ repo vào **Settings → Collaborators → Add people**, nhập GitHub username của bạn cùng đội. Chưa có username nên starter không tự gửi lời mời cho ai. Không tạo token hoặc chia sẻ mật khẩu để cùng dùng một tài khoản.
+
+Sau khi chấp nhận lời mời:
+
+```bash
+git clone https://github.com/DungNguyen2203/lifemate-starter.git
+cd lifemate-starter
+git switch -c feat/asr-history  # hoặc feat/planner
+```
+
+Cài môi trường và chạy tests theo README. Dataset tải riêng theo quyền đội thi, không nằm trong repo.
+
+## Làm việc bằng nhánh và Pull Request
+
+1. Mỗi người dùng nhánh riêng; tránh cùng sửa contracts.py mà chưa thống nhất.
+2. Viết test trên dữ liệu tự tạo, chạy RED trước khi implement, rồi full suite GREEN.
+3. Review staged files: không dataset/SDK BTC/weights/output/secrets.
+4. Commit thay đổi nhỏ, mô tả rõ phạm vi và giới hạn.
+5. `git push -u origin <ten-nhanh>`, tạo Pull Request vào `main`.
+6. Người còn lại review API, test và luật cuộc thi; chỉ merge khi CI xanh.
+7. Sau merge, `git switch main && git pull --ff-only`, rồi tạo nhánh tiếp theo.
+
+CI không được cấp dataset/credentials. Tests phải chạy với fixture tự tạo và offline. Không thêm API keys hoặc dữ liệu BTC vào GitHub Actions artifacts.
+
+## Quy tắc dữ liệu
+
+- Không đọc/copy/parse `*_environment/` trong solution; chỉ `zaic_tools` được tải riêng tự nạp.
+- Không reset ToolEnv để thử nhiều nhánh; giữ log cả call lỗi.
+- Không gán nhãn public/private để train/tune, không commit output dự đoán vào repo.
+- Không commit nguyên catalog, manifest, README SDK hoặc source SDK của BTC.
+- Không đẩy trọng số; ghi rõ nguồn/license/release date/parameter count khi lựa chọn model.
+- Demo/test tự tạo không được quảng bá như điểm chính thức hoặc baseline audio thật.
+
+## Checklist Pull Request
+
+- [ ] Tests đầy đủ và full suite chạy pass.
+- [ ] README hoặc contracts được cập nhật nếu API đổi.
+- [ ] Không leak labels/transcripts vào inference.
+- [ ] Không thêm dữ liệu/SDK/weights/secrets.
+- [ ] Ghi rõ hiệu năng đã đo hoặc phần chưa đo, không khẳng định vượt giới hạn khi chưa benchmark.
