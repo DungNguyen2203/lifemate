@@ -8,3 +8,4 @@ Plan: `docs/superpowers/plans/2026-10-26-lifemate-starter.md`.
 - Ruling: execute directly and self-review, no subagents — operator has not authorized delegation. Costs: no independent fresh reviewer.
 - Ruling: no full solution inference CLI until real ASR/planner exists — avoids representing empty calls as successful baseline. Costs: collaborators must wire their model plugins before running competition inference.
 - Task 1: RED 12 tests (missing lifemate modules); GREEN 12/12 including symlink escape. Safe input and installed-tool resolver implemented; no dataset files copied.
+- Task 2: RED 11 agent tests (agent module absent); GREEN full suite 23/23. One-environment loop, ordered real observations, validation distinction, history ASR, permission and cooperative budget guards covered. No strict model preemption claimed.
