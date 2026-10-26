@@ -9,3 +9,4 @@ Plan: `docs/superpowers/plans/2026-10-26-lifemate-starter.md`.
 - Ruling: no full solution inference CLI until real ASR/planner exists — avoids representing empty calls as successful baseline. Costs: collaborators must wire their model plugins before running competition inference.
 - Task 1: RED 12 tests (missing lifemate modules); GREEN 12/12 including symlink escape. Safe input and installed-tool resolver implemented; no dataset files copied.
 - Task 2: RED 11 agent tests (agent module absent); GREEN full suite 23/23. One-environment loop, ordered real observations, validation distinction, history ASR, permission and cooperative budget guards covered. No strict model preemption claimed.
+- Task 3: RED runtime/submission modules absent; GREEN full suite 36/36. Fake external SDK import integration, wrong-split cache and one-session guards; strict JSONL, ID coverage, no-overwrite and restricted paths covered. No official environment files inspected.
