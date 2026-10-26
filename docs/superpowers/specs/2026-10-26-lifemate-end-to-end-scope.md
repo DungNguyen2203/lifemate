@@ -6,6 +6,10 @@ Người dùng muốn đưa dataset vào thư mục workspace local, phát tri�
 
 Đây là **phạm vi/định hướng và tài liệu bàn giao**, không phải bằng chứng đã code lời giải hoàn chỉnh. Lựa chọn ASR/LLM/backend, quyền sử dụng weights, phần cứng và hợp đồng Docker chưa được chốt; từng quyết định phải được kiểm chứng tại phase tương ứng. Không lấy tài liệu này làm giấy phép để tự đoán model, tạo số đo hoặc đánh dấu tất cả phase hoàn tất.
 
+## Bổ sung quyền và routing công cụ/HPC
+
+Sau handoff đầu tiên, người dùng cho phép cài toàn bộ công cụ hợp lệ cần thiết theo phase, Docker application/data nặng ưu tiên ổ E, và yêu cầu dùng `.agents` cho code/train trên server trường. [AUTHORIZATION.md](../../handoff/AUTHORIZATION.md) quy định chi tiết; `AGENTS.md` root là entry point mới. Không phải quyền reboot/phí/dọn dữ liệu hoặc bypass Slurm/site policy. Các phase P01.a (local tools) và P01.b (HPC preflight) tách riêng, chưa thực hiện. Audit quyền này không tự cài Docker hoặc submit training.
+
 ## Mục tiêu
 
 Xây dựng pipeline offline: audio cuối và user history → ASR → context/schema → planner theo từng bước → SDK đúng split → đầy đủ tool calls và state hash → UTF-8 submission JSONL. Có dev evaluation hợp lệ, giới hạn tài nguyên, khả năng tái lập, batch inference và Docker theo hướng dẫn BTC.

@@ -10,12 +10,12 @@ Tạo `docs/superpowers/plans/YYYY-MM-DD-lifemate-Pxx.md` theo skill writing-pla
 - **Status:** planned; cần user decision nào trước implementation.
 - **Scope/spec:** phase trong roadmap + quyết định model/API đã được xác minh.
 - **Không làm:** liệt kê các phase bên cạnh không được kéo vào.
-- **Dependencies:** report/commit/artifact nào phải có thật, source nào phải đọc.
+- **Dependencies:** report/commit/artifact nào phải có thật, source nào phải đọc. Đọc root AGENTS.md/AUTHORIZATION.md; với HPC đọc full canonical skill/policy trước commands.
 - **Files:** tên file tạo/sửa/test chính xác; một writer mỗi file/workspace.
 - **Interfaces:** tên/signature/types đầu vào/đầu ra cho phase sau, giá trị config đã chốt.
 - **Tests:** tên testcase và assertions cụ thể, kể cả failure/boundary cases; fixture tự tạo không chứa dữ liệu BTC.
 - **Integration gate:** câu lệnh thực và output được coi đạt; phần nào cần GPU/SDK/model/Docker thật.
-- **Evidence:** local artifacts ignored, không secrets/raw labels vào public logs.
+- **Evidence:** local artifacts ignored, không secrets/raw labels vào public logs. Tool installs phải ghi source/version/application/data/cache paths (local ưu tiên E); HPC cần actual Slurm/account/quota/storage evidence, metadata checker không thay thực tế.
 - **TDD steps:** write failing test → run/confirm RED → minimal implementation → GREEN full suite → review/commit. Config/research phase dùng evidence thích hợp, không tạo test chỉ kiểm một câu văn có tồn tại.
 - **Stop:** cuối phase, tạo report/prompt; không tự sang phase sau.
 
@@ -50,6 +50,8 @@ complete | in-progress | blocked | skipped-with-reason
 ## Dữ liệu và tài nguyên
 - Root/release đã quan sát (không đoán đã chuyển): ...
 - Model/tokenizer/SDK/config revisions và fingerprints nếu liên quan: ...
+- Tools đã cài/source/version và actual install/data/cache paths; reboot/UAC còn cần: ...
+- Với HPC: full policy loaded, target/account scope, allocation/job ID, quota/queue/Datastore evidence; chưa biết thì blocked, không dùng synthetic IDs: ...
 - Restricted outputs: đường dẫn local, không đính kèm payload vào Git.
 - Xác nhận không có dataset/SDK/weights/secrets được tracked/staged.
 

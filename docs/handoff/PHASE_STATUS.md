@@ -8,6 +8,8 @@
 - Kiểm lại trong phiên handoff: **42/42 tests pass**, CLI help hoạt động; không model/code mới được thêm.
 - Dataset: đã xuất hiện tại `E:\LifeMate\dataset\train+public_test` trong lúc bàn giao; root cũ không còn quan sát thấy. README/VERSION và inspect tại root mới đã xác minh release v3.2.0, train 1545/public 634. Trợ lý không move/copy/delete. Cần kiểm lại nếu path/version thay đổi; `.dockerignore`/`.env.example` còn thiếu nên P00 chưa hoàn tất.
 - CI: lần quan sát trước bị account Billing chặn trước steps; chưa được coi đã sửa.
+- Bổ sung quyền mới: được cài công cụ cần thiết; Docker application/data nặng ưu tiên E, xem [AUTHORIZATION.md](AUTHORIZATION.md). Docker chưa cài trong snapshot audit; WSL package 2.6.3.0 đã quan sát, nhưng daemon Docker/prerequisites đầy đủ chưa được kiểm chứng.
+- `.agents` đã được yêu cầu sử dụng cho code/UIT HPC training. Root `AGENTS.md` bổ sung routing LifeMate; imported policy giữ nguyên, chưa remote login/submit job. P01.a/P01.b tách riêng khỏi P00.
 
 ## Quy ước
 
@@ -18,7 +20,9 @@ Không đổi `pending` thành `complete` chỉ vì có kế hoạch, stub, file
 | Phase | Status | Report / commit / evidence |
 |---|---|---|
 | P00 | pending | Root mới/inspect đã kiểm được; còn thiếu local setup/build guards và report phase. |
-| P01 | pending | Chưa inventory GPU/RAM/disk cho ML. |
+| P01 | pending | Chưa inventory GPU/RAM/disk đầy đủ cho ML. |
+| P01.a | pending | Cài tools đã được cho phép; Docker chưa cài, application/data ưu tiên E. |
+| P01.b | pending | Chưa xác nhận account/VPN/quota/live allocation server trường. |
 | P02 | pending | Chưa có train/holdout split. |
 | P03 | pending | Chưa chọn ASR. |
 | P04 | pending | Chưa chọn LLM/backend; chưa model manifest. |

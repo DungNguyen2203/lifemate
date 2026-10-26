@@ -10,6 +10,14 @@
 - Nhóm có **4 người**. README dùng chung, không cá nhân hóa theo máy hoặc cố định nhóm hai người. Cụm “hai người bắt đầu cộng tác” đã được bỏ; cảnh báo demo giả lập vẫn giữ.
 - Người dùng yêu cầu đặt dataset trong workspace repository; dữ liệu đã xuất hiện tại root mới trong lúc bàn giao. **Đặt dữ liệu trong folder local không có nghĩa commit dataset lên GitHub.**
 
+### Quyền cài công cụ và server trường — cập nhật mới
+
+Người dùng đã cho phép cài các công cụ cần thiết để hoàn thành dự án. Đọc [AUTHORIZATION.md](AUTHORIZATION.md) và `AGENTS.md` tại root: cài dependency đúng phase, official source/license; Docker application và WSL/image data nặng ưu tiên E. Không cần hỏi lại quyền cài package chung, nhưng UAC/reboot/BIOS/driver/chi phí vẫn cần phối hợp.
+
+`.agents` được người dùng bổ sung để hướng dẫn code/train trên UIT HPC. Bộ import mang nguồn CARLA: phải phân biệt Slurm/storage/quota policy áp dụng chung với CARLA renderer blocker không áp dụng tự động cho CUDA ML. Trước HPC planning/commands, đọc đầy đủ canonical HPC skill và UIT policy; thiếu thì fail-closed. Chưa có issued account/target/quota/allocation được xác nhận, chưa SSH/submit/training trong phiên audit.
+
+Docker CLI chưa có trên PATH và chưa thấy Desktop ở các vị trí thông dụng đã kiểm. WSL package 2.6.3.0/kernel 6.6.87.2-1 đã được quan sát, default2, shell không elevated; không coi đó là đã cài Docker hoặc đủ mọi prerequisites. Tool setup và HPC preflight là P01.a/P01.b, **không làm chung P00**.
+
 ## 2. Repo và baseline
 
 - Workspace hiện tại: `E:\LifeMate`.
@@ -62,6 +70,7 @@ Không dùng `Get-ChildItem -Recurse`, search toàn dataset, zip/tar cả repo, 
 - `.dockerignore` và `.env.example` **chưa tồn tại** khi kiểm cuối. P00 vẫn pending vì chưa hoàn tất các guard/setup artifact; không đánh dấu complete chỉ vì root/inspect đã kiểm được.
 - Working tree có `.agents/` và `docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md` do thay đổi bên ngoài phần handoff, đang untracked khi snapshot. Trợ lý không tạo/sửa/xóa hoặc stage các mục này. Giữ nguyên công việc của người dùng/thành viên khác; không `git add .` hoặc `git clean` để xử lý.
 - File phân tích đề bài trên có thể đọc thêm nếu cần, nhưng handoff không phụ thuộc việc file đó đã được Git theo dõi.
+- Sau yêu cầu dùng `.agents`, `AGENTS.md` root được bổ sung làm routing LifeMate. Các file import `.agents` vẫn giữ nguyên local/untracked; một clone khác có thể không có policy, phải cấp qua kênh nội bộ hợp lệ trước HPC, không giả rằng policy/discovery đã được cài. Không tự push internal source/images của trường.
 
 ## 4. Code hiện có: tiếp tục, không viết lại
 
@@ -115,7 +124,7 @@ validate_submission(path, expected_ids) -> list[dict]
 
 ## 7. Tài liệu cần đọc và thứ tự
 
-1. File này, [phase status](PHASE_STATUS.md) và [prompt tiếp tục](PROMPT_NEXT_SESSION.md).
+1. `AGENTS.md` ở root, [AUTHORIZATION.md](AUTHORIZATION.md), [audit quyền/routing](FINAL_AUDIT.md), file này, [phase status](PHASE_STATUS.md) và [prompt tiếp tục](PROMPT_NEXT_SESSION.md).
 2. [Scope end-to-end](../superpowers/specs/2026-10-26-lifemate-end-to-end-scope.md).
 3. [Roadmap P00–P29](../superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md) và [phase template](PHASE_TEMPLATE.md).
 4. README, CONTRIBUTING, code/tests liên quan phase.
@@ -126,4 +135,4 @@ Không cần đọc memory của agent hoặc các project khác để tiếp t�
 
 ## 8. Việc đầu tiên của session mới
 
-**Chỉ P00** nếu người dùng chưa chỉ định phase khác. Root mới đã kiểm được ở snapshot, nhưng vẫn cần chốt cấu hình local và Git/build boundary (đặc biệt `.dockerignore`/`.env.example` còn thiếu), baseline tests rồi tạo báo cáo P00. Nếu root thay đổi/không còn có, hỏi đúng đường dẫn; không tự suy đã xong, không tải model để “làm tiếp trong lúc chờ”. Không tạo tracking goal, subagents, worktrees, remote mới hoặc bắt đầu tính phí chỉ vì đọc handoff; theo quyền người dùng cấp trong session đó.
+**Chỉ P00** nếu người dùng chưa chỉ định phase khác. Root mới đã kiểm được ở snapshot, nhưng vẫn cần chốt cấu hình local và Git/build boundary (đặc biệt `.dockerignore`/`.env.example` còn thiếu), baseline tests rồi tạo báo cáo P00. Quyền cài tools đã có nhưng thực hiện ở đúng phase cần chúng; chưa cài Docker hoặc truy cập trường trong P00. Nếu root thay đổi/không còn có, hỏi đúng đường dẫn; không tự suy đã xong, không tải model để “làm tiếp trong lúc chờ”. Không tạo tracking goal, subagents, worktrees, remote mới hoặc bắt đầu tính phí chỉ vì đọc handoff; theo quyền người dùng cấp trong session đó.

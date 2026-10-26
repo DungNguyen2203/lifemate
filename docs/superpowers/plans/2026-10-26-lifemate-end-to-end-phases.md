@@ -10,7 +10,7 @@
 
 **Spec:** [End-to-end scope](../specs/2026-10-26-lifemate-end-to-end-scope.md).
 
-**Status:** Roadmap bàn giao. **P00–P29 chưa được thực hiện.** Đây không phải một implementation plan khóa sẵn cho những model/hợp đồng chưa biết. Trước mỗi phase, tạo một plan nhỏ từ [phase template](../../handoff/PHASE_TEMPLATE.md), khóa đúng API/tests và quyết định còn thiếu. Không tạo lại hoặc chạy lại các phase đã có evidence ở [tracker](../../handoff/PHASE_STATUS.md).
+**Status:** Roadmap bàn giao. **P00–P29 và các phase con chưa được thực hiện.** Quyền cài công cụ/Docker trên E và routing server trường được bổ sung trong [AUTHORIZATION.md](../../handoff/AUTHORIZATION.md); quyền này không gộp nhiều phase hoặc bỏ qua site policy. Đây không phải một implementation plan khóa sẵn cho những model/hợp đồng chưa biết. Trước mỗi phase, tạo một plan nhỏ từ [phase template](../../handoff/PHASE_TEMPLATE.md), khóa đúng API/tests và quyết định còn thiếu. Không tạo lại hoặc chạy lại các phase đã có evidence ở [tracker](../../handoff/PHASE_STATUS.md).
 
 ## Global Constraints
 
@@ -53,10 +53,12 @@ Mặc định **một session = một phase**. Nếu phase vẫn quá rộng, t�
 | ID | Một đầu ra chính | Dependency | Mảng gợi ý |
 |---|---|---|---|
 | P00 | Xác nhận root dataset local và biên an toàn Git/build | Người dùng chuyển/chốt đường dẫn | Data/runtime |
-| P01 | Inventory phần cứng/môi trường chạy ML | P00 | Evaluation/deployment |
+| P01 | Inventory phần cứng/môi trường local | P00 | Evaluation/deployment |
+| P01.a | Toolchain local và Docker trên E | P01 | Evaluation/deployment |
+| P01.b | UIT HPC policy/access/storage preflight | P01, `.agents` policy + issued account | Data/runtime |
 | P02 | Train/holdout ID split tái lập, không leakage | P00 | Data/runtime |
-| P03 | Quyết định và manifest ASR artifact | P01 | ASR/history |
-| P04 | Quyết định và manifest LLM artifact + tổng tham số | P01, P03 | Planner |
+| P03 | Quyết định và manifest ASR artifact | P01; P01.b nếu chạy trên trường | ASR/history |
+| P04 | Quyết định và manifest LLM artifact + tổng tham số | P01, P03; P01.b nếu chạy trên trường | Planner |
 | P05 | Offline ASR adapter cho một WAV | P03 | ASR/history |
 | P06 | History audio được ASR đúng thứ tự trong request | P05 | ASR/history |
 | P07 | Báo cáo chất lượng ASR trên train holdout | P02, P06 | ASR/history |
@@ -74,11 +76,11 @@ Mặc định **một session = một phase**. Nếu phase vẫn quá rộng, t�
 | P19 | Báo cáo deterministic rerun | P18 | Evaluation/deployment |
 | P20 | Benchmark end-to-end | P14, P18, P19 | Evaluation/deployment |
 | P20.a | Tối ưu một bottleneck, nếu cần | P20 | Chủ module bottleneck |
-| P21 | ASR fine-tune, chỉ nếu có evidence cần thiết | P07, P20 | ASR/history |
+| P21 | ASR fine-tune, chỉ nếu có evidence cần thiết | P07, P20, P01.b cho HPC | ASR/history |
 | P22.a | Dữ liệu SFT planner, chỉ nếu cần fine-tune | P14, P20 | Planner |
-| P22.b | Planner checkpoint mới từ bộ SFT đã khóa | P22.a | Planner |
+| P22.b | Planner checkpoint mới từ bộ SFT đã khóa | P22.a, P01.b cho HPC | Planner |
 | P23 | Hợp đồng Docker/mount/entrypoint BTC đã xác nhận | Tài liệu BTC | Evaluation/deployment |
-| P24 | Image Docker chứa solution, không dataset | P18, P23 | Evaluation/deployment |
+| P24 | Image Docker chứa solution, không dataset | P01.a, P18, P23 | Evaluation/deployment |
 | P25 | Kiểm chứng container offline thật | P19, P20, P24 | Evaluation/deployment |
 | P26 | Public inference artifact hợp lệ | P25, model/config chốt | Cả nhóm review |
 | P27 | Bản đóng băng solution và checksum giao nộp | P26 | Cả nhóm review |
@@ -105,7 +107,7 @@ P03/P04 có thể chuẩn bị song song với P02 ở các workspace riêng n�
 
 **Gate:** Existing tests pass, `inspect` chạy, không tracked assets; `.dockerignore` được review, còn xác nhận context thật ở P24. **Không làm:** model, GPU setup, training, scorer hoặc batch inference.
 
-### P01 — Phần cứng và môi trường ML
+### P01 — Phần cứng và môi trường local
 
 **Deliverable:** Báo cáo khả năng chạy, không cài ML stack hàng loạt.
 
@@ -114,6 +116,22 @@ P03/P04 có thể chuẩn bị song song với P02 ở các workspace riêng n�
 **Consumes/produces:** Python/OS/GPU/driver/disk/RAM hiện có → giới hạn lựa chọn backend ở P03/P04.
 
 **Gate:** Lệnh thực tế như Python version và `nvidia-smi` nếu có được ghi lại; CPU-only/không Docker/không GPU được báo đúng. Không suy A30 từ tên thư mục hoặc từ luật chấm. Không in secrets, quét toàn máy hoặc thay driver. Nếu phần cứng không phù hợp, xin quyết định máy chạy trước tải/training nặng.
+
+### P01.a — Toolchain local và Docker trên E
+
+**Deliverable:** Công cụ local cần thiết đã cài/kiểm chứng đúng vị trí; không train/build solution.
+
+**Files:** Tool versions/install receipt trong ignored outputs; portable notes dưới `docs/local-toolchain.md`.
+
+**Gate:** User đã cấp quyền cài tools trong AUTHORIZATION; chỉ cài phần cần thiết, official installer/license, kiểm OS/WSL/virtualization/disk trước. Docker application đề xuất `E:\Tools\Docker`, WSL/image data `E:\DockerData\wsl`, cache `E:\AI-Cache`; kiểm actual locations sau cài. Các Windows system components có thể còn trên C phải được thông báo, không âm thầm fallback. UAC/reboot/BIOS/driver/paid license cần phối hợp, không tự mở quyền admin hoặc xóa data. `docker version` client/server + container smoke phải chạy thật trước khi gọi ready. Nếu chưa prerequisites, ghi blocked; không build Docker solution ở phase này.
+
+### P01.b — UIT HPC preflight
+
+**Deliverable:** Receipt quyền/account/VPN/quota/Datastore/scheduler và kế hoạch allocation tương thích workload ML.
+
+**Files:** `docs/hpc-execution.md` (tóm tắt sạch), ignored metadata/evidence dưới outputs; đọc đầy đủ skill/policy theo `AGENTS.md` trước bất kỳ runnable server commands.
+
+**Gate:** Xác nhận issued account/target/scope thật; không credentials trong chat/log. Chỉ queries/file-prep nhẹ được phép trên login; installs/tests/build/data processing/probe/train qua Slurm allocation. Code/venv/cache/checkpoint dưới `/datastore/<username>`, shared read-only, quota/home/queue actual. Nếu có GPU probe, cần plan/job được phép trước, không lấy synthetic IDs làm allocation. MIG không chạy CARLA renderer nhưng CUDA ML cần kiểm architecture/VRAM riêng. Không sudo, không cài Docker daemon lên server, không sửa policy limits. Thiếu account/quota/policy hoặc dữ liệu không được phép truyền thì block đúng dependency; không bắt đầu training. Checker pass không thay live evidence.
 
 ### P02 — Tách train/holdout
 

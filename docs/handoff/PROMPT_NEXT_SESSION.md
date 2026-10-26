@@ -9,7 +9,7 @@ Nhóm có 4 người; tài liệu dùng chung, không cá nhân hóa theo máy h
 
 Mục tiêu dài hạn: lời giải offline thật từ audio/history → ASR → LLM tool-calling agent → zaic_tools → submission.jsonl → Docker theo luật BTC. Tuy nhiên session NÀY CHỈ làm P00, không làm ASR/LLM/training/batch/Docker cùng lúc.
 
-Trước khi làm, đọc:
+Trước khi làm, đọc AGENTS.md tại root và docs/handoff/AUTHORIZATION.md, sau đó:
 1. docs/handoff/CONTEXT.md
 2. docs/handoff/PHASE_STATUS.md
 3. docs/superpowers/specs/2026-10-26-lifemate-end-to-end-scope.md
@@ -21,11 +21,15 @@ Không tin snapshot thay trạng thái thật: kiểm git status/branch/log và 
 
 Dataset đã xuất hiện trong thư mục repo local: E:\LifeMate\dataset\train+public_test (thư mục chứa train/ và public_test/), KHÔNG phải mặc định E:\LifeMate\dataset. Lần kiểm cuối ở root mới: release v3.2.0, train 1545/public 634, inspect hai split chạy được; root cũ E:\dataset\train+public_test không còn quan sát thấy. Trợ lý không thực hiện move/copy/delete. Hãy xác minh lại, không tự di chuyển/copy/xóa dataset. Nếu layout thay đổi, hỏi đường dẫn thực tế; không đánh dấu P00 đạt chỉ bằng giả định hoặc vì inspect đã pass.
 
+Quyền mới: tôi cho phép cài các công cụ hợp lệ cần thiết để hoàn thành dự án, theo đúng phase. Nếu cài Docker, ưu tiên application tại E:\Tools\Docker và WSL/image data tại E:\DockerData\wsl; caches lớn trên E. Đọc AUTHORIZATION.md và kiểm official installer options trước chạy, không âm thầm dùng C defaults; system integration nhỏ có thể vẫn trên C và phải thông báo. Không tự reboot, vượt UAC, sửa driver/BIOS, bật trả phí hoặc xóa data. Docker chưa được cài trong snapshot; không tự gọi trạng thái ready. P01.a riêng cho local tool setup, không lồng vào P00.
+
+Tôi bổ sung .agents để hướng dẫn code/train trên server trường. Trước bất kỳ HPC planning/commands/installs/jobs nào, đọc đầy đủ .agents/skills/run-carla-uit-hpc/SKILL.md và references/uit-policy.md của skill. Thiếu policy/account/VPN/quota/allocation/scope job thật thì block và hỏi đúng dependency, không xin passwords trong chat. Compute/install/tests/train qua Slurm, bulk data/cache/venv ở /datastore/<username>, không compute trên login, không sudo/cài Docker daemon trên HPC. MIG renderer blocker là của CARLA, không tự chặn CUDA ML hoặc tự chứng nhận model chạy được. P01.b riêng cho HPC preflight; chưa remote login/submit job ở phiên audit này.
+
 Dataset chỉ nằm local và phải bị Git bỏ qua, kể cả repo private. Không git add -f, không push dataset/SDK/weights/outputs/secrets. Kiểm git check-ignore và git ls-files -- dataset. Nếu có restricted file đã tracked, dừng và xin cách xử lý, không tự sửa lịch sử. Không đọc/copy/parse bất kỳ file dưới *_environment/; state chỉ do SDK chính thức tự nạp. Tránh recursive search/archive/build context đi qua dataset.
 
 P00 có một đầu ra: root đã xác minh và biên an toàn dữ liệu/Git/build. .env.example và .dockerignore còn thiếu ở snapshot, nên P00 chưa hoàn tất. Review/bổ sung .env.example (placeholder, không secret), .dockerignore và hướng dẫn local nếu cần; giữ core API đang có, không thêm model hoặc feature khác. CLI hiện chưa auto đọc .env/LIFEMATE_DATA_ROOT: truyền --data-root rõ ràng.
 
-Có .agents/ và docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md untracked khi handoff, ngoài các file trợ lý tạo ở phiên này. Không xóa, ghi đè hoặc tự stage chúng; tránh git add . và git clean. Đọc project instructions hiện tại theo quy tắc harness, nhưng không coi file mới là bằng chứng phase đã được thực hiện.
+Có .agents/ và docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md untracked khi handoff. .agents nay đã được yêu cầu sử dụng, nhưng không có quyền tự push cả bundle/internal policy evidence. Không xóa, ghi đè hoặc tự stage chúng; tránh git add . và git clean. Đọc project instructions hiện tại theo quy tắc harness, nhưng không coi file mới là bằng chứng harness discovery, remote access hoặc phase đã được thực hiện.
 
 Kiểm tra bắt buộc:
 - .\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
