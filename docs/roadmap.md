@@ -2,7 +2,7 @@
 
 Đây là backlog tiếp theo, **chưa triển khai**.
 
-## Người A — ASR và history
+## ASR và history
 
 - [ ] Chọn ASR offline, license/ngày phát hành phù hợp, tổng ngân sách tham số.
 - [ ] Implement `Transcriber.transcribe(Path) -> str`.
@@ -10,7 +10,7 @@
 - [ ] Nhận dạng cả user history; không dựa vào audio_text khi inference.
 - [ ] Benchmark cả sample nhiều audio, không chỉ audio cuối.
 
-## Người B — Planner
+## Planner
 
 - [ ] Chọn LLM <5B, ngân sách toàn hệ <6B; context ≤16K.
 - [ ] Implement `Planner.next_call(Request, tools, observations)`.
@@ -19,10 +19,16 @@
 - [ ] Đọc kết quả thật theo từng bước; không coi done:false là thành công.
 - [ ] Kiểm token budget và deterministic decoding.
 
-## Hai người cùng tích hợp
+## Dữ liệu và tool runtime
 
+- [ ] Tăng cường kiểm tra input/schema và quyền gọi tool theo từng mẫu.
+- [ ] Kiểm thử tích hợp SDK đúng split; không đọc trực tiếp file môi trường.
 - [ ] Batch runner preflight output/IDs và một ToolEnv/mẫu/run.
-- [ ] Hard timeout/cancellation và failure policy/checkpoint không reset mẫu.
+- [ ] Quản lý lỗi/checkpoint hợp lệ, không reset mẫu để thử lại.
+
+## Đánh giá và triển khai
+
+- [ ] Hard timeout/cancellation phối hợp với batch runner và model plugins.
 - [ ] Evaluator dev đầy đủ theo implementation BTC; format checker không phải scorer.
 - [ ] Đo RAM/VRAM/latency trên phần cứng mục tiêu, cả ASR history và LLM.
 - [ ] Docker hợp đồng mount/entrypoint/output sau khi có hướng dẫn riêng BTC.

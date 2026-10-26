@@ -2,14 +2,14 @@
 
 ## Tham gia repo private
 
-Chủ repo vào **Settings → Collaborators → Add people**, nhập GitHub username của bạn cùng đội. Chưa có username nên starter không tự gửi lời mời cho ai. Không tạo token hoặc chia sẻ mật khẩu để cùng dùng một tài khoản.
+Với repository private, quản trị viên vào **Settings → Collaborators → Add people** để mời các thành viên bằng GitHub username. Mỗi thành viên sử dụng tài khoản riêng; không chia sẻ mật khẩu hoặc token.
 
 Sau khi chấp nhận lời mời:
 
 ```bash
 git clone https://github.com/DungNguyen2203/lifemate-starter.git
 cd lifemate-starter
-git switch -c feat/asr-history  # hoặc feat/planner
+git switch -c feat/ten-hang-muc  # chọn nhánh tương ứng với phần việc
 ```
 
 Cài môi trường và chạy tests theo README. Dataset tải riêng theo quyền đội thi, không nằm trong repo.
@@ -21,7 +21,7 @@ Cài môi trường và chạy tests theo README. Dataset tải riêng theo quy�
 3. Review staged files: không dataset/SDK BTC/weights/output/secrets.
 4. Commit thay đổi nhỏ, mô tả rõ phạm vi và giới hạn.
 5. `git push -u origin <ten-nhanh>`, tạo Pull Request vào `main`.
-6. Người còn lại review API, test và luật cuộc thi; chỉ merge khi CI xanh.
+6. Một thành viên khác review API, test và luật cuộc thi; chỉ merge khi CI xanh.
 7. Sau merge, `git switch main && git pull --ff-only`, rồi tạo nhánh tiếp theo.
 
 CI không được cấp dataset/credentials. Tests phải chạy với fixture tự tạo và offline. Không thêm API keys hoặc dữ liệu BTC vào GitHub Actions artifacts.
