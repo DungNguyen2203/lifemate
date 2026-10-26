@@ -20,6 +20,8 @@ weights/
 result/
 outputs/
 logs/
+# Internal UIT policy/source evidence: provision privately; fail closed when absent.
+.agents/skills/run-uit-hpc/references/
 # Local configuration / credentials
 .env
 .env.*

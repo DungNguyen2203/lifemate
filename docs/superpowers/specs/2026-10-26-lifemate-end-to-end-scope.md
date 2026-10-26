@@ -60,7 +60,7 @@ Các giới hạn theo nguồn đã đọc ngày 26/10/2026; khi BTC cập nhậ
 - Tách quyết định model, implementation và benchmark; không gộp tải model + ASR + planner + Docker vào một phase.
 - Trước code phase: khóa hợp đồng nhỏ, tên file/API/test, viết plan TDD cho đúng phase đó.
 - Nếu phát hiện phase quá rộng, tách thành phase con và cập nhật tracker trước khi code.
-- Mặc định mỗi session thực hiện đúng một phase được chọn rồi dừng, bàn giao; không tự chạy toàn bộ roadmap.
+- Mặc định một phase/session, trừ batch operator giao rõ. Yêu cầu hiện tại là **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05** trong session tiếp theo: nghiệm thu/report từng phase rồi tự tiếp tục, dừng sau P05 và handoff P06 hoặc sớm hơn nếu blocked/cần phối hợp quyền. Không thực hiện P06–P29, không gộp phase hay bỏ qua dependency.
 - Có thể chia bốn mảng ASR/history, planner, data/runtime, evaluation/deployment. Một người/agent ghi vào một branch/workspace tại một thời điểm; không tự chạy subagents khi chưa được yêu cầu.
 
 ## Chứng minh hoàn thành end-to-end

@@ -4,7 +4,7 @@
 
 This repository is the LifeMate Zalo AI Challenge project, **not CARLA**. Continue the existing Python starter; do not replace it with another project or follow CARLA runtime/version/frozen-experiment instructions for ASR/LLM work.
 
-Read `docs/handoff/CONTEXT.md`, `PHASE_STATUS.md`, `AUTHORIZATION.md`, and the selected phase in `docs/superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md` before changes. Default is one phase per session, currently P00 until evidence-backed completion. Report results, update tracker, produce the next phase prompt, then stop. Do not silently execute the entire roadmap.
+Read `docs/handoff/CONTEXT.md`, `docs/handoff/PHASE_STATUS.md`, `docs/handoff/AUTHORIZATION.md`, and the selected phase in `docs/superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md` before changes. The operator's current next-session scope is the ordered batch **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05**. Keep a separate scoped plan, tests/evidence, report and tracker update for every phase; proceed automatically only after each gate passes. Stop after P05 and hand off P06, or stop earlier for a genuine blocker or permission gate. Do not execute P06–P29. Outside an explicitly authorized batch, default to one selected phase per session.
 
 The team has four members. General documentation should be portable and team-size neutral. Preserve other contributors' files and branch state. Do not create goals or spawn subagents unless the operator requests it; Markdown role definitions are not native tool installations or delegation authority.
 
@@ -29,10 +29,10 @@ UAC, reboot/BIOS/driver changes, costs/license decisions and destructive cleanup
 
 Before **any** HPC planning, runnable server commands, installs, remote access, GPU probes or Slurm/training operation, read in full these user-supplied local files:
 
-1. `.agents/skills/run-carla-uit-hpc/SKILL.md`
-2. `.agents/skills/run-carla-uit-hpc/references/uit-policy.md`
+1. `.agents/skills/run-uit-hpc/SKILL.md`
+2. `.agents/skills/run-uit-hpc/references/uit-policy.md`
 
-If unavailable: STOP `BLOCKED_POLICY_UNAVAILABLE`. The imported `.agents` bundle is not automatically published with this repository; do not assume another clone has it. Do not upload internal policy evidence or credentials without distribution authority.
+If unavailable: STOP `BLOCKED_POLICY_UNAVAILABLE`. The adapted project instructions can be shared, but `run-uit-hpc/references/` contains local-only, Git-ignored institutional source/policy evidence. Another clone must receive it through an authorized internal channel; never upload it or credentials automatically.
 
 Apply the shared UIT rules to LifeMate: issued account and authorized UIT network/VPN, Slurm-only compute, smallest sufficient documented profile, Datastore for bulk data/code/venvs/cache, actual quota/queue/resource evidence, shared read-only, no sudo/MIG/partition changes or unrelated job cancellation. No installs/build/tests/train on the login node. Do not guess account/endpoint/quotas or reuse synthetic example job IDs.
 
@@ -42,6 +42,6 @@ A general permission to install project tools is not proof of HPC credentials, a
 
 ## Local skills and review
 
-Relevant user-supplied skills live under `.agents/skills/`, including documentation, consulting, debugging, agent-engineering and code-review-4eyes. Load applicable instructions explicitly when needed. Their CARLA-specific references and old archive paths are historical; do not apply unrelated simulator requirements to LifeMate. Never claim actual harness discovery, model compliance, independent review or server execution just because Markdown/checker files exist.
+Relevant project instructions live under `.agents/skills/`: start project/phase work with `lifemate-project`; use `run-uit-hpc` for school-server work and the applicable support skills. Routing, roles and workflows have been adapted to LifeMate. The retired ledger/import verification is recoverable outside active discovery; see `docs/handoff/AGENTS_ADAPTATION.md`. Historical simulator notes remain only in unchanged institutional references and negative checker regression tests, not as LifeMate launch requirements. Never claim harness discovery, model compliance, independent review or server execution merely from Markdown/checker existence.
 
-Use TDD for behavior changes and the full test suite. Preserve untracked `.agents/` files and the user's analysis document; no blanket `git add .`, `git clean`, force-add of data or force-push. Commit/push only reviewed source/docs within granted scope. Do not alter imported school policy/checker limits to manufacture successful tests.
+Use TDD for behavior changes and the full test suite. Preserve the user's untracked analysis document, local internal references and unrelated changes. No blanket `git add .`, `git clean`, force-add or force-push. Commit/push only reviewed source/docs within granted scope. Do not alter institutional policy/checker limits to manufacture successful tests.

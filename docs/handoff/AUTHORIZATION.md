@@ -16,7 +16,7 @@ Người dùng cho phép cài **các công cụ hợp lệ, thực sự cần th
 | Remote login, chuyển dữ liệu, install trên HPC, submit training job | Chỉ khi xác định đúng account/VPN/quyền sử dụng dữ liệu, quota và kế hoạch workload cụ thể được operator cho phép. Chưa có endpoint/account/job plan được xác nhận trong phiên audit này. |
 | Commit/push source/docs đã review vào repo hiện có | Theo quy trình cộng tác và quyền đã cấp; không bao gồm dữ liệu/SDK/weights/secrets hoặc lịch sử Git của người khác. |
 
-Quyền cài công cụ không yêu cầu cài tất cả cùng lúc. Vẫn giữ **một phase/session**; chỉ cài dependency phase đang làm. P00 không phải phase download model, train hoặc Docker build.
+Quyền cài công cụ không yêu cầu cài tất cả cùng lúc. Theo yêu cầu mới, session tiếp theo được làm batch **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05**, giữ plan/tests/report/gate riêng từng phase và chỉ cài dependency đúng phase. Sau mỗi gate đạt tự tiếp tục trong batch, không hỏi lại quyền đi tiếp; dừng sau P05 hoặc blocker/quyền cần phối hợp. Ngoài batch được giao, mặc định một phase/session. P00 không phải phase download model, train hoặc Docker build.
 
 ## 2. Vị trí cài local — ưu tiên ổ E
 
@@ -63,10 +63,10 @@ Không tự thêm thành viên `docker-users` hoặc mở Docker daemon qua TCP 
 
 ## 3. Server trường — routing bắt buộc
 
-Bộ `.agents` do người dùng bổ sung hiện có nguồn từ project CARLA. Các file bắt buộc trước planning/command/operation liên quan UIT HPC/H200/Slurm:
+Routing `.agents` đã được chuyển sang LifeMate theo yêu cầu người dùng; institutional source được giữ nguyên, không sửa để bypass. Các file bắt buộc trước planning/command/operation liên quan UIT HPC/H200/Slurm:
 
-1. `.agents/skills/run-carla-uit-hpc/SKILL.md` — đọc đầy đủ.
-2. `.agents/skills/run-carla-uit-hpc/references/uit-policy.md` — đọc đầy đủ.
+1. `.agents/skills/run-uit-hpc/SKILL.md` — đọc đầy đủ.
+2. `.agents/skills/run-uit-hpc/references/uit-policy.md` — đọc đầy đủ.
 3. Source transcript/metadata và checker của skill khi cần đối chiếu chi tiết; kiểm các cập nhật từ quản trị trường trước job thực.
 
 Nếu thiếu skill/policy → `BLOCKED_POLICY_UNAVAILABLE`, không tự đặt giới hạn hoặc bypass.
@@ -91,8 +91,8 @@ Dataset BTC chỉ được lưu/truyền lên vùng được cấp quyền theo 
 
 - `AGENTS.md` ở root là entry point LifeMate, phân biệt policy HPC dùng chung với chi tiết CARLA không áp dụng.
 - Các role Markdown trong `.agents/agents/` **không phải tool/subagent đã cài**. Không tự spawn agents, tạo tracking goal hoặc tuyên bố independent review.
-- Copied `.agents/README.md` có tham chiếu archive/Pi/ignore từ project cũ, không phải bằng chứng trạng thái LifeMate. Root routing và audit hiện tại ghi rõ phần nào thực sự tồn tại.
-- Phiên này giữ nguyên `.agents` import và tài liệu phân tích untracked của người dùng; không tự stage/push toàn bộ bundle. Policy source/internal images cần quyền phân phối phù hợp, kể cả repo private. Team clone phải được cấp policy qua kênh nội bộ hợp lệ; thiếu file thì HPC fail-closed.
+- README/skills/rules/roles/workflows đang dùng đã được sửa cho LifeMate; ledger và verification import phụ thuộc archive cũ được giữ recoverable ngoài active root. Xem [AGENTS_ADAPTATION.md](AGENTS_ADAPTATION.md). Không kế thừa claim Pi discovery/ignore/archive của repository khác.
+- Chỉ instruction/source/template đã review được chia sẻ; `run-uit-hpc/references/` là local-only, Git-ignore. Policy source/internal images cần quyền phân phối phù hợp, kể cả repo private. Team clone phải nhận policy qua kênh nội bộ hợp lệ; thiếu file thì HPC fail-closed. Không stage toàn bộ bundle; giữ nguyên tài liệu phân tích untracked của người dùng.
 - Không thay site safety rules, không biến metadata pass thành sự chấp thuận của nhà trường.
 
 ## 5. Trạng thái tại audit này
@@ -101,6 +101,6 @@ Dataset BTC chỉ được lưu/truyền lên vùng được cấp quyền theo 
 - Đã chạy `wsl --version`: WSL **2.6.3.0**, kernel **6.6.87.2-1**; `wsl --status` báo default version2. Version này vượt mức WSL 2.1.5 của tài liệu Docker đã đọc, nhưng chưa chứng minh virtualization/prerequisites còn lại, Docker daemon hoặc disk location trên E.
 - Shell hiện tại không elevated. Chưa cài Docker/WSL component, chưa download installer/model, chưa reboot.
 - Chưa SSH/VPN login, chưa upload dataset, chưa submit Slurm/training job. Account/endpoint/quota/live allocation vẫn cần xác nhận khi đến phase HPC.
-- P00 vẫn là phase tiếp theo. Tool installation và HPC preflight là các phase nhỏ riêng sau inventory, không lồng vào P00.
+- P00 vẫn là checkpoint đầu tiên chưa hoàn tất. Prompt mới giao liên tiếp đến P05; tool installation và HPC preflight vẫn là P01.a/P01.b riêng sau inventory, không lồng vào P00. Việc sửa routing/prompt không thực hiện các phase đó.
 
 Quyền trên không bao gồm xóa dữ liệu, force-push, sửa Billing, thuê GPU/dịch vụ trả phí, bypass site policy hoặc công bố raw dataset/secrets.

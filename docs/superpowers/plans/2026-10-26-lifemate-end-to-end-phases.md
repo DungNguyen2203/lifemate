@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans for the selected phase. Use subagent-driven-development only if the operator explicitly requests delegation. Checkboxes record evidence-backed completion, not intent.
 
-**Goal:** Tiếp tục starter thành pipeline LifeMate offline thật, theo phase nhỏ, có điểm dừng và handoff sau mỗi phase.
+**Goal:** Tiếp tục starter thành pipeline LifeMate offline thật, theo phase nhỏ, có gate/report riêng. Yêu cầu mới cho session tiếp theo là batch P00–P05 gồm P01.a/P01.b; dừng sau P05 hoặc blocker thật, không chạy toàn roadmap.
 
 **Architecture:** Giữ data/catalog/agent/SDK/JSONL đang có; bổ sung ASR và LLM qua Protocol hiện tại. Tách model selection, implementation, evaluation và deployment thành các phase riêng; không thay demo giả thành kết quả thi.
 
@@ -44,9 +44,9 @@
 2. Chốt một deliverable, file/API/tests, điều kiện pass và phần tuyệt đối không làm trong phase.
 3. Code theo RED → GREEN → full suite; configuration/research phases dùng kiểm tra hành vi/evidence phù hợp, không tạo test chỉ grep văn bản.
 4. Review diff, staged files và hạn chế cuộc thi. Commit source/docs theo quyền được cấp; không auto push dữ liệu hoặc thay nhánh của người khác.
-5. Cập nhật tracker: status, commit, test command/result, artifacts, limitations, next phase. Tạo prompt bàn giao rồi **dừng**; không tự làm phase tiếp theo.
+5. Cập nhật tracker: status, commit, test command/result, artifacts, limitations, next phase. Ngoài batch được giao, tạo prompt rồi dừng. Trong batch hiện hành, chỉ sau gate đạt mới tiếp tục checkpoint kế tiếp.
 
-Mặc định **một session = một phase**. Nếu phase vẫn quá rộng, tách Pxx.a/Pxx.b trước khi implement. Không gộp model selection, cài dependencies, code nhiều subsystem, benchmark và Docker trong một phiên.
+**Batch được operator yêu cầu:** P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05. Không hỏi lại quyền tiếp tục giữa các gate đã đạt; dừng sau P05, handoff P06. Nếu thiếu input/quyền/tài nguyên bắt buộc, ghi blocked và dừng đúng dependency; không tự bỏ qua checkpoint. Mỗi phase vẫn có plan/tests/report riêng, không gộp các subsystem vào một phase hoặc triển khai P06–P29. Nếu phase quá rộng, tách Pxx.a/Pxx.b trước code. Ngoài batch được giao, mặc định một session = một phase.
 
 ## Dependency map và các phase
 
@@ -131,7 +131,7 @@ P03/P04 có thể chuẩn bị song song với P02 ở các workspace riêng n�
 
 **Files:** `docs/hpc-execution.md` (tóm tắt sạch), ignored metadata/evidence dưới outputs; đọc đầy đủ skill/policy theo `AGENTS.md` trước bất kỳ runnable server commands.
 
-**Gate:** Xác nhận issued account/target/scope thật; không credentials trong chat/log. Chỉ queries/file-prep nhẹ được phép trên login; installs/tests/build/data processing/probe/train qua Slurm allocation. Code/venv/cache/checkpoint dưới `/datastore/<username>`, shared read-only, quota/home/queue actual. Nếu có GPU probe, cần plan/job được phép trước, không lấy synthetic IDs làm allocation. MIG không chạy CARLA renderer nhưng CUDA ML cần kiểm architecture/VRAM riêng. Không sudo, không cài Docker daemon lên server, không sửa policy limits. Thiếu account/quota/policy hoặc dữ liệu không được phép truyền thì block đúng dependency; không bắt đầu training. Checker pass không thay live evidence.
+**Gate:** Xác nhận issued account/target/scope thật; không credentials trong chat/log. Chỉ queries/file-prep nhẹ được phép trên login; installs/tests/build/data processing/probe/train qua Slurm allocation. Code/venv/cache/checkpoint dưới `/datastore/<username>`, shared read-only, quota/home/queue actual. Nếu có GPU probe, cần plan/job được phép trước, không lấy synthetic IDs làm allocation. Renderer restriction trong source lịch sử không tự chặn CUDA ML; cần kiểm architecture/VRAM/backend thực cho model. Không sudo, không cài Docker daemon lên server, không sửa policy limits. Thiếu account/quota/policy hoặc dữ liệu không được phép truyền thì block đúng dependency; không bắt đầu training. Checker pass không thay live evidence.
 
 ### P02 — Tách train/holdout
 
@@ -387,4 +387,4 @@ Dùng [PHASE_TEMPLATE.md](../../handoff/PHASE_TEMPLATE.md). Phải có:
 - Model/runtime/config provenance nếu liên quan.
 - Artifact paths local ignored, không đính kèm raw dữ liệu hạn chế vào Git.
 - Dependency/blocker còn lại; test pass không chứng minh score/latency/container nếu chưa chạy các bước đó.
-- Một prompt tiếp tục **chỉ phase kế tiếp**, không “làm hết các bước còn lại”.
+- Nếu dừng giữa batch, prompt nêu checkpoints đã có evidence và phần batch còn lại; không lặp phase complete. Sau P05 prompt chỉ giao P06. Ngoài batch cụ thể được cấp quyền, prompt chỉ giao phase kế tiếp, không “làm hết các bước còn lại”.

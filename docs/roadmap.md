@@ -1,6 +1,6 @@
 # Roadmap sau starter
 
-Đây là tổng quan các mảng công việc tiếp theo, **chưa triển khai**. Khi thực hiện, dùng [roadmap chia phase nhỏ](superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md), [phase status](handoff/PHASE_STATUS.md) và [prompt bàn giao](handoff/PROMPT_NEXT_SESSION.md). Mỗi session chỉ làm một phase đã chọn; các nhóm bên dưới không phải chỉ dẫn gộp cả nhóm vào một phase.
+Đây là tổng quan các mảng công việc tiếp theo, **chưa triển khai**. Khi thực hiện, dùng [roadmap chia phase nhỏ](superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md), [phase status](handoff/PHASE_STATUS.md) và [prompt bàn giao](handoff/PROMPT_NEXT_SESSION.md). Yêu cầu mới cho session tiếp theo là batch P00–P05 gồm P01.a/P01.b, giữ gate/tests/report riêng từng phase; tự tiếp tục sau gate đạt, dừng tại P05 hoặc blocker thật. Ngoài batch được giao, mặc định một phase/session; các nhóm bên dưới không phải chỉ dẫn gộp nhiều subsystem thành một phase.
 
 ## ASR và history
 

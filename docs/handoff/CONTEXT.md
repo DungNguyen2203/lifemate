@@ -6,7 +6,7 @@
 
 - Tiếp tục dự án LifeMate từ starter đến lời giải offline end-to-end thật.
 - Chia nhỏ theo phase; không dồn nhiều subsystem vào một phase/session.
-- Mỗi session làm một phase, kiểm thử, ghi evidence và tạo prompt để session tiếp theo làm tiếp.
+- Yêu cầu mới cho session tiếp theo: chạy liên tiếp **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05**. Mỗi phase vẫn có plan/tests/report/gate riêng; tự đi tiếp khi gate đạt, dừng sau P05 và handoff P06 hoặc sớm hơn vì blocker/quyền cần phối hợp. Ngoài batch được giao, mặc định một phase/session.
 - Nhóm có **4 người**. README dùng chung, không cá nhân hóa theo máy hoặc cố định nhóm hai người. Cụm “hai người bắt đầu cộng tác” đã được bỏ; cảnh báo demo giả lập vẫn giữ.
 - Người dùng yêu cầu đặt dataset trong workspace repository; dữ liệu đã xuất hiện tại root mới trong lúc bàn giao. **Đặt dữ liệu trong folder local không có nghĩa commit dataset lên GitHub.**
 
@@ -14,7 +14,7 @@
 
 Người dùng đã cho phép cài các công cụ cần thiết để hoàn thành dự án. Đọc [AUTHORIZATION.md](AUTHORIZATION.md) và `AGENTS.md` tại root: cài dependency đúng phase, official source/license; Docker application và WSL/image data nặng ưu tiên E. Không cần hỏi lại quyền cài package chung, nhưng UAC/reboot/BIOS/driver/chi phí vẫn cần phối hợp.
 
-`.agents` được người dùng bổ sung để hướng dẫn code/train trên UIT HPC. Bộ import mang nguồn CARLA: phải phân biệt Slurm/storage/quota policy áp dụng chung với CARLA renderer blocker không áp dụng tự động cho CUDA ML. Trước HPC planning/commands, đọc đầy đủ canonical HPC skill và UIT policy; thiếu thì fail-closed. Chưa có issued account/target/quota/allocation được xác nhận, chưa SSH/submit/training trong phiên audit.
+`.agents` được người dùng yêu cầu sửa trực tiếp cho LifeMate. Canonical route mới là `.agents/skills/run-uit-hpc/SKILL.md` và `references/uit-policy.md` của skill. README/roles/rules/workflows và project-context skill đã đồng bộ, legacy ledger/check logs được giữ recoverable ngoài active root; xem [AGENTS_ADAPTATION.md](AGENTS_ADAPTATION.md). Site policy/nguồn giữ nguyên; renderer blocker lịch sử không áp dụng tự động cho CUDA ML. Trước HPC planning/commands đọc đủ skill và policy; thiếu thì fail-closed. Chưa có issued account/target/quota/allocation được xác nhận, chưa SSH/submit/training trong phiên audit.
 
 Docker CLI chưa có trên PATH và chưa thấy Desktop ở các vị trí thông dụng đã kiểm. WSL package 2.6.3.0/kernel 6.6.87.2-1 đã được quan sát, default2, shell không elevated; không coi đó là đã cài Docker hoặc đủ mọi prerequisites. Tool setup và HPC preflight là P01.a/P01.b, **không làm chung P00**.
 
@@ -68,9 +68,9 @@ Không dùng `Get-ChildItem -Recurse`, search toàn dataset, zip/tar cả repo, 
 ### Những việc local còn thiếu và file ngoài phạm vi
 
 - `.dockerignore` và `.env.example` **chưa tồn tại** khi kiểm cuối. P00 vẫn pending vì chưa hoàn tất các guard/setup artifact; không đánh dấu complete chỉ vì root/inspect đã kiểm được.
-- Working tree có `.agents/` và `docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md` do thay đổi bên ngoài phần handoff, đang untracked khi snapshot. Trợ lý không tạo/sửa/xóa hoặc stage các mục này. Giữ nguyên công việc của người dùng/thành viên khác; không `git add .` hoặc `git clean` để xử lý.
+- Trước adaptation, `.agents/` và `docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md` do người dùng thêm đang untracked. Theo yêu cầu mới, chỉ `.agents` routing/instructions đã được sửa có backup và review. Tài liệu phân tích vẫn giữ nguyên/untracked. Không `git add .` hoặc `git clean`; kiểm trạng thái thật trước staging.
 - File phân tích đề bài trên có thể đọc thêm nếu cần, nhưng handoff không phụ thuộc việc file đó đã được Git theo dõi.
-- Sau yêu cầu dùng `.agents`, `AGENTS.md` root được bổ sung làm routing LifeMate. Các file import `.agents` vẫn giữ nguyên local/untracked; một clone khác có thể không có policy, phải cấp qua kênh nội bộ hợp lệ trước HPC, không giả rằng policy/discovery đã được cài. Không tự push internal source/images của trường.
+- Instruction/source/template `.agents` đã review có thể được chia sẻ, nhưng `skills/run-uit-hpc/references/` chứa policy/source/images nội bộ giữ local, Git-ignore. Clone khác phải nhận qua kênh nội bộ hợp lệ trước HPC; không giả policy/discovery đã có. Không tự push raw evidence của trường.
 
 ## 4. Code hiện có: tiếp tục, không viết lại
 
@@ -135,4 +135,4 @@ Không cần đọc memory của agent hoặc các project khác để tiếp t�
 
 ## 8. Việc đầu tiên của session mới
 
-**Chỉ P00** nếu người dùng chưa chỉ định phase khác. Root mới đã kiểm được ở snapshot, nhưng vẫn cần chốt cấu hình local và Git/build boundary (đặc biệt `.dockerignore`/`.env.example` còn thiếu), baseline tests rồi tạo báo cáo P00. Quyền cài tools đã có nhưng thực hiện ở đúng phase cần chúng; chưa cài Docker hoặc truy cập trường trong P00. Nếu root thay đổi/không còn có, hỏi đúng đường dẫn; không tự suy đã xong, không tải model để “làm tiếp trong lúc chờ”. Không tạo tracking goal, subagents, worktrees, remote mới hoặc bắt đầu tính phí chỉ vì đọc handoff; theo quyền người dùng cấp trong session đó.
+Dùng [prompt batch P00–P05](PROMPT_NEXT_SESSION.md), bắt đầu ở checkpoint đầu tiên chưa có evidence. P00 vẫn cần local config/Git/build guards, baseline tests và report trước P01. Sau mỗi phase trong batch đạt gate thì tiếp tục checkpoint kế tiếp; không dừng chỉ vì default cũ một phase/session. Không cài Docker hoặc truy cập trường trong P00. Thiếu root/account/quota/UAC/quyền thì dừng đúng dependency, không fake complete hoặc tự bỏ qua checkpoint để đến P05. Sau P05 tạo handoff P06 và dừng. Không tự tracking goal, delegation, remote mới hay paid service.

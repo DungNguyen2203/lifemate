@@ -2,14 +2,14 @@
 
 ## Điểm tiếp tục
 
-- **Phase mới tiếp theo: P00.** Chưa có phase nào trong roadmap end-to-end được thực hiện.
+- **Checkpoint đầu tiên: P00.** Session tiếp theo được giao batch **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05**; plan/tests/report/gate riêng, tiếp tục sau gate đạt, dừng sau P05 hoặc blocker thật. Chưa có phase nào trong roadmap end-to-end được thực hiện.
 - Starter cũ đã có implementation và tests; không chạy lại starter plan như việc còn thiếu.
 - Baseline trước handoff: `a6ae0748ecccf48143675e1b34a264a820a6d11f` (main, remote private). Handoff docs có thể nằm ở commit sau; kiểm Git hiện tại.
 - Kiểm lại trong phiên handoff: **42/42 tests pass**, CLI help hoạt động; không model/code mới được thêm.
 - Dataset: đã xuất hiện tại `E:\LifeMate\dataset\train+public_test` trong lúc bàn giao; root cũ không còn quan sát thấy. README/VERSION và inspect tại root mới đã xác minh release v3.2.0, train 1545/public 634. Trợ lý không move/copy/delete. Cần kiểm lại nếu path/version thay đổi; `.dockerignore`/`.env.example` còn thiếu nên P00 chưa hoàn tất.
 - CI: lần quan sát trước bị account Billing chặn trước steps; chưa được coi đã sửa.
 - Bổ sung quyền mới: được cài công cụ cần thiết; Docker application/data nặng ưu tiên E, xem [AUTHORIZATION.md](AUTHORIZATION.md). Docker chưa cài trong snapshot audit; WSL package 2.6.3.0 đã quan sát, nhưng daemon Docker/prerequisites đầy đủ chưa được kiểm chứng.
-- `.agents` đã được yêu cầu sử dụng cho code/UIT HPC training. Root `AGENTS.md` bổ sung routing LifeMate; imported policy giữ nguyên, chưa remote login/submit job. P01.a/P01.b tách riêng khỏi P00.
+- `.agents` đã được adaptation cho LifeMate: `lifemate-project`, `run-uit-hpc`, rules/roles/workflows mới; policy/checker giữ nguyên. Xem [báo cáo](AGENTS_ADAPTATION.md). Không remote login/submit job, không thực hiện P00 chỉ bằng sửa hướng dẫn; cả 34 hàng vẫn pending.
 
 ## Quy ước
 
@@ -62,4 +62,4 @@ implementation: <sha>; tests: <command → count/result>;
 integration artifact: <ignored path>; limitations: <explicit>.
 ```
 
-Report giữ lại lần kiểm thật và phần chưa kiểm. Snapshot lịch sử không cần sửa thành câu khẳng định mới; append/update đúng phase có thay đổi. Prompt sau phase chỉ giao phase kế tiếp đủ dependencies, mặc định từ P00 sang P01.
+Report giữ lại lần kiểm thật và phần chưa kiểm. Snapshot lịch sử không cần sửa thành câu khẳng định mới; append/update đúng phase có thay đổi. Trong batch P00–P05: sau mỗi phase cập nhật đúng hàng/report rồi tiếp tục phase kế tiếp đủ dependencies, không cần dừng session. Nếu bị gián đoạn, handoff liệt kê checkpoint đã có evidence và phần batch còn lại, không chạy lại phase complete. Sau P05 prompt chỉ giao P06; ngoài batch đã được cấp quyền, mặc định một phase/session.

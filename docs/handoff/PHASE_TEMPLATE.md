@@ -17,7 +17,7 @@ Tạo `docs/superpowers/plans/YYYY-MM-DD-lifemate-Pxx.md` theo skill writing-pla
 - **Integration gate:** câu lệnh thực và output được coi đạt; phần nào cần GPU/SDK/model/Docker thật.
 - **Evidence:** local artifacts ignored, không secrets/raw labels vào public logs. Tool installs phải ghi source/version/application/data/cache paths (local ưu tiên E); HPC cần actual Slurm/account/quota/storage evidence, metadata checker không thay thực tế.
 - **TDD steps:** write failing test → run/confirm RED → minimal implementation → GREEN full suite → review/commit. Config/research phase dùng evidence thích hợp, không tạo test chỉ kiểm một câu văn có tồn tại.
-- **Stop:** cuối phase, tạo report/prompt; không tự sang phase sau.
+- **Continuation boundary:** cuối phase tạo report/cập nhật tracker. Ngoài batch được operator giao thì tạo prompt phase kế rồi dừng. Trong batch P00–P05 hiện hành, sau gate đạt tự tiếp tục checkpoint kế tiếp, dừng sau P05 hoặc blocker/quyền cần phối hợp. Không gộp các plan/report thành một phase.
 
 Nếu còn model/backend/entrypoint chưa rõ, chốt ở phase quyết định tương ứng; không để builder đoán interface rồi báo kế hoạch đã đủ để execute toàn dự án.
 
@@ -61,9 +61,10 @@ complete | in-progress | blocked | skipped-with-reason
 - Không coi proxy metric, mock integration hoặc code tồn tại là evidence runtime thật.
 
 ## Next
-- Chỉ phase tiếp theo: Pyy.
-- Điều kiện để bắt đầu: ...
-- Prompt bàn giao: đường dẫn/copy block.
+- Phase kế tiếp: Pyy; điều kiện để bắt đầu: ...
+- Trong batch đã được giao: tiếp tục | dừng tại checkpoint/blocker ...
+- Batch còn lại nếu gián đoạn: ...; không lặp phase đã complete có evidence.
+- Prompt bàn giao khi dừng: đường dẫn/copy block.
 ```
 
 Chỉ ghi `complete` khi mỗi explicit requirement đã map được evidence và không còn required work. `skipped-with-reason` chỉ dùng phase optional theo quyết định được ghi rõ, không biến thành implemented.
@@ -85,7 +86,9 @@ Xác minh Git/data root hiện tại, không reset dữ liệu/công việc ngư
 
 Thực hiện đúng phạm vi, TDD khi code; báo artifact/test thực, không bịa kết quả.
 Nếu blocked, ghi dependency và hỏi đúng phần thiếu, không tự đi phase khác.
-Cuối phase cập nhật report/tracker, tạo prompt chỉ cho phase kế tiếp rồi dừng.
+Cuối phase cập nhật report/tracker. Prompt này mặc định một phase rồi dừng;
+nếu operator đã giao batch cụ thể thì dùng phạm vi/điểm dừng của batch,
+giữ gate/report riêng từng phase. Batch hiện hành nằm ở PROMPT_NEXT_SESSION.md.
 ```
 
 ## D. Tracker

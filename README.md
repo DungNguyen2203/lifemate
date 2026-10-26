@@ -281,13 +281,13 @@ Xem thêm [CONTRIBUTING.md](CONTRIBUTING.md), [roadmap](docs/roadmap.md), [thi�
 
 ### Tiếp tục theo từng phase
 
-Để chuyển việc sang session mới, đọc [context bàn giao](docs/handoff/CONTEXT.md), [roadmap theo phase](docs/superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md), [trạng thái phase](docs/handoff/PHASE_STATUS.md) và sao chép [prompt mở session](docs/handoff/PROMPT_NEXT_SESSION.md). Mặc định session mới chỉ làm **P00**; mỗi phase có một đầu ra chính và kết thúc bằng báo cáo/prompt cho phase tiếp theo. Không chạy toàn bộ roadmap trong một phiên hoặc viết lại starter từ đầu.
+Để chuyển việc sang session mới, đọc [context bàn giao](docs/handoff/CONTEXT.md), [roadmap theo phase](docs/superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md), [trạng thái phase](docs/handoff/PHASE_STATUS.md) và sao chép [prompt mở session](docs/handoff/PROMPT_NEXT_SESSION.md). Prompt hiện hành giao batch **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05**: một plan/gate/tests/report cho mỗi phase, tự tiếp tục khi gate đạt, dừng sau P05 và handoff P06 hoặc sớm hơn vì blocker/quyền cần phối hợp. Ngoài batch được giao, mặc định một phase/session. Không chạy P06–P29 hoặc viết lại starter từ đầu.
 
 ### Công cụ và hướng dẫn agent/HPC
 
 Đọc [AGENTS.md](AGENTS.md) và [quyền thực hiện](docs/handoff/AUTHORIZATION.md) khi dùng coding agent. Công cụ cần thiết được phép cài theo phase; Docker application và dữ liệu nặng trên máy Windows hiện tại ưu tiên ổ E, nhưng phải kiểm prerequisites/vị trí thật, không coi là đã cài. Local tooling và HPC preflight được tách thành P01.a/P01.b.
 
-Bộ `.agents` local có skill/policy UIT HPC do người dùng cung cấp. Trước planning/commands trên server phải đọc đủ skill và policy; compute/train qua Slurm, không chạy trên login. Bản import có chi tiết CARLA không áp dụng tự động cho LifeMate ML; không tự sửa giới hạn trường để chạy job. Bundle nội bộ không tự được publish cùng source, nên clone thiếu policy phải được cấp hợp lệ trước khi sử dụng HPC.
+Bộ [.agents](.agents/README.md) đã được adaptation cho LifeMate: `lifemate-project` và `run-uit-hpc` thay routing project cũ; rules/roles/workflows được đồng bộ. Trước planning/commands trên trường phải đọc đủ HPC skill và policy; compute/install/tests/train qua Slurm, không login compute. Site policy/checker giữ nguyên. Thư mục references chứa nguồn nội bộ được giữ local/Git-ignore, không tự publish cùng source; clone thiếu policy phải nhận hợp lệ trước khi dùng HPC, nếu thiếu thì fail-closed. Xem [báo cáo adaptation](docs/handoff/AGENTS_ADAPTATION.md).
 
 ### Kiểm thử và CI
 

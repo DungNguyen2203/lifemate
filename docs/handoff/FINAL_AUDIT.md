@@ -1,5 +1,7 @@
 # Audit cuối — quyền công cụ, Docker và routing `.agents`
 
+**Audit lịch sử, trước adaptation `.agents` và yêu cầu batch P00–P05.** Nội dung dưới giữ snapshot cũ, không phải routing/điểm dừng hiện tại. Xem [AGENTS_ADAPTATION.md](AGENTS_ADAPTATION.md) và [prompt hiện hành](PROMPT_NEXT_SESSION.md).
+
 **Ngày:** 26/10/2026. Baseline trước thay đổi: `30bf860707056365d0f288c3eb3e203e3239985c`.
 
 ## Kết luận có giới hạn
