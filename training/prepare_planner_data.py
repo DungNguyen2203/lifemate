@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from lifemate.context_builder import build_messages  # noqa: E402
 from lifemate.contracts import Observation, Request, ToolCall  # noqa: E402
 from lifemate.data import Dataset  # noqa: E402
-from lifemate.text_normalize import spoken_digits_to_numerals  # noqa: E402
+from lifemate.text_normalize import format_nbest, spoken_digits_to_numerals  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from augment import rejected_variant  # noqa: E402
@@ -40,7 +40,10 @@ def examples_for_record(item: dict, transcripts: dict | None = None, *, prompt_v
     example whose context shows that call rejected (argument missing) before the gold target."""
     def text(path, gold):
         value = (transcripts or {}).get(path, gold)
-        return spoken_digits_to_numerals(value) if normalize_digits else value
+        norm = (lambda t: spoken_digits_to_numerals(t)) if normalize_digits else (lambda t: t)
+        if isinstance(value, list):  # N-best of the final clip (decision #24), same text as inference
+            return format_nbest([norm(t) for t in value])
+        return norm(value)
 
     history = []
     for turn in item["history"]:

@@ -6,7 +6,7 @@
 # IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
 # One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
 # ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default 1, as the container),
-# PROMPT=v2 (only with an adapter trained on v2 data). Job name: <github-user>_<issue>_<task> via sbatch -J.
+# PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -27,12 +27,12 @@ export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
 out=$PWD/runs/e2e_$SLURM_JOB_ID
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
-  "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" <<'PY'
+  "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" "${NBEST:-1}" <<'PY'
 import json, sys
-asr_run, llm_run, out, beams, history_beams, digits, prompt, version = sys.argv[1:]
+asr_run, llm_run, out, beams, history_beams, digits, prompt, version, nbest = sys.argv[1:]
 a = json.load(open(asr_run + "/asr-config.json"))
 a.update(num_beams=int(beams), history_num_beams=int(history_beams), normalize_digits=digits == "1",
-         context_prompt=prompt == "1")
+         context_prompt=prompt == "1", nbest=int(nbest))
 json.dump(a, open(out + "/asr.json", "w"), indent=1)
 l = json.load(open("src/configs/container/llm.json"))  # same planner contract the image ships (P30)
 l.update(repo=llm_run + "/merged", prompt_version=version)

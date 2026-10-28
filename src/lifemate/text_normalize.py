@@ -26,3 +26,25 @@ def _numerals(match: re.Match) -> str:
 
 def spoken_digits_to_numerals(text: str) -> str:
     return _RUN.sub(_numerals, text)
+
+
+NBEST_NOTE = "(ASR có thể nghe thành: {})"
+
+
+def _key(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def format_nbest(hypotheses, limit: int = 3) -> str:
+    """Final-request text for the planner (decision #24): the best ASR hypothesis, then up to
+    `limit - 1` distinct other beam hypotheses on one line. A plain string passes through, so
+    configs without `nbest` and gold-text training records render exactly as before."""
+    if isinstance(hypotheses, str):
+        return hypotheses
+    best, seen, others = hypotheses[0].strip(), {_key(hypotheses[0])}, []
+    for text in hypotheses[1:]:
+        key = _key(text)
+        if key and key not in seen and len(others) < limit - 1:
+            seen.add(key)
+            others.append(text.strip())
+    return f"{best}\n{NBEST_NOTE.format(' | '.join(others))}" if others else best
