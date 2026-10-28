@@ -177,10 +177,10 @@ Agent giải thích dev30 phải chạy local vì §10 loại trừ `train_envir
 
 Operator trả lời câu hỏi của agent (plan P30–P37, một session khác cùng ngày với §14) bằng hai lựa chọn được đề xuất:
 
-> **Mâu thuẫn chưa giải quyết:** §14 (session khác) ghi rõ “Không upload gì của public_test”, còn (a) dưới đây cho phép. Cho tới khi operator xác nhận lại bằng một câu trả lời mới, **áp dụng §14**: không đưa bất cứ thứ gì của `public_test/` lên HPC. Phần (b) không mâu thuẫn và có hiệu lực.
+> **Đã giải quyết 28/10 (§16):** operator xác nhận (a). Phần “Không upload gì của public_test” của §14 không còn áp dụng.
 
 
-- **(a) “Cho phép lên HPC” — CHỜ XÁC NHẬN, xem ghi chú trên:** được upload `public_test/zaic_tools` và `public_test_environment/` (cùng phần tương ứng của train) lên Datastore riêng của đội, đặt `chmod go-rwx`, để chạy end-to-end dev/public trên GPU.
+- **(a) “Cho phép lên HPC” — ĐÃ XÁC NHẬN (§16):** được upload `public_test/zaic_tools` và `public_test_environment/` (cùng phần tương ứng của train) lên Datastore riêng của đội, đặt `chmod go-rwx`, để chạy end-to-end dev/public trên GPU.
   - Chỉ SDK chính thức được nạp các file environment. Code của đội không đọc, parse hay copy chúng.
   - Vẫn một ToolEnv mỗi mẫu, không reset/replay, không dùng nhãn public/private.
   - Mọi job vẫn đi qua Slurm và checker theo §10–12.
@@ -189,3 +189,13 @@ Operator trả lời câu hỏi của agent (plan P30–P37, một session khác
   - Teacher chỉ dùng khi phát triển, không nằm trong bài nộp.
 - **Phân vai (operator, cùng ngày):** “ta sẽ lo phần code, còn thành viên khác lo phần huấn luyện (do họ có GPU NVIDIA)”. Huấn luyện và đo có thể chạy trên GPU của thành viên với cùng các hàng rào trên. Máy cá nhân không cần quy trình Slurm, nhưng dataset/SDK vẫn không được chia sẻ ra ngoài đội.
 - **Không mở:** push/force-push khi chưa review, chi phí, dùng nhãn public/private, thay đổi chính sách trường.
+
+## 16. Bỏ review bắt buộc; xác nhận §15(a) — 28/10/2026
+
+Operator, nguyên văn: **“bạn hãy bỏ luật cần người khác review trước khi merge đi và tự động merge pr#10 vào đồng thời ở 2.cho phép bạn đưa public test lên HPC”** (mục 2 là câu hỏi của agent: chạy public trên HPC hay trên CPU local).
+
+- Ruleset GitHub “Protect main”: `required_approving_review_count` 1 → 0. Vẫn bắt buộc qua PR, cấm xóa nhánh và force-push. Tác giả tự merge PR của mình khi full tests pass.
+- §15(a) có hiệu lực: được upload `public_test/` (manifest, catalog, audio, `public_test_environment/`, `zaic_tools/`) lên `/datastore/<user>/lifemate/data/public_test/`, quyền 700, để chạy inference public trên GPU qua Slurm.
+  - Code của đội không mở, đọc hay parse `public_test_environment/`; chỉ SDK chính thức nạp.
+  - **Không bao giờ** dùng public_test để train/tune hay gán nhãn. Không có gold public; điểm public chỉ đến từ portal.
+
