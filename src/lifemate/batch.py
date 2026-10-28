@@ -56,8 +56,14 @@ def run_batch(samples, catalog, pipeline: Pipeline, out_dir: Path, config: Infer
     partial = [sid for sid in ids if statuses.get(sid) != "ok"] if partial_rows and covered else []
     complete = covered and (partial_rows or all(s == "ok" for s in statuses.values()))
     if complete:
-        rows = [journal.done[sid]["row"] if sid not in partial else {"id": sid, **journal.done[sid]["partial"]}
-                for sid in ids]
+        def partial_log(sid):
+            # Failed before its env existed (e.g. killed during ASR): its one env is created now, no calls.
+            if journal.done[sid]["partial"] is None:
+                env = pipeline.factory(sid)
+                return {"tool_calls": env.get_tool_calls(), "state_hash": env.get_state_hash()}
+            return journal.done[sid]["partial"]
+
+        rows = [journal.done[sid]["row"] if sid not in partial else {"id": sid, **partial_log(sid)} for sid in ids]
         write_submission(predictions, rows, forbidden_root=forbidden_root)
     counts = {k: sum(v == k for v in statuses.values()) for k in ("ok", "timeout", "error")}
     return {"samples": len(ids), **counts, "lost": lost, "complete": complete, "partial_rows": partial,
