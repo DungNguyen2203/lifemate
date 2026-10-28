@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 01:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 01:55**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -75,7 +75,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Dữ liệu tổng hợp (Qwen3-8B) → P2 | sinh 3000 bản ghi → train P2 → e2e | đang sinh | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
 | H0 (đối chứng cho H1) | train → e2e dev-unseen | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | F1: 6769 trên toàn bộ train | train → public | tạm giữ, chờ các job ngắn | [#4](https://github.com/DungNguyen2203/lifemate/issues/4) |
-| Qwen3.5-4B (4.66B tham số) | A/B LLM | chưa bắt đầu | — |
+| Qwen3.5-4B (4.66B tham số) + fine-tune Qwen3-ASR-0.6B | probe GPU (class, LoRA, prefix cache, định dạng ASR) → code train → e2e | probe chờ slot | [#33](https://github.com/DungNguyen2203/lifemate/issues/33) |
 
 ## 1. Cài đặt và chạy thử
 
