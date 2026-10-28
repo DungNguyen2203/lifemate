@@ -164,3 +164,11 @@ Operator nhắn khi LoRA P22.b trên small ước tính ~18h: **“sao train lâ
 ## 13. Toàn quyền quyết định kỹ thuật — 28/10/2026
 
 Sau khi agent nêu các hướng chưa thử (so sánh LLM ≤5B, ASR large trong trần 6B, chấm end-to-end dev), operator: **“ok tôi cho bạn toàn quyền quyết định”**. Hiểu là: agent tự chọn model/hyperparameter/thí nghiệm trong luật thi (<6B tổng, LLM<5B, ≤16,384 ctx, ≤30s/A30, offline) và trong phạm vi HPC §10–12 (≤72h/job, profile nhỏ nhất đủ dùng, qua checker, chỉ job của mình). **Không** mở: đọc/copy/upload `*_environment/` hoặc SDK/environment lên HPC, dùng nhãn public/private, push/force-push, chi phí, thay đổi chính sách trường. Cần mở các mục đó thì hỏi riêng.
+
+## 14. SDK + environment train lên HPC cho end-to-end — 28/10/2026
+
+Agent giải thích dev30 phải chạy local vì §10 loại trừ `train_environment/` và `zaic_tools/`. Operator trả lời nguyên văn: **“Cho phép upload train/train_environment/ và train/zaic_tools/ lên /datastore/hangdv/lifemate/data/train/ (quyền 700) để chạy dev30 end-to-end trên GPU HPC qua Slurm. Không upload gì của public_test.”**
+
+- Chỉ copy nguyên file (tar stream); agent không mở, đọc hay parse nội dung `train_environment/`, chỉ SDK chính thức tự nạp, giống local. Quyền 700.
+- Dùng cho end-to-end dev (dev30, có thể mở rộng toàn bộ 291 ID dev P02) qua Slurm, cùng các hàng rào: một ToolEnv mỗi mẫu, không reset/replay, gold chỉ dùng trong evaluator riêng.
+- **Không** upload bất cứ thứ gì thuộc `public_test/` (audio, manifest, catalog, environment, SDK).
