@@ -54,7 +54,7 @@ def load_train_gold(root: Path, ids) -> dict[str, str]:
 
 
 def main(argv=None) -> int:
-    from .asr import OfflineTranscriber
+    from .asr import transcriber_from_config
 
     parser = argparse.ArgumentParser(prog="python -m lifemate.evaluate_asr")
     parser.add_argument("--data-root", type=Path, required=True)
@@ -67,7 +67,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     dev = json.loads(args.split_file.read_text(encoding="utf-8"))["dev"]
     samples = {s.id: s for s in Dataset(args.data_root, "train").load_samples() if s.id in set(dev)}
-    transcriber = OfflineTranscriber.from_config(args.config)
+    transcriber = transcriber_from_config(args.config)
     transcriber.load()
     args.out.mkdir(parents=True, exist_ok=False)
     rows = []
