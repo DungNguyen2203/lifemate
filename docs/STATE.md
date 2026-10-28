@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 28/10/2026, theo `81d2c78` + jobs 6842/6843.
+> Cập nhật: 29/10/2026, điểm public đầu tiên (job 6939).
 
 ## 1. Mục tiêu và hạn
 
@@ -23,6 +23,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 
 | Đo | Giá trị | Nguồn |
 |---|---|---|
+| **Điểm public thật (portal BTC)** — B0: v3 + ASR 6462 beam 5, code P30 | **49.22** (634 mẫu, 0 timeout, max 12.7s/mẫu) | job 6939, #16 |
 | **dev291 end-to-end, code P30, cấu hình container** (v3 + ASR beam 5, MIG 1g.18gb bf16, budget 30s) | **57.86** (129/291 khớp, 0 timeout) | job 6842, #8/#13 |
 | Thời gian/mẫu p50 / p95 / max (như trên) | 5.1 / 9.3 / **13.4s** (không phải A30) | job 6842 |
 | + ASR gợi ý tên (`ASR_PROMPT=1`) | 57.48: không giúp, giữ tắt | job 6843 |
@@ -65,3 +66,4 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.
 5. Mọi so sánh từ giờ dùng dev291 (57.86); dev30 quá nhỏ và lạc quan.
+6. Public (49.22) thấp hơn proxy dev291 (57.86) 8.6 điểm. Lý do chính có lẽ là tool lạ: 282/634 dự đoán public gọi tool không có trong train. Dev291 không đo được phần này; dùng dev-unseen (app-holdout) để đo.
