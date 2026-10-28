@@ -28,10 +28,14 @@ def main(argv: list[str] | None = None) -> int:
     infer.add_argument("--llm-dtype", choices=("bfloat16", "float32"), help="local compute override")
     infer.add_argument("--llm-max-memory", type=json.loads, help='JSON, e.g. {"cpu": "24GiB"}')
     infer.add_argument("--ids", help="comma-separated subset of sample IDs (default: whole split)")
+    infer.add_argument("--ids-file", type=Path, help="JSON list of IDs, or a split.json (uses --ids-key)")
+    infer.add_argument("--ids-key", default="dev", help="key of --ids-file when it is an object (default dev)")
     infer.add_argument("--out", type=Path, required=True, help="run directory (journal + predictions)")
     infer.add_argument("--max-steps", type=int, default=8)
     infer.add_argument("--budget-seconds", type=float, default=30.0,
                        help="per-sample hard deadline; official limit is 30 on the BTC A30")
+    infer.add_argument("--soft-reserve-seconds", type=float, default=5.0,
+                       help="stop planning when less than this is left (0 disables); avoids hard kills")
     infer.add_argument("--resume", action="store_true")
     infer.add_argument("--partial-rows", action="store_true",
                        help="container mode: write timed-out/failed samples with their real partial SDK log")
@@ -81,11 +85,18 @@ def _infer(args) -> dict:
     from .runtime import ToolEnvFactory
     from .worker import ModelWorker, RemotePlanner, RemoteTranscriber
 
-    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds)
+    soft = min(args.soft_reserve_seconds, args.budget_seconds / 2)
+    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds,
+                             soft_reserve_seconds=soft)
     for path in (args.asr_config, args.llm_config):
         json.loads(Path(path).read_text(encoding="utf-8"))
     dataset = Dataset(args.data_root, args.split)
     samples, catalog = dataset.load_samples(), dataset.load_catalog()
+    if args.ids and args.ids_file:
+        raise ValueError("use --ids or --ids-file, not both")
+    if args.ids_file:
+        listed = json.loads(args.ids_file.read_text(encoding="utf-8"))
+        args.ids = ",".join(listed if isinstance(listed, list) else listed[args.ids_key])
     if args.ids:
         wanted = args.ids.split(",")
         index = {s.id: s for s in samples}
@@ -106,7 +117,7 @@ def _infer(args) -> dict:
     resources = None
     try:
         report = run_batch(samples, catalog, Pipeline(RemoteTranscriber(worker), RemotePlanner(worker),
-                                                      ToolEnvFactory(dataset), set_deadline),
+                                                      ToolEnvFactory(dataset), set_deadline, worker.warm),
                            args.out, config, forbidden_root=dataset.root, resume=args.resume,
                            partial_rows=args.partial_rows,
                            fingerprint_parts=run_fingerprint(

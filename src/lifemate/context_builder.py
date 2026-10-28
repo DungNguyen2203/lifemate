@@ -2,10 +2,17 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 
 from .contracts import Observation, Request
 
 MAX_CONTEXT_TOKENS = 16_384  # competition ceiling
+# v1: prompt of LoRA v1-v3 (P22), kept byte-identical so those adapters see their training prompt.
+# v2 (P30): calendar facts, read/write tags, explicit multi-call and no-redundant-read rules.
+# Training data must be rendered with the same version the deployed adapter uses.
+PROMPT_VERSIONS = ("v1", "v2")
+WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
+KIND_TAGS = {"read": "[đọc] ", "write": "[ghi] ", "meta": ""}
 
 SYSTEM = """Bạn là trợ lý LifeMate trên điện thoại, thực hiện yêu cầu bằng các công cụ được cung cấp.
 Mỗi lượt chỉ gọi tối đa một công cụ. Khi đã xong hoặc không cần làm gì thêm, trả lời ngắn bằng văn bản, không gọi công cụ.
@@ -18,6 +25,27 @@ Kết quả {{"ok": true, "done": false}} nghĩa là chưa làm được gì, kh
 
 Ngữ cảnh:
 - Thời gian hiện tại: {current_time} ({timezone})
+- Vị trí hiện tại: lat {lat}, lng {lng}
+- Người dùng: {name}, thành phố {city}
+- Địa chỉ nhà: {home_address}
+- Địa chỉ cơ quan: {work_address}"""
+
+SYSTEM_V2 = """Bạn là trợ lý LifeMate trên điện thoại, thực hiện yêu cầu cuối của người dùng bằng các công cụ được cung cấp.
+Mỗi lượt gọi một công cụ; chỉ gọi nhiều công cụ trong cùng một lượt khi chúng độc lập, không cần kết quả của nhau. Khi đã xong hoặc không cần làm gì thêm, trả lời ngắn bằng văn bản, không gọi công cụ.
+Chỉ dùng ID lấy từ kết quả công cụ (x-ref), không tự bịa; cần ID thì gọi công cụ tìm/liệt kê trước. Với x-one-of, cung cấp ít nhất một nhóm tham số.
+Chỉ gọi công cụ thật sự cần cho yêu cầu cuối: không gọi lại công cụ đọc đã có kết quả, không thêm tham số tùy chọn mà người dùng không nói. Công cụ [đọc] chỉ xem dữ liệu, [ghi] thay đổi dữ liệu.
+Thời điểm ghi theo ISO-8601 đầy đủ giây và múi giờ, ví dụ {example_time}; ngày ghi YYYY-MM-DD; số điện thoại chỉ gồm chữ số.
+Ba trường hợp:
+1. Đủ thông tin và có công cụ phù hợp: gọi lần lượt các công cụ cần thiết. Câu hỏi chỉ đọc (thời tiết, số dư, lịch...) vẫn phải gọi công cụ đọc.
+2. Thiếu thông tin bắt buộc mà không tra được bằng công cụ: làm trước phần đã đủ thông tin (một phần), rồi gọi sys.ask_missing_info với tool_name là công cụ định dùng và params là tên các tham số còn thiếu; không đoán giá trị.
+3. Yêu cầu ngoài phạm vi (không công cụ nào được cung cấp làm được): không gọi công cụ nào, chỉ trả lời bằng văn bản.
+Kết quả {{"ok": true, "done": false}} nghĩa là chưa làm được gì, không phải đã xong.
+
+Ngữ cảnh:
+- Thời gian hiện tại: {current_time} ({timezone}), {today}
+- {relative_days}
+- Tuần này: {this_week}
+- Tuần sau: {next_week}
 - Vị trí hiện tại: lat {lat}, lng {lng}
 - Người dùng: {name}, thành phố {city}
 - Địa chỉ nhà: {home_address}
@@ -36,11 +64,36 @@ def _call(name: str, arguments: dict) -> dict:
     return {"type": "function", "function": {"name": name, "arguments": arguments}}
 
 
-def to_chat_tools(tools: list[dict]) -> list[dict]:
+def _check_version(prompt_version: str) -> None:
+    if prompt_version not in PROMPT_VERSIONS:
+        raise ValueError(f"prompt_version must be one of {PROMPT_VERSIONS}")
+
+
+def calendar_facts(current_time: str) -> dict:
+    """Weekday and nearby dates computed from the sample's own current_time (an inference input)."""
+    try:
+        moment = datetime.fromisoformat(current_time)
+    except (TypeError, ValueError):
+        return {"today": "", "relative_days": "", "this_week": "", "next_week": "", "example_time": current_time}
+    today = moment.date()
+    label = lambda d: f"{WEEKDAYS[d.weekday()]} {d.isoformat()}"
+    monday = today - timedelta(days=today.weekday())
+    week = lambda start: ", ".join(label(start + timedelta(days=i)) for i in range(7))
+    example = (moment.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat(timespec="seconds")
+    return {"today": label(today),
+            "relative_days": "; ".join(f"{name}: {label(today + timedelta(days=n))}" for name, n in
+                                       (("Hôm qua", -1), ("Ngày mai", 1), ("Ngày kia", 2))),
+            "this_week": week(monday), "next_week": week(monday + timedelta(days=7)), "example_time": example}
+
+
+def to_chat_tools(tools: list[dict], prompt_version: str = "v1") -> list[dict]:
     """Catalog schemas -> chat-template tools. Parameters (incl. x-one-of/x-ref) pass through as-is."""
+    _check_version(prompt_version)
     chat = []
     for tool in tools:
         description = tool.get("description", "")
+        if prompt_version == "v2":
+            description = KIND_TAGS.get(tool.get("kind"), "") + description
         if tool.get("returns"):
             description += f" (trả về: {tool['returns']})"
         chat.append({"type": "function", "function": {
@@ -48,13 +101,18 @@ def to_chat_tools(tools: list[dict]) -> list[dict]:
     return chat
 
 
-def build_messages(request: Request, observations: list[Observation]) -> list[dict]:
-    """Tools are not messages: pass `to_chat_tools(tools)` to `render_prompt`."""
+def build_messages(request: Request, observations: list[Observation], prompt_version: str = "v1") -> list[dict]:
+    """Tools are not messages: pass `to_chat_tools(tools, prompt_version)` to `render_prompt`."""
+    _check_version(prompt_version)
     context = request.context
     profile, location = context["user_profile"], context["location"]
-    system = SYSTEM.format(current_time=context["current_time"], timezone=context["timezone"],
-                           lat=location["lat"], lng=location["lng"], **{
-                               k: profile.get(k, "") for k in ("name", "city", "home_address", "work_address")})
+    fields = dict(current_time=context["current_time"], timezone=context["timezone"],
+                  lat=location["lat"], lng=location["lng"],
+                  **{k: profile.get(k, "") for k in ("name", "city", "home_address", "work_address")})
+    if prompt_version == "v2":
+        system = SYSTEM_V2.format(**fields, **calendar_facts(context["current_time"]))
+    else:
+        system = SYSTEM.format(**fields)
     messages: list[dict] = [{"role": "system", "content": system}]
     for turn in request.history:
         if turn["role"] == "user":
@@ -75,12 +133,15 @@ def build_messages(request: Request, observations: list[Observation]) -> list[di
 
 
 def render_prompt(messages: list[dict], chat_tools: list[dict], tokenizer, *,
-                  max_context_tokens: int = MAX_CONTEXT_TOKENS, max_new_tokens: int = 256) -> tuple[str, int]:
-    """Render with the model's own chat template and count real tokens; raise if over budget."""
+                  max_context_tokens: int = MAX_CONTEXT_TOKENS, max_new_tokens: int = 256,
+                  template_kwargs: dict | None = None) -> tuple[str, int]:
+    """Render with the model's own chat template and count real tokens; raise if over budget.
+
+    `template_kwargs` reach the chat template, e.g. {"enable_thinking": false} for hybrid models."""
     if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
         raise ValueError("need 0 < max_new_tokens < max_context_tokens <= 16384")
     text = tokenizer.apply_chat_template(messages, tools=chat_tools or None,
-                                         add_generation_prompt=True, tokenize=False)
+                                         add_generation_prompt=True, tokenize=False, **(template_kwargs or {}))
     count = len(tokenizer(text, add_special_tokens=False).input_ids)
     if count + max_new_tokens > max_context_tokens:
         raise ContextBudgetError(f"{count} prompt + {max_new_tokens} reserve > {max_context_tokens} tokens")

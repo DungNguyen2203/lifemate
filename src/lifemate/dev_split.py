@@ -39,6 +39,47 @@ def make_dev_split(train_ids, groups: dict[str, str], seed: int,
     return {"train": sorted(i for i in ids if i not in dev_set), "dev": sorted(dev)}
 
 
+# P31: 65% of public samples install apps that train never shows. These train-only apps are held
+# out entirely to measure that generalisation on train data (they do not exist in public either).
+DEFAULT_HOLDOUT_APPS = ("learning", "video_meeting", "bike_rental", "loyalty", "library")
+
+
+def app_holdout_split(records: list[dict], train_ids, holdout_apps) -> dict[str, list[str]]:
+    """train: given train IDs that do not even install a held-out app (its schemas never reach a
+    training prompt); dev: every record whose gold calls use a held-out app. Disjoint by construction."""
+    holdout = set(holdout_apps)
+    if not holdout:
+        raise ValueError("no held-out apps")
+    train_ids = set(train_ids)
+    train = sorted(r["id"] for r in records
+                   if r["id"] in train_ids and not set(r["context"]["installed_apps"]) & holdout)
+    dev = sorted(r["id"] for r in records
+                 if {c["name"].split(".")[0] for c in r["label"]["tool_calls"]} & holdout)
+    if not dev:
+        raise ValueError("held-out apps are never used by gold calls")
+    return {"train": train, "dev": dev}
+
+
+def _holdout_main(args) -> int:
+    from .data import Dataset
+
+    with Dataset(args.data_root, "train")._input_file("train.jsonl").open(encoding="utf-8") as stream:
+        records = [json.loads(line) for line in stream if line.strip()]
+    base = json.loads(args.base_split.read_text(encoding="utf-8")) if args.base_split else None
+    train_ids = base["train"] if base else [r["id"] for r in records]
+    apps = [a for a in args.holdout_apps.split(",") if a]
+    split = app_holdout_split(records, train_ids, apps)
+    path = args.out / "app_holdout" / "split.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:  # never overwrite a locked split
+        json.dump({"kind": "app_holdout", "holdout_apps": sorted(apps),
+                   "base_split": str(args.base_split) if args.base_split else None,
+                   "counts": {k: len(v) for k, v in split.items()}, **split}, stream, indent=1)
+    print(json.dumps({"path": str(path), "counts": {k: len(v) for k, v in split.items()},
+                      "train_before": len(train_ids)}))
+    return 0
+
+
 def main(argv=None) -> int:
     from .data import Dataset
 
@@ -47,7 +88,12 @@ def main(argv=None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=20261027)
     parser.add_argument("--dev-fraction", type=float, default=0.2)
+    parser.add_argument("--holdout-apps", nargs="?", const=",".join(DEFAULT_HOLDOUT_APPS),
+                        help="P31 app hold-out split instead of the persona split (default list if no value)")
+    parser.add_argument("--base-split", type=Path, help="with --holdout-apps: keep only this split's train IDs")
     args = parser.parse_args(argv)
+    if args.holdout_apps:
+        return _holdout_main(args)
     samples = Dataset(args.data_root, "train").load_samples()
     groups = {s.id: profile_group(s.context) for s in samples}
     split = make_dev_split(groups, groups, args.seed, args.dev_fraction)

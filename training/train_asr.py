@@ -39,6 +39,14 @@ def asr_pairs(records, train_ids: set, dev_ids: set) -> list[tuple[str, str]]:
     return pairs
 
 
+def speed_perturb(samples, factor: float):
+    """Resample a float waveform to `factor` x speed (pitch shifts too, as in Kaldi speed perturbation)."""
+    import numpy as np
+
+    length = max(1, int(round(len(samples) / factor)))
+    return np.interp(np.linspace(0, len(samples) - 1, length), np.arange(len(samples)), samples).astype(np.float32)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/train_asr.py")
     parser.add_argument("--data-root", type=Path, required=True, help="folder holding train/train.jsonl + train/audio")
@@ -53,7 +61,12 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=20261027)
     parser.add_argument("--train-encoder", action="store_true", help="default: encoder frozen")
     parser.add_argument("--limit", type=int, help="smoke runs only: first N pairs")
+    parser.add_argument("--spec-augment", action="store_true",
+                        help="P32: Whisper SpecAugment during training (time/feature masks 0.05)")
+    parser.add_argument("--speed-perturb", default="",
+                        help="P32: comma list of speed factors, e.g. 0.9,1.1; each clip uses one at random half the time")
     args = parser.parse_args(argv)
+    factors = [float(f) for f in args.speed_perturb.split(",") if f]
 
     import numpy as np
     import torch
@@ -77,6 +90,9 @@ def main(argv=None) -> int:
     model = WhisperForConditionalGeneration.from_pretrained(
         config["repo"], revision=config["revision"], local_files_only=True, dtype=torch.float32).cuda()
     model.config.use_cache = False
+    if args.spec_augment:  # applied by Whisper only in train mode
+        model.config.update({"apply_spec_augment": True, "mask_time_prob": 0.05, "mask_time_length": 10,
+                             "mask_feature_prob": 0.05, "mask_feature_length": 10})
     model.gradient_checkpointing_enable()
     if not args.train_encoder:
         model.model.encoder.requires_grad_(False)
@@ -84,6 +100,8 @@ def main(argv=None) -> int:
 
     def batch(chunk):
         audio = [np.frombuffer(read_wav(folder / p), dtype="<i2").astype(np.float32) / 32768.0 for p, _ in chunk]
+        if factors:
+            audio = [speed_perturb(a, rng.choice(factors)) if rng.random() < 0.5 else a for a in audio]
         features = processor.feature_extractor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt").input_features
         ids = [processor.tokenizer(t).input_ids for _, t in chunk]
         ids = [x[1:] if x[0] == start_id else x for x in ids]  # the model prepends decoder_start itself
@@ -123,6 +141,7 @@ def main(argv=None) -> int:
                                           "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
                     log.flush()
     model.config.use_cache = True
+    model.config.apply_spec_augment = False  # inference config stays as the base model's
     model.half().save_pretrained(args.out / "checkpoint")  # retention 1: final weights only
     processor.save_pretrained(args.out / "checkpoint")
     log.write(json.dumps({"done": True, "steps": step, "seconds": round(time.time() - started, 1)}) + "\n")

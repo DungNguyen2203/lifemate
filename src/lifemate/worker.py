@@ -1,9 +1,12 @@
 """Hard deadline: models live in a child process; the parent owns the ToolEnv and the loop.
 
 At the deadline the parent kills the child (a hung model cannot be interrupted in-process),
-so the sample's real SDK log/hash survive in the parent. The next call starts a fresh child and
-pays the model reload, which is counted in that sample's time. A timed-out sample is never
-re-run: the batch records it and moves on.
+so the sample's real SDK log/hash survive in the parent. A timed-out sample is never re-run: the
+batch records it and moves on.
+
+P30: the child reports "ready" once its models are loaded. `warm()` waits for that with no
+deadline, so the batch loads (and, after a kill, reloads) models before the next sample's clock
+starts. Without a warm-up, loading is counted against the first sample, as before.
 """
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ class WorkerError(RuntimeError):
 
 def _serve(conn, build) -> None:
     components = build()  # e.g. {"transcriber": OfflineTranscriber, "planner": OfflinePlanner}
+    conn.send(("ready", None))
     while True:
         message = conn.recv()
         if message is None:
@@ -37,6 +41,7 @@ class ModelWorker:
         self.deadline: float | None = None
         self.starts = 0
         self._process = self._conn = None
+        self._ready = False
 
     def _start(self) -> None:
         parent, child = multiprocessing.Pipe()
@@ -44,7 +49,30 @@ class ModelWorker:
             target=_serve, args=(child, self.build), daemon=True)
         self._process.start()
         self._conn = parent
+        self._ready = False
         self.starts += 1
+
+    def warm(self, timeout: float | None = None) -> None:
+        """Start the child if needed and wait until its models are loaded (outside any deadline)."""
+        if not self.alive:
+            self._start()
+        self._await_ready(timeout, "model worker did not finish loading")
+
+    def _await_ready(self, timeout: float | None, message: str) -> None:
+        if self._ready:
+            return
+        if not self._conn.poll(timeout):
+            self.kill()
+            raise TimeoutError(message)
+        try:
+            reply = self._conn.recv()
+        except EOFError:
+            self.kill()
+            raise WorkerError("model worker died while loading models") from None
+        if reply[0] != "ready":
+            self.kill()
+            raise WorkerError(f"unexpected first message from model worker: {reply[0]!r}")
+        self._ready = True
 
     @property
     def alive(self) -> bool:
@@ -55,6 +83,7 @@ class ModelWorker:
             self._process.kill()
             self._process.join()
         self._process = self._conn = None
+        self._ready = False
 
     def close(self) -> None:
         if self._process is not None and self._process.is_alive():
@@ -68,6 +97,8 @@ class ModelWorker:
         remaining = None if self.deadline is None else self.deadline - self.clock()
         if remaining is not None and remaining <= 0:
             raise TimeoutError("sample exceeded hard deadline")
+        self._await_ready(remaining, "sample exceeded hard deadline while loading models; model worker killed")
+        remaining = None if self.deadline is None else self.deadline - self.clock()
         self._conn.send((component, method, args))
         if not self._conn.poll(remaining):
             self.kill()
@@ -88,6 +119,9 @@ class RemoteTranscriber:
 
     def transcribe(self, audio):
         return self.worker.call("transcriber", "transcribe", audio)
+
+    def transcribe_sample(self, audio, history_audio, history):
+        return self.worker.call("transcriber", "transcribe_sample", audio, history_audio, history)
 
 
 class RemotePlanner:

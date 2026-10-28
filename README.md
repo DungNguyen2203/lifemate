@@ -95,6 +95,10 @@ $env:HF_HOME = '<HF_HOME>'; $env:HF_HUB_OFFLINE = '1'
 
 - Cấu hình chính thức: LLM bf16 trên GPU, `--budget-seconds 30`. Trên máy ít VRAM có thể dùng `--llm-dtype float32 --llm-max-memory '{"cpu": "24GiB"}' --budget-seconds 3600`, nhưng chỉ để kiểm thử.
 - Exit code: 0 khi mọi mẫu ok; 2 khi có mẫu timeout/lỗi (journal giữ log SDK thật); 1 khi lỗi trước lúc chạy. `--partial-rows` vẫn ghi các mẫu timeout/lỗi bằng log SDK thật.
+- Model được nạp trước, ngoài deadline của mẫu.
+  - `--soft-reserve-seconds` (mặc định 5): khi còn ít hơn số giây này thì dừng gọi LLM, thay vì để tiến trình bị kill.
+  - `--ids-file <split.json>` chạy key `dev` (đổi bằng `--ids-key`).
+  - `trace.events` trong journal ghi các lần chuẩn hóa đối số, dùng lại kết quả read cũ và dừng sớm.
 - Đánh giá trên dev (chỉ train gold):
   - chấm proxy: `python -m lifemate.evaluation --data-root … --predictions … --out …`;
   - phân loại lỗi: `python training/analyze_errors.py …`.
@@ -110,6 +114,11 @@ Mọi bước huấn luyện chạy trên UIT HPC qua Slurm. Trước khi làm, 
 | `training/transcribe_clips.py`, `hpc/asr_crossfit.sbatch` | Transcript ASR cross-fit (train trên một nửa, chép lời nửa kia) để SFT với input nhiễu |
 | `training/prepare_planner_data.py`, `training/train_planner.py`, `hpc/planner_train.sbatch` | SFT LoRA cho planner, prompt render y hệt lúc inference, rồi eval next-call sạch + nhiễu |
 | `hpc/planner_eval.sbatch` | Eval next-call với input là ASR thật của clip dev |
+| `training/augment.py` + cờ của `train_planner.py` | P33: prompt v2, đổi tên app/tool/tham số, xáo thứ tự tool, ví dụ phục hồi |
+| `training/generate_synth.py`, `training/synth_data.py` | P34: sinh app và hội thoại tổng hợp bằng teacher open-weights local, có bộ lọc |
+| `training/train_grpo.py`, `training/rewards.py` | P35: GRPO với reward next-call bám luật chấm |
+
+Kế hoạch huấn luyện, đổi model và thứ tự thí nghiệm P31–P37: [docs/training-plan.md](docs/training-plan.md). Split dev-unseen (hold-out theo app): `python -m lifemate.dev_split --holdout-apps`.
 
 Model cuối train trên toàn bộ train bằng `SPLIT=../data/split_all.json`. Khi đó dev rỗng và bước eval được bỏ qua.
 
@@ -131,6 +140,8 @@ src/lifemate/
 ├── asr.py, evaluate_asr.py             # ASR offline và WER dev
 ├── context_builder.py, llm_backend.py  # prompt ≤16,384 token, LLM greedy + prefix KV cache
 ├── decision_decoder.py, planner.py     # decode <tool_call>, planner
+├── asr_context.py, text_normalize.py   # prompt ngữ cảnh ASR, số đọc bằng chữ -> chữ số (tùy chọn)
+├── arg_normalizer.py                   # chuẩn hóa đối số theo schema trước validate (ISO, số, enum)
 ├── agent.py, inference.py, runtime.py  # vòng lặp agent, một ToolEnv SDK mỗi mẫu
 ├── worker.py, batch.py, checkpoint.py  # deadline cứng, batch, journal/resume
 ├── cli.py, container.py, models.py     # demo / inspect / validate / infer; entry container
@@ -139,7 +150,7 @@ src/lifemate/
 training/   # SFT, ASR fine-tune, cross-fit, phân tích lỗi (chỉ chạy trên dev, không dùng khi inference)
 hpc/        # Slurm job scripts + env.sh (cache trên Datastore)
 configs/    # model config pin revision; configs/container/ cho image
-tests/      # fixtures tự tạo, không cần dữ liệu BTC (179 tests)
+tests/      # fixtures tự tạo, không cần dữ liệu BTC (246 tests)
 docs/       # roadmap, handoff, reports theo phase, hướng dẫn HPC/container
 ```
 

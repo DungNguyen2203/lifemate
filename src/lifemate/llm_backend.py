@@ -21,7 +21,7 @@ def reusable_prefix(new_ids: list[int], old_ids: list[int], *, cached: int) -> i
 class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
-                 prefix_cache: bool = False):
+                 prefix_cache: bool = False, chat_template_kwargs: dict | None = None):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -37,6 +37,8 @@ class LocalLLM:
         # P20.a: keep the KV cache of the previous turn and reuse the shared token prefix
         # (system + tools + earlier turns) instead of re-prefilling it on every generation.
         self.prefix_cache = prefix_cache
+        # e.g. {"enable_thinking": false} for hybrid-thinking models (Qwen3.5); None for Qwen3-2507
+        self.chat_template_kwargs = dict(chat_template_kwargs or {})
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -50,7 +52,8 @@ class LocalLLM:
             raise ValueError("decoding must be greedy: do_sample=false, num_beams=1")
         return cls(config["repo"], config["revision"], max_context_tokens=config["max_context_tokens"],
                    max_new_tokens=config["max_new_tokens"], seed=generation["seed"],
-                   dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False), **overrides)
+                   dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
+                   chat_template_kwargs=config.get("chat_template_kwargs"), **overrides)
 
     @classmethod
     def from_config(cls, path: Path, **overrides) -> "LocalLLM":
@@ -83,7 +86,8 @@ class LocalLLM:
     def generate(self, messages: list[dict], chat_tools: list[dict]) -> str:
         """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating."""
         text, _ = render_prompt(messages, chat_tools, self.tokenizer,
-                                max_context_tokens=self.max_context_tokens, max_new_tokens=self.max_new_tokens)
+                                max_context_tokens=self.max_context_tokens, max_new_tokens=self.max_new_tokens,
+                                template_kwargs=self.chat_template_kwargs)
         self.load()
         import torch
 

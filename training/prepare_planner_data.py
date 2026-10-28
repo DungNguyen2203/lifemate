@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -17,6 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from lifemate.context_builder import build_messages  # noqa: E402
 from lifemate.contracts import Observation, Request, ToolCall  # noqa: E402
 from lifemate.data import Dataset  # noqa: E402
+from lifemate.text_normalize import spoken_digits_to_numerals  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from augment import rejected_variant  # noqa: E402
 
 
 def _target(call: dict) -> str:
@@ -24,10 +29,19 @@ def _target(call: dict) -> str:
                                          ensure_ascii=False) + "\n</tool_call>"
 
 
-def examples_for_record(item: dict, transcripts: dict | None = None) -> list[dict]:
+def examples_for_record(item: dict, transcripts: dict | None = None, *, prompt_version: str = "v1",
+                        normalize_digits: bool = False, tools: list[dict] | None = None,
+                        recovery_prob: float = 0.0, rng: random.Random | None = None) -> list[dict]:
     """`transcripts` (audio path -> ASR text) swaps gold user text for ASR text where available, so the
-    planner trains on the same kind of input it sees at inference; targets stay gold."""
-    text = lambda path, gold: (transcripts or {}).get(path, gold)
+    planner trains on the same kind of input it sees at inference; targets stay gold.
+
+    P30/P33: `prompt_version` must match the deployed config; `normalize_digits` mirrors the ASR
+    option of the same name; `recovery_prob` adds, per gold call with a required argument, an
+    example whose context shows that call rejected (argument missing) before the gold target."""
+    def text(path, gold):
+        value = (transcripts or {}).get(path, gold)
+        return spoken_digits_to_numerals(value) if normalize_digits else value
+
     history = []
     for turn in item["history"]:
         if turn["role"] == "user":
@@ -42,8 +56,17 @@ def examples_for_record(item: dict, transcripts: dict | None = None) -> list[dic
     for step in range(len(calls) + 1):
         observations = [Observation(ToolCall(c["name"], c["arguments"]), r, True)
                         for c, r in zip(calls[:step], results[:step])]
-        examples.append({"id": item["id"], "step": step, "messages": build_messages(request, observations),
+        examples.append({"id": item["id"], "step": step,
+                         "messages": build_messages(request, observations, prompt_version),
                          "target": _target(calls[step]) if step < len(calls) else None})
+        if step < len(calls) and recovery_prob and tools and (rng or random).random() < recovery_prob:
+            variant = rejected_variant(calls[step], tools)
+            if variant:
+                bad, rejection = variant
+                shown = observations + [Observation(ToolCall(bad["name"], bad["arguments"]), rejection, False)]
+                examples.append({"id": item["id"], "step": step, "recovery": True,
+                                 "messages": build_messages(request, shown, prompt_version),
+                                 "target": _target(calls[step])})
     return examples
 
 
@@ -52,6 +75,8 @@ def main(argv=None) -> int:
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--split-file", type=Path, required=True, help="P02 split.json; only its train IDs are used")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--normalize-digits", action="store_true")
     args = parser.parse_args(argv)
     train_ids = set(json.loads(args.split_file.read_text(encoding="utf-8"))["train"])
     path = Dataset(args.data_root, "train")._input_file("train.jsonl")
@@ -61,7 +86,8 @@ def main(argv=None) -> int:
         for line in source:
             item = json.loads(line) if line.strip() else None
             if item and item["id"] in train_ids:
-                for example in examples_for_record(item):
+                for example in examples_for_record(item, prompt_version=args.prompt_version,
+                                                   normalize_digits=args.normalize_digits):
                     sink.write(json.dumps(example, ensure_ascii=False) + "\n")
                     count += 1
     print(json.dumps({"examples": count, "out": str(args.out)}))

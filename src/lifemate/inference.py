@@ -16,11 +16,16 @@ class InferenceConfig:
     # Official limit is 30s on the organizers' A30. Local CPU runs pass a longer budget and
     # must report it as a local-only deviation.
     budget_seconds: float = OFFICIAL_BUDGET_SECONDS
+    # P30: stop planning (keep what the SDK logged) when less than this is left, rather than being
+    # killed at the hard deadline; 0 disables. One LLM turn measured p50 1.5s / max 5.3s (P20.a).
+    soft_reserve_seconds: float = 0.0
 
     def __post_init__(self):
         if (not isinstance(self.max_steps, int) or isinstance(self.max_steps, bool) or self.max_steps <= 0
                 or not math.isfinite(self.budget_seconds) or self.budget_seconds <= 0):
             raise ValueError("max_steps and budget_seconds must be positive and finite")
+        if not math.isfinite(self.soft_reserve_seconds) or not 0 <= self.soft_reserve_seconds < self.budget_seconds:
+            raise ValueError("soft_reserve_seconds must be in [0, budget_seconds)")
 
 
 class _Recorder:
@@ -30,6 +35,15 @@ class _Recorder:
         self.transcriber, self.planner = transcriber, planner
         self.decisions, self.asr_seconds, self.llm_seconds = [], 0.0, []
         self.request_text = None
+        if hasattr(transcriber, "transcribe_sample"):
+            self.transcribe_sample = self._transcribe_sample
+
+    def _transcribe_sample(self, audio, history_audio, history):
+        start = time.perf_counter()
+        try:
+            return self.transcriber.transcribe_sample(audio, history_audio, history)
+        finally:
+            self.asr_seconds += time.perf_counter() - start
 
     def transcribe(self, audio):
         start = time.perf_counter()
@@ -62,11 +76,13 @@ def infer_one(sample, catalog, transcriber, planner, factory, config: InferenceC
         return envs[-1]
 
     recorder = _Recorder(transcriber, planner)
+    events: list[str] = []
     start = time.perf_counter()
     result: dict = {"id": sample.id}
     try:
         result["row"] = run_sample(sample, catalog, recorder, recorder, holding_factory,
-                                   max_steps=config.max_steps, budget_seconds=config.budget_seconds)
+                                   max_steps=config.max_steps, budget_seconds=config.budget_seconds,
+                                   soft_reserve_seconds=config.soft_reserve_seconds, events=events)
         result["status"] = "ok"
     except TimeoutError as exc:
         result.update(status="timeout", error=str(exc))
@@ -77,5 +93,6 @@ def infer_one(sample, catalog, transcriber, planner, factory, config: InferenceC
                              if envs else None)
     result["seconds"] = round(time.perf_counter() - start, 3)
     result["trace"] = {"request_text": recorder.request_text, "decisions": recorder.decisions,
-                       "asr_seconds": round(recorder.asr_seconds, 3), "llm_step_seconds": recorder.llm_seconds}
+                       "asr_seconds": round(recorder.asr_seconds, 3), "llm_step_seconds": recorder.llm_seconds,
+                       "events": events}
     return result

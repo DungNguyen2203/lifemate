@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from lifemate.dev_split import make_dev_split, profile_group
+from lifemate.dev_split import app_holdout_split, make_dev_split, profile_group
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,6 +83,30 @@ class DevSplitTests(unittest.TestCase):
         c = {"user_profile": {"name": "Binh", "city": "HN", "home_address": "1"}}
         self.assertEqual(profile_group(a), profile_group(b))
         self.assertNotEqual(profile_group(a), profile_group(c))
+
+
+def record(sid, installed, called):
+    return {"id": sid, "context": {"installed_apps": {a: {"tools": []} for a in installed}},
+            "label": {"tool_calls": [{"name": f"{a}.x", "arguments": {}} for a in called]}}
+
+
+class AppHoldoutTests(unittest.TestCase):
+    RECORDS = [record("a", ["lamp", "tv"], ["lamp"]),
+               record("b", ["lamp", "novel"], ["lamp"]),       # installs held-out app: not train
+               record("c", ["novel"], ["novel"]),              # uses it: dev
+               record("d", ["lamp", "novel"], ["novel", "lamp"]),
+               record("e", ["tv"], [])]
+
+    def test_train_never_installs_and_dev_always_uses_held_out_apps(self):
+        split = app_holdout_split(self.RECORDS, ["a", "b", "c", "d", "e"], ["novel"])
+        self.assertEqual(split, {"train": ["a", "e"], "dev": ["c", "d"]})
+
+    def test_base_train_ids_respected_and_invalid_inputs_rejected(self):
+        self.assertEqual(app_holdout_split(self.RECORDS, ["a"], ["novel"])["train"], ["a"])
+        with self.assertRaises(ValueError):
+            app_holdout_split(self.RECORDS, ["a"], [])
+        with self.assertRaises(ValueError):
+            app_holdout_split(self.RECORDS, ["a"], ["radio"])
 
 
 if __name__ == "__main__":

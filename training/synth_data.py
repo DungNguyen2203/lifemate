@@ -1,0 +1,225 @@
+"""P34: synthetic apps and trajectories for unseen-tool generalisation. Training only.
+
+A teacher LLM (open weights, run locally; AUTHORIZATION §14b) invents apps in the catalog format
+and then records in the `train.jsonl` format. Nothing here reads public/private data or the SDK:
+the format exemplars are train catalog entries. Every teacher output is checked before use:
+- apps: catalog shape, snake_case names, valid parameter schemas, no clash with existing names;
+- records: offered tools only, schema-valid arguments in the gold forms (ISO date-time with
+  offset, `HH:MM`), `ask_missing_info` naming real parameters and ending the turn, every `x-ref`
+  value already present in an earlier tool result (IDs are looked up, never invented), and one
+  successful result per call.
+Synthetic records have no audio; training uses their `audio_text` like gold transcripts.
+"""
+from __future__ import annotations
+
+import json
+import random
+import re
+
+SYSTEM_TOOL = "sys.ask_missing_info"
+NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+TYPES = {"string", "integer", "number", "boolean", "array", "object"}
+FORMATS = {"date": re.compile(r"^\d{4}-\d{2}-\d{2}$"),
+           "date-time": re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$"),
+           "time": re.compile(r"^\d{2}:\d{2}$")}
+DOMAINS = ("chăm sóc thú cưng", "đặt lịch cắt tóc", "quản lý chi tiêu gia đình", "học ngoại ngữ", "đặt sân thể thao",
+           "giặt ủi", "sửa chữa nhà cửa", "thuê xe tự lái", "đặt vé xem phim", "đặt phòng khách sạn",
+           "quản lý tủ lạnh", "nấu ăn theo công thức", "mua sắm trực tuyến", "đi chợ hộ", "bảo hiểm",
+           "chứng khoán", "tiết kiệm mục tiêu", "quản lý thuốc men", "đặt khám bệnh", "theo dõi giấc ngủ",
+           "tập yoga", "thư viện sách điện tử", "nghe sách nói", "quản lý vườn cây", "điều hòa thông minh",
+           "camera an ninh", "gửi bưu phẩm", "đổi điểm thưởng", "vé xe khách", "xe buýt và metro",
+           "gửi xe", "trạm sạc xe điện", "quyên góp từ thiện", "lịch học của con", "quản lý hợp đồng nhà",
+           "đặt tiệc sinh nhật", "theo dõi thói quen", "dịch văn bản", "tra cứu hóa đơn điện nước", "đấu giá")
+SCENARIOS = {
+    "act": "Người dùng yêu cầu một việc làm được ngay; thường phải tra cứu (công cụ đọc) để lấy ID rồi mới gọi công cụ ghi.",
+    "multi": "Người dùng yêu cầu hai việc liên quan trong một câu; cần 3-5 lời gọi công cụ.",
+    "read_only": "Người dùng chỉ hỏi thông tin; chỉ gọi công cụ đọc phù hợp.",
+    "ask_missing": "Thiếu một tham số bắt buộc không tra được bằng công cụ (ví dụ giờ, số tiền, nội dung); làm phần đã đủ "
+                   "thông tin rồi gọi sys.ask_missing_info với tool_name và params là tên tham số còn thiếu.",
+    "out_of_scope": "Yêu cầu mà không công cụ nào được cài làm được; tool_calls và tool_results đều rỗng.",
+}
+SCENARIO_WEIGHTS = {"act": 0.4, "multi": 0.2, "read_only": 0.15, "ask_missing": 0.15, "out_of_scope": 0.1}
+
+
+def extract_json(text: str):
+    """First JSON object in a teacher reply (code fences and prose around it are ignored)."""
+    decoder = json.JSONDecoder()
+    for start in [m.start() for m in re.finditer(r"\{", text)]:
+        try:
+            value, _ = decoder.raw_decode(text[start:])
+            return value
+        except json.JSONDecodeError:
+            continue
+    raise ValueError("no JSON object in teacher output")
+
+
+def _schema_errors(name: str, spec: dict) -> list[str]:
+    errors = []
+    if spec.get("type") not in TYPES:
+        errors.append(f"{name}: bad type {spec.get('type')!r}")
+    if "enum" in spec and (not isinstance(spec["enum"], list) or not spec["enum"]):
+        errors.append(f"{name}: enum must be a non-empty list")
+    if spec.get("format") and spec["format"] not in FORMATS:
+        errors.append(f"{name}: unknown format")
+    if spec.get("x-match") and (spec["x-match"] != "fuzzy" or spec.get("type") != "string"):
+        errors.append(f"{name}: x-match fuzzy only on strings")
+    if "x-ref" in spec and not isinstance(spec["x-ref"], str):
+        errors.append(f"{name}: x-ref must be a string")
+    return errors
+
+
+def app_errors(app: dict, taken: set[str]) -> list[str]:
+    """Problems with one invented app; `taken` = tool names that already exist (train catalog)."""
+    if not isinstance(app, dict) or not NAME.match(str(app.get("id", ""))) or app.get("id") == "sys":
+        return ["app id must be snake_case and not 'sys'"]
+    errors = []
+    tools = app.get("tools")
+    if not isinstance(tools, list) or not tools:
+        return [f"{app['id']}: no tools"]
+    for tool in tools:
+        name = tool.get("name", "") if isinstance(tool, dict) else ""
+        if not name.startswith(app["id"] + ".") or not NAME.match(name.split(".", 1)[1]):
+            errors.append(f"bad tool name {name!r}")
+            continue
+        if name in taken:
+            errors.append(f"{name}: already exists")
+        if tool.get("kind") not in ("read", "write") or not isinstance(tool.get("description"), str):
+            errors.append(f"{name}: kind read/write and a description are required")
+        spec = tool.get("parameters")
+        if not isinstance(spec, dict) or spec.get("type") != "object":
+            errors.append(f"{name}: parameters must be an object schema")
+            continue
+        props = spec.get("properties") or {}
+        for key, value in props.items():
+            errors += _schema_errors(f"{name}.{key}", value) if isinstance(value, dict) else [f"{name}.{key}: not a schema"]
+        if not set(spec.get("required", [])) <= set(props):
+            errors.append(f"{name}: required names unknown parameters")
+        if any(not set(group) <= set(props) for group in spec.get("x-one-of", [])):
+            errors.append(f"{name}: x-one-of names unknown parameters")
+    return errors
+
+
+def _value_errors(key: str, value, spec: dict) -> list[str]:
+    kind = spec.get("type")
+    checks = {"string": lambda v: isinstance(v, str), "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+              "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+              "boolean": lambda v: isinstance(v, bool), "array": lambda v: isinstance(v, list),
+              "object": lambda v: isinstance(v, dict)}
+    if kind in checks and not checks[kind](value):
+        return [f"{key}: expected {kind}"]
+    if spec.get("enum") and value not in spec["enum"]:
+        return [f"{key}: not in enum"]
+    if spec.get("format") in FORMATS and not FORMATS[spec["format"]].match(str(value)):
+        return [f"{key}: not {spec['format']} in the gold form"]
+    return []
+
+
+def call_errors(call: dict, tool: dict) -> list[str]:
+    spec = tool.get("parameters") or {}
+    props = spec.get("properties") or {}
+    arguments = call.get("arguments")
+    if not isinstance(arguments, dict):
+        return ["arguments must be an object"]
+    errors = [f"unknown parameter {k}" for k in arguments if k not in props]
+    errors += [f"missing {k}" for k in spec.get("required", []) if arguments.get(k) in (None, "", [], {})]
+    groups = spec.get("x-one-of") or []
+    if groups and not any(all(arguments.get(k) not in (None, "", [], {}) for k in g) for g in groups):
+        errors.append("no x-one-of group given")
+    for key, value in arguments.items():
+        if key in props:
+            errors += _value_errors(key, value, props[key])
+    return errors
+
+
+def record_errors(record: dict, tools: dict[str, dict]) -> list[str]:
+    """`tools`: offered tool name -> schema (installed tools plus sys.ask_missing_info)."""
+    errors = []
+    if not isinstance(record.get("audio_text"), str) or not record["audio_text"].strip():
+        errors.append("audio_text missing")
+    label = record.get("label") or {}
+    calls, results = label.get("tool_calls"), label.get("tool_results")
+    if not isinstance(calls, list) or not isinstance(results, list) or len(calls) != len(results):
+        return errors + ["tool_calls and tool_results must be lists of equal length"]
+    seen = json.dumps([t.get("tool_results", []) for t in record.get("history", [])], ensure_ascii=False)
+    for index, (call, result) in enumerate(zip(calls, results)):
+        name = call.get("name") if isinstance(call, dict) else None
+        if name not in tools:
+            errors.append(f"call {index}: tool {name!r} not offered")
+            continue
+        errors += [f"call {index}: {e}" for e in call_errors(call, tools[name])]
+        if not isinstance(result, dict) or result.get("ok") is not True:
+            errors.append(f"call {index}: gold result must be ok")
+        if name == SYSTEM_TOOL:
+            target = tools.get(call["arguments"].get("tool_name"))
+            params = call["arguments"].get("params")
+            if target is None or target["name"] == SYSTEM_TOOL or not isinstance(params, list) or not params \
+                    or not set(params) <= set((target.get("parameters") or {}).get("properties", {})):
+                errors.append(f"call {index}: ask must name an offered tool and its real parameters")
+            if index != len(calls) - 1:
+                errors.append(f"call {index}: ask must be the last call")
+        for key, value in call["arguments"].items():
+            spec = ((tools[name].get("parameters") or {}).get("properties") or {}).get(key, {})
+            if "x-ref" in spec and json.dumps(value, ensure_ascii=False) not in seen:
+                errors.append(f"call {index}: {key}={value!r} was not returned by an earlier tool")
+        seen += json.dumps(result, ensure_ascii=False)
+    return errors
+
+
+def app_prompt(domain: str, count: int, exemplars: list[dict]) -> str:
+    return (f"Thiết kế {count} ứng dụng điện thoại MỚI cho trợ lý giọng nói tiếng Việt, lĩnh vực: {domain}.\n"
+            "Trả về đúng một JSON {\"apps\": [...]} theo định dạng catalog giống hệt ví dụ sau "
+            "(id, name_vi, group, description, tools[name, kind, description, parameters, returns, app]):\n"
+            f"{json.dumps({'apps': exemplars}, ensure_ascii=False)}\n"
+            "Quy tắc: id snake_case tiếng Anh; tên tool là <id>.<động_từ>; mỗi app 3-6 tool gồm cả read và write; "
+            "parameters là JSON Schema (type, description, enum, format date-time/date/time, minimum); dùng "
+            "required, x-one-of khi có nhiều cách định danh, x-ref cho ID lấy từ dữ liệu app (ví dụ \"<id>.items\"), "
+            "x-match: fuzzy cho văn bản tự do; mô tả tiếng Việt ngắn gọn. Không giải thích thêm.")
+
+
+def record_prompt(tools: list[dict], context: dict, scenario: str, history_turns: int) -> str:
+    shown = {k: context[k] for k in ("current_time", "timezone", "location", "user_profile")}
+    return ("Tạo một mẫu hội thoại huấn luyện cho trợ lý giọng nói tiếng Việt dùng công cụ.\n"
+            f"Ngữ cảnh người dùng: {json.dumps(shown, ensure_ascii=False)}\n"
+            f"Công cụ được cài: {json.dumps(tools, ensure_ascii=False)}\n"
+            f"Tình huống: {SCENARIOS[scenario]}\n"
+            f"Số lượt hội thoại trước đó: {history_turns} (mỗi lượt gồm user rồi assistant; assistant có thể đã gọi công cụ).\n"
+            "Trả về đúng một JSON: {\"history\": [{\"role\": \"user\", \"audio_text\": ...}, {\"role\": \"assistant\", "
+            "\"text\": ..., \"tool_calls\": [...], \"tool_results\": [...]}], \"audio_text\": <câu nói cuối của người "
+            "dùng, văn nói tự nhiên>, \"tool_calls\": [{\"name\", \"arguments\"}], \"tool_results\": [{\"ok\": true, ...}]}.\n"
+            "Quy tắc: chỉ dùng công cụ được cài và sys.ask_missing_info; tham số đúng schema, chỉ thêm tham số tùy chọn "
+            "khi người dùng nói; thời điểm dạng 2026-11-16T17:00:00+07:00 tính từ thời gian hiện tại; mọi ID (x-ref) "
+            "phải xuất hiện trong một tool_results trước đó; kết quả công cụ thực tế, nhất quán; không giải thích thêm.")
+
+
+def assemble_record(index: int, reply: dict, context: dict, installed: dict) -> dict:
+    """Teacher reply -> one record in the train.jsonl format (no audio files exist)."""
+    sid = f"synth_{index:05d}"
+    history, users = [], 0
+    for turn in reply.get("history") or []:
+        if turn.get("role") == "user":
+            users += 1
+            history.append({"role": "user", "audio": f"synthetic/{sid}_u{users}.wav", "audio_text": turn.get("audio_text", "")})
+        elif turn.get("role") == "assistant":
+            history.append({k: turn[k] for k in ("role", "text", "tool_calls", "tool_results") if k in turn})
+    return {"id": sid, "audio": f"synthetic/{sid}.wav", "audio_text": reply.get("audio_text", ""),
+            "context": {**{k: context[k] for k in ("current_time", "timezone", "location", "user_profile")},
+                        "installed_apps": installed},
+            "history": history,
+            "label": {"tool_calls": reply.get("tool_calls") or [], "tool_results": reply.get("tool_results") or [],
+                      "final_state": {}},
+            "synthetic": True}
+
+
+def history_errors(record: dict, tools: dict[str, dict]) -> list[str]:
+    errors = []
+    for turn in record["history"]:
+        if turn["role"] == "user" and not str(turn.get("audio_text", "")).strip():
+            errors.append("history user turn without text")
+        for call in turn.get("tool_calls") or []:
+            if call.get("name") not in tools:
+                errors.append(f"history call {call.get('name')!r} not offered")
+    return errors
+
+
+def pick_scenario(rng: random.Random) -> str:
+    return rng.choices(list(SCENARIO_WEIGHTS), weights=list(SCENARIO_WEIGHTS.values()))[0]

@@ -11,6 +11,12 @@ class PlannerError(ValueError):
     """Model chose a tool that is not offered for this sample, or an invalid ask."""
 
 
+# P30: an invalid turn is shown back to the model once more instead of failing the sample. Nothing
+# reaches the SDK log (validate is not logged, and invalid turns never get to validate).
+RETRY_NOTE = ("Lượt trước không hợp lệ: {error}. Hãy trả lời lại: gọi công cụ có trong danh sách "
+              "bằng khối <tool_call> với JSON hợp lệ, hoặc trả lời ngắn bằng văn bản nếu đã xong.")
+
+
 class OfflinePlanner:
     """No state across samples; within a sample, the rest of one model turn may be queued.
 
@@ -18,40 +24,61 @@ class OfflinePlanner:
     one call per `next_call` without another generation. The queue is used only while the
     observations are exactly the calls we returned and each one succeeded (ok and not done=false);
     otherwise it is dropped and the model is asked again with the real results.
-    No decode repair: a contract violation raises with the raw text for the journal.
+    A contract violation is retried `max_retries` times with the error as feedback (P30), then
+    raises with the raw text for the journal. No silent decode repair.
     """
 
-    def __init__(self, llm):
+    def __init__(self, llm, *, prompt_version: str = "v1", max_retries: int = 0):
+        if not isinstance(max_retries, int) or max_retries < 0:
+            raise ValueError("max_retries must be a non-negative integer")
         self.llm = llm
+        self.prompt_version, self.max_retries = prompt_version, max_retries
         self.generations = 0
+        self.retries = 0
         self._queue: list[ToolCall] = []
-        self._key: tuple | None = None  # (sample_id, len(observations) expected next, last call)
+        # (sample_id, len(observations) expected next, last tool name). The name, not the whole call:
+        # the agent may normalize arguments (P30 arg_normalizer) before executing our decision.
+        self._key: tuple | None = None
 
     def next_call(self, request: Request, tools: list[dict],
                   observations: list[Observation]) -> ToolCall | None:
         if (self._queue and observations and _succeeded(observations[-1])
-                and self._key == (request.sample_id, len(observations), observations[-1].call)):
+                and self._key == (request.sample_id, len(observations), observations[-1].call.name)):
             return self._emit(request, observations)
         self._queue = []
-        text = self.llm.generate(build_messages(request, observations), to_chat_tools(tools))
-        self.generations += 1
-        try:
-            calls = decode_decisions(text)
-        except DecisionDecodeError as exc:
-            raise DecisionDecodeError(f"{exc}; model text: {text[:400]!r}") from None
+        messages = build_messages(request, observations, self.prompt_version)
+        chat_tools = to_chat_tools(tools, self.prompt_version)
         offered = {tool["name"]: tool for tool in tools}
-        for decision in calls:  # whole turn checked before the first call has side effects
-            if decision.name not in offered:
-                raise PlannerError(f"model chose {decision.name!r}, not available for this sample")
-            if decision.name == SYSTEM_TOOL:
-                _check_ask(decision.arguments, offered)
+        for attempt in range(self.max_retries + 1):
+            text = self.llm.generate(messages, chat_tools)
+            self.generations += 1
+            try:
+                calls = _checked(decode_decisions(text), offered)
+                break
+            except (DecisionDecodeError, PlannerError) as exc:
+                if attempt == self.max_retries:
+                    if isinstance(exc, DecisionDecodeError):
+                        raise DecisionDecodeError(f"{exc}; model text: {text[:400]!r}") from None
+                    raise
+                self.retries += 1
+                messages = messages + [{"role": "assistant", "content": text},
+                                       {"role": "user", "content": RETRY_NOTE.format(error=exc)}]
         self._queue = calls
         return self._emit(request, observations) if calls else None
 
     def _emit(self, request: Request, observations: list[Observation]) -> ToolCall:
         decision = self._queue.pop(0)
-        self._key = (request.sample_id, len(observations) + 1, decision)
+        self._key = (request.sample_id, len(observations) + 1, decision.name)
         return decision
+
+
+def _checked(calls: list[ToolCall], offered: dict) -> list[ToolCall]:
+    for decision in calls:  # whole turn checked before the first call has side effects
+        if decision.name not in offered:
+            raise PlannerError(f"model chose {decision.name!r}, not available for this sample")
+        if decision.name == SYSTEM_TOOL:
+            _check_ask(decision.arguments, offered)
+    return calls
 
 
 def _succeeded(observation: Observation) -> bool:

@@ -1,0 +1,168 @@
+"""P34: run a local open-weights teacher to create synthetic apps and records (AUTHORIZATION §14b).
+
+    python training/generate_synth.py apps --teacher <local model dir> --data-root <root> --out synth/
+    python training/generate_synth.py records --teacher <local model dir> --data-root <root> --out synth/ --count 3000
+
+`apps` writes synth/catalog.json (+ rejected.jsonl); `records` writes synth/records.jsonl in the
+train format. Use them with train_planner.py --extra-records synth/records.jsonl --extra-catalog
+synth/catalog.json. Only train inputs are read (format exemplars and context templates).
+Teacher sampling (temperature) is for data diversity in development; inference stays greedy.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from synth_data import (DOMAINS, SYSTEM_TOOL, app_errors, app_prompt, assemble_record, extract_json,  # noqa: E402
+                        history_errors, pick_scenario, record_errors, record_prompt)
+
+
+class Teacher:
+    """Chat generation with a local model: vLLM when installed (fast), else transformers."""
+
+    def __init__(self, path: str, *, temperature: float, max_new_tokens: int, seed: int):
+        self.path, self.temperature, self.max_new_tokens, self.seed = path, temperature, max_new_tokens, seed
+        try:
+            from vllm import LLM, SamplingParams
+            self._vllm = LLM(model=path, seed=seed, max_model_len=16384)
+            self._params = SamplingParams(temperature=temperature, top_p=0.95, max_tokens=max_new_tokens)
+        except ImportError:
+            import torch
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+            self._vllm = None
+            self._tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+            self._model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, device_map="auto",
+                                                               local_files_only=True).eval()
+
+    def __call__(self, prompts: list[str]) -> list[str]:
+        chats = [[{"role": "user", "content": p}] for p in prompts]
+        if self._vllm is not None:
+            return [o.outputs[0].text for o in self._vllm.chat(chats, self._params, use_tqdm=False)]
+        import torch
+        replies = []
+        for chat in chats:
+            text = self._tokenizer.apply_chat_template(chat, add_generation_prompt=True, tokenize=False)
+            ids = self._tokenizer(text, return_tensors="pt").to(self._model.device)
+            with torch.inference_mode():
+                out = self._model.generate(**ids, do_sample=True, temperature=self.temperature, top_p=0.95,
+                                           max_new_tokens=self.max_new_tokens)
+            replies.append(self._tokenizer.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True))
+        return replies
+
+
+def _train(data_root: Path):
+    folder = data_root / "train"
+    catalog = json.loads((folder / "train_tools_catalog.json").read_text(encoding="utf-8"))
+    with (folder / "train.jsonl").open(encoding="utf-8") as stream:
+        records = [json.loads(line) for line in stream if line.strip()]
+    return catalog, records
+
+
+def make_apps(args, teacher) -> None:
+    catalog, _ = _train(args.data_root)
+    rng = random.Random(args.seed)
+    taken = {t["name"] for a in catalog["apps"] for t in a["tools"]}
+    app_ids = {a["id"] for a in catalog["apps"]}
+    pool = [a for a in catalog["apps"] if a["id"] != "sys"]
+    apps, rejected = [], []
+    domains = list(DOMAINS) * args.rounds
+    for start in range(0, len(domains), args.batch):
+        chunk = domains[start:start + args.batch]
+        prompts = [app_prompt(d, args.apps_per_domain, rng.sample(pool, 2)) for d in chunk]
+        for domain, reply in zip(chunk, teacher(prompts)):
+            try:
+                proposed = extract_json(reply)["apps"]
+            except (ValueError, KeyError, TypeError) as exc:
+                rejected.append({"domain": domain, "error": str(exc)})
+                continue
+            for app in proposed:
+                errors = app_errors(app, taken)
+                if not errors and app["id"] in app_ids:
+                    errors = ["app id already exists"]
+                if errors:
+                    rejected.append({"domain": domain, "app": app.get("id") if isinstance(app, dict) else None,
+                                     "errors": errors[:5]})
+                    continue
+                for tool in app["tools"]:
+                    tool["app"] = app["id"]
+                apps.append(app)
+                app_ids.add(app["id"])
+                taken |= {t["name"] for t in app["tools"]}
+    sys_app = next(a for a in catalog["apps"] if a["id"] == "sys")
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / "catalog.json").open("x", encoding="utf-8") as stream:
+        json.dump({"schema_version": "synthetic", "apps": apps + [sys_app]}, stream, ensure_ascii=False, indent=1)
+    with (args.out / "rejected_apps.jsonl").open("x", encoding="utf-8") as stream:
+        stream.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rejected)
+    print(json.dumps({"apps": len(apps), "tools": sum(len(a["tools"]) for a in apps), "rejected": len(rejected)}))
+
+
+def make_records(args, teacher) -> None:
+    train_catalog, train_records = _train(args.data_root)
+    synth = json.loads((args.out / "catalog.json").read_text(encoding="utf-8"))
+    rng = random.Random(args.seed)
+    apps = [a for a in synth["apps"] if a["id"] != "sys"]
+    sys_tool = next(t for a in synth["apps"] if a["id"] == "sys" for t in a["tools"] if t["name"] == SYSTEM_TOOL)
+    common = [a for a in train_catalog["apps"] if a["id"] in args.mix_train_apps.split(",")]
+    kept = rejected = 0
+    with (args.out / "records.jsonl").open("x", encoding="utf-8") as sink, \
+            (args.out / "rejected_records.jsonl").open("x", encoding="utf-8") as bad:
+        while kept < args.count and kept + rejected < args.count * 4:
+            jobs = []
+            for _ in range(args.batch):
+                chosen = rng.sample(apps, k=min(len(apps), rng.randint(1, 3))) + rng.sample(common, k=rng.randint(0, min(2, len(common))))
+                installed = {a["id"]: {"tools": [t["name"] for t in a["tools"]]} for a in chosen}
+                tools = {t["name"]: t for a in chosen for t in a["tools"]} | {SYSTEM_TOOL: sys_tool}
+                context = rng.choice(train_records)["context"]
+                scenario = pick_scenario(rng)
+                turns = rng.choice((0, 0, 0, 1, 1, 2))
+                jobs.append((installed, tools, context, scenario,
+                             record_prompt([t for t in tools.values() if t["name"] != SYSTEM_TOOL], context, scenario, turns)))
+            for (installed, tools, context, scenario, _), reply in zip(jobs, teacher([j[-1] for j in jobs])):
+                try:
+                    record = assemble_record(kept, extract_json(reply), context, installed)
+                    errors = record_errors(record, tools) + history_errors(record, tools)
+                    if scenario == "out_of_scope" and record["label"]["tool_calls"]:
+                        errors.append("out_of_scope record calls tools")
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    errors = [f"unparseable: {exc}"]
+                if errors:
+                    rejected += 1
+                    bad.write(json.dumps({"scenario": scenario, "errors": errors[:5]}, ensure_ascii=False) + "\n")
+                    continue
+                record["scenario"] = scenario
+                sink.write(json.dumps(record, ensure_ascii=False) + "\n")
+                kept += 1
+                if kept >= args.count:
+                    break
+    print(json.dumps({"records": kept, "rejected": rejected}))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
+    parser.add_argument("stage", choices=("apps", "records"))
+    parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
+    parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=20261028)
+    parser.add_argument("--temperature", type=float, default=0.8)
+    parser.add_argument("--max-new-tokens", type=int, default=4096)
+    parser.add_argument("--batch", type=int, default=16)
+    parser.add_argument("--rounds", type=int, default=1, help="apps: passes over the domain list")
+    parser.add_argument("--apps-per-domain", type=int, default=2)
+    parser.add_argument("--count", type=int, default=3000, help="records: number to keep")
+    parser.add_argument("--mix-train-apps", default="contacts,calendar,reminders,notes",
+                        help="records: train apps that may be installed next to synthetic ones")
+    args = parser.parse_args(argv)
+    teacher = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=args.max_new_tokens, seed=args.seed)
+    (make_apps if args.stage == "apps" else make_records)(args, teacher)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

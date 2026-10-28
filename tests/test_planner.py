@@ -122,10 +122,40 @@ class TurnQueueTests(unittest.TestCase):
         foreign = Observation(ToolCall("lamp.set", {"id": "zz"}), {"ok": True}, True)
         self.assertIsNone(planner.next_call(request(), TOOLS, [foreign]))
 
+    def test_queue_survives_argument_normalization_by_the_agent(self):
+        llm = ScriptedLLM(call("lamp.set", {"id": " k1 "}) + call("lamp.list", {}), "xong")
+        planner = OfflinePlanner(llm)
+        first = planner.next_call(request(), TOOLS, [])
+        normalized = Observation(ToolCall(first.name, {"id": "k1"}), {"ok": True}, True)
+        self.assertEqual(planner.next_call(request(), TOOLS, [normalized]), ToolCall("lamp.list", {}))
+        self.assertEqual(len(llm.seen), 1)
+
     def test_bad_later_call_fails_before_first_is_returned(self):
         llm = ScriptedLLM(call("lamp.list", {}) + call("tv.power", {}))
         with self.assertRaises(PlannerError):
             OfflinePlanner(llm).next_call(request(), TOOLS, [])
+
+    def test_invalid_turn_retried_with_error_feedback(self):
+        llm = ScriptedLLM("<tool_call>{oops</tool_call>", call("tv.power", {}), call("lamp.list", {}))
+        planner = OfflinePlanner(llm, max_retries=2)
+        self.assertEqual(planner.next_call(request(), TOOLS, []), ToolCall("lamp.list", {}))
+        self.assertEqual((planner.generations, planner.retries), (3, 2))
+        last = llm.seen[-1][0]
+        self.assertEqual([m["role"] for m in last[-4:]], ["assistant", "user", "assistant", "user"])
+        self.assertIn("invalid JSON", last[-3]["content"])
+        self.assertIn("tv.power", last[-1]["content"])
+
+    def test_retries_exhausted_still_raise(self):
+        llm = ScriptedLLM(call("tv.power", {}), call("tv.power", {}))
+        with self.assertRaises(PlannerError):
+            OfflinePlanner(llm, max_retries=1).next_call(request(), TOOLS, [])
+        with self.assertRaises(ValueError):
+            OfflinePlanner(llm, max_retries=-1)
+
+    def test_prompt_version_reaches_messages_and_tools(self):
+        llm = ScriptedLLM("xong")
+        OfflinePlanner(llm, prompt_version="v2").next_call(request(), TOOLS, [])
+        self.assertIn("Ngày mai", llm.seen[0][0][0]["content"])
 
     def test_decode_error_carries_raw_text(self):
         with self.assertRaisesRegex(DecisionDecodeError, "oops"):
