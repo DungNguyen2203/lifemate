@@ -2,7 +2,7 @@
 or transcribe every user clip (final + history) of the given records with a given ASR checkpoint.
 
 Each half's clips are transcribed by a model trained only on the other half, so the noise matches
-what the planner sees at inference. Output: JSON {audio path: text}. Not used at inference time.
+what the planner sees at inference. Output: JSON {audio path: text}; the final clip's text is `format_nbest` when the ASR config sets `nbest`. Not used at inference time.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lifemate.dev_split import make_dev_split, profile_group  # noqa: E402
-from train_asr import _clips  # noqa: E402
 
 
 def halves(records, split: dict, seed: int) -> dict:
@@ -63,11 +62,12 @@ def main(argv=None) -> int:
     ids = set(json.loads(args.ids.read_text(encoding="utf-8")))
     asr = OfflineTranscriber.from_config(args.asr_config)
     out = {}
-    for item in records:
+    for item in records:  # the inference path: history clips with history beams, final clip (N-best) last
         if item["id"] in ids:
-            for path, _ in _clips(item):
-                if path not in out:
-                    out[path] = asr.transcribe(folder / path)
+            history = [turn["audio"] for turn in item["history"] if turn["role"] == "user"]
+            earlier, final = asr.transcribe_sample(folder / item["audio"], [folder / h for h in history], [], None)
+            out.update(zip(history, earlier))
+            out[item["audio"]] = final
     args.out.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(json.dumps({"records": len(ids), "clips": len(out)}))
     return 0

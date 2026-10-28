@@ -51,6 +51,14 @@ class PlannerSftDataTests(unittest.TestCase):
         partial = examples_for_record(item, transcripts={item["audio"]: "x"})[0]["messages"]
         self.assertEqual(partial[1]["content"], "chào")  # missing clip falls back to gold
 
+    def test_nbest_transcripts_render_like_inference(self):
+        from lifemate.text_normalize import format_nbest
+        item = record()
+        hyps = ["mo cho lan", "goi cho lan", "mo cho lan"]
+        messages = examples_for_record(item, transcripts={item["audio"]: hyps})[0]["messages"]
+        self.assertEqual(messages[-1]["content"], format_nbest(hyps))
+        self.assertIn("goi cho lan", messages[-1]["content"])
+
     def test_empty_label_gives_single_stop_example(self):
         item = record()
         item["label"] = {"tool_calls": [], "tool_results": [], "final_state": {}}
