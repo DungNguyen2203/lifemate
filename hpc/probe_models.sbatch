@@ -25,4 +25,4 @@ for repo, rev in (("Qwen/Qwen3.5-4B", "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 PY
 export HF_HUB_OFFLINE=1
 cd src
-python training/probe_models.py --data-root ../data --split-file ../data/split.json
+python training/probe_models.py --data-root ../data --split-file ../data/split.json --whisper-config ../runs/asr_ft_6462/asr-config.json
