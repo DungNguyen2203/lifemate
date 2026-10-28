@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 02:55**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 03:05**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -63,7 +63,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | P1: prompt v2 + digits + augmentation | dev291 | 55.60 | kém v3 | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
 | **LLM 6769 (lr 2e-4)** | dev291 | **63.52** | **+5.66**, đang là LLM chọn | [#2](https://github.com/DungNguyen2203/lifemate/issues/2) |
 | H1: prompt v2 + augmentation, split app-holdout | dev-unseen | 45.82 | chờ H0 để so | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
-| ASR Qwen3-ASR-0.6B zero-shot | WER dev | 32.92% | kém PhoWhisper fine-tune (10.34%) → **bỏ**, không fine-tune | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
+| ASR Qwen3-ASR-0.6B zero-shot | WER dev | 32.92% (beam 5: 31.21%) | kém PhoWhisper fine-tune (10.34%) → **bỏ**, không fine-tune | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
 
 **Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc)
 
@@ -71,7 +71,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 |---|---|---|---|
 | Public với 6769 | file đã sẵn sàng (634/634 ok, 0 timeout) | chờ operator nộp | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
 | N-best ASR cho planner | beam N-best gần như không khác nhau (3/600 clip) → tạm dừng, probe cách tạo N-best khác | probe chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
-| RL nhiều bước với SDK train | chạy thử nhỏ → job chính → e2e | chờ slot | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
+| RL nhiều bước với SDK train | chạy thử đã thông pipeline; job chính 300 mẫu × 6 rollout → e2e dev291 | chờ slot | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
 | Dữ liệu tổng hợp (Qwen3-8B) → P2 | sinh 3000 bản ghi → train P2 → e2e | đang sinh | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
 | H0 (đối chứng cho H1) | train → e2e dev-unseen | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | F1: 6769 trên toàn bộ train | train → public | tạm giữ, chờ các job ngắn | [#4](https://github.com/DungNguyen2203/lifemate/issues/4) |
