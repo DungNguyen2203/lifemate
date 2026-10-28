@@ -116,6 +116,10 @@ class OfflineTranscriber:
                                        do_sample=False, num_beams=num_beams,
                                        max_new_tokens=self.max_new_tokens, num_return_sequences=num_return, **extra)
         texts = [strip_prompt(t, prompt) for t in self._processor.batch_decode(ids, skip_special_tokens=True)]
+        return self._clean(texts, num_return)
+
+    def _clean(self, texts: list[str], num_return: int):
+        texts = [t.strip() for t in texts]
         texts = [spoken_digits_to_numerals(t) if self.normalize_digits else t for t in texts]
         if num_return == 1:
             return texts
@@ -140,3 +144,49 @@ class OfflineTranscriber:
     def warm_up(self) -> None:
         """One short generate so CUDA kernels are ready before the first sample's clock starts."""
         self._generate([bytes(2 * SAMPLE_RATE)], 1)
+
+
+class QwenASRTranscriber(OfflineTranscriber):
+    """Qwen3-ASR backend (`"backend": "qwen3_asr"`, transformers >= 5.13). Same options and protocol
+    as the Whisper backend; the context prompt goes in as Qwen's context text, the language is forced."""
+
+    LANGUAGES = {"vi": "Vietnamese"}
+
+    def load(self) -> None:
+        if self._model is not None:
+            return
+        import torch
+        from transformers import AutoProcessor, Qwen3ASRForConditionalGeneration
+
+        device = self.device or ("cuda" if torch.cuda.is_available() else "cpu")
+        dtype = torch.bfloat16 if device == "cuda" else torch.float32
+        kwargs = dict(revision=self.revision, local_files_only=True)
+        self._processor = AutoProcessor.from_pretrained(self.repo, **kwargs)
+        model = Qwen3ASRForConditionalGeneration.from_pretrained(self.repo, dtype=dtype, **kwargs)
+        self._model = model.to(device).eval()
+        self.device = device
+
+    def _generate(self, clips: list[bytes], num_beams: int, prompt: str | None = None, num_return: int = 1):
+        self.load()
+        import torch
+
+        language = self.LANGUAGES.get(self.language, self.language)
+        inputs = self._processor.apply_transcription_request(
+            audio=[_pcm(c) for c in clips], language=[language] * len(clips),
+            prompt=[prompt] * len(clips) if prompt else None).to(self._model.device, self._model.dtype)
+        with torch.inference_mode():
+            ids = self._model.generate(**inputs, do_sample=False, num_beams=num_beams,
+                                       num_return_sequences=num_return, max_new_tokens=self.max_new_tokens)
+        texts = self._processor.decode(ids[:, inputs["input_ids"].shape[1]:], return_format="transcription_only")
+        return self._clean(list(texts), num_return)
+
+
+BACKENDS = {"whisper": OfflineTranscriber, "qwen3_asr": QwenASRTranscriber}
+
+
+def transcriber_from_config(path: Path, **overrides) -> OfflineTranscriber:
+    """Pick the ASR backend from the config's `backend` key (default Whisper)."""
+    backend = json.loads(Path(path).read_text(encoding="utf-8")).get("backend", "whisper")
+    if backend not in BACKENDS:
+        raise ValueError(f"unknown ASR backend {backend!r}; expected one of {sorted(BACKENDS)}")
+    return BACKENDS[backend].from_config(path, **overrides)

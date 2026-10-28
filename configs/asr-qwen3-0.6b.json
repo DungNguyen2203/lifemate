@@ -1,0 +1,19 @@
+{
+ "component": "asr",
+ "backend": "qwen3_asr",
+ "repo": "Qwen/Qwen3-ASR-0.6B-hf",
+ "revision": "7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c",
+ "source": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf",
+ "license": "Apache-2.0",
+ "repo_created": "2026-06-26T08:39:00Z",
+ "architecture": "Qwen3ASRForConditionalGeneration (transformers >= 5.13)",
+ "parameters": 782426112,
+ "parameters_method": "HF API safetensors.total (BF16), 29/10/2026; with Qwen3-4B total 4.80B < 6B",
+ "parameters_note": "Qwen3-ASR-1.7B-hf has 2,038,052,480 params: with Qwen3-4B the total would be 6.06B > 6B, so it is not eligible",
+ "dtype": {"cuda": "bfloat16", "cpu": "float32"},
+ "language": "vi",
+ "num_beams": 5,
+ "history_num_beams": 1,
+ "max_new_tokens": 225,
+ "offline": "local_files_only=True at inference; the eval job downloads the pinned revision first"
+}

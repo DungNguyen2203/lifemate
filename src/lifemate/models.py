@@ -11,14 +11,14 @@ from .checkpoint import sdk_digest
 def build_models(asr_config: str, llm_config: str, llm_dtype: str | None = None,
                  llm_max_memory: dict | None = None) -> dict:
     """Runs inside the worker: load both models once, reuse for every sample."""
-    from .asr import OfflineTranscriber
+    from .asr import transcriber_from_config
     from .llm_backend import LocalLLM
     from .planner import OfflinePlanner
 
     overrides = {"max_memory": llm_max_memory}
     if llm_dtype:
         overrides["dtype"] = llm_dtype
-    transcriber = OfflineTranscriber.from_config(Path(asr_config))
+    transcriber = transcriber_from_config(Path(asr_config))
     llm = LocalLLM.from_config(Path(llm_config), **overrides)
     transcriber.load()
     llm.load()

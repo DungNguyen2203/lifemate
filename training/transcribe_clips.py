@@ -57,10 +57,10 @@ def main(argv=None) -> int:
         args.out.write_text(json.dumps({**result, "held_out": held_out}), encoding="utf-8")
         print(json.dumps({"train": len(result["train"]), "held_out": len(held_out)}))
         return 0
-    from lifemate.asr import OfflineTranscriber
+    from lifemate.asr import transcriber_from_config
 
     ids = set(json.loads(args.ids.read_text(encoding="utf-8")))
-    asr = OfflineTranscriber.from_config(args.asr_config)
+    asr = transcriber_from_config(args.asr_config)
     out = {}
     for item in records:  # the inference path: history clips with history beams, final clip (N-best) last
         if item["id"] in ids:
