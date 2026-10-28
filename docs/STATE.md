@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 29/10/2026, điểm public đầu tiên (job 6939).
+> Cập nhật: 29/10/2026, chọn LLM 6769 (job 6852).
 
 ## 1. Mục tiêu và hạn
 
@@ -15,7 +15,7 @@
 | Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
 |---|---|---|
 | ASR | PhoWhisper-medium fine-tune toàn bộ (job 6462), beam 5 | `runs/asr_ft_6462` |
-| LLM | Qwen3-4B-Instruct-2507 + LoRA v3 (job 6619), đã merge | `runs/planner_6619/merged` |
+| LLM | Qwen3-4B-Instruct-2507 + LoRA **6769** (công thức v3, lr 2e-4), đã merge, prompt v1 | `runs/planner_6769/merged` |
 
 Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
 
@@ -24,7 +24,9 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | Đo | Giá trị | Nguồn |
 |---|---|---|
 | **Điểm public thật (portal BTC)** — B0: v3 + ASR 6462 beam 5, code P30 | **49.22** (634 mẫu, 0 timeout, max 12.7s/mẫu) | job 6939, #16 |
-| **dev291 end-to-end, code P30, cấu hình container** (v3 + ASR beam 5, MIG 1g.18gb bf16, budget 30s) | **57.86** (129/291 khớp, 0 timeout) | job 6842, #8/#13 |
+| **dev291 end-to-end, LLM 6769** (cấu hình như dưới) | **63.52** (143/291 khớp, 0 timeout, max 11.6s) | job 6852, #2 |
+| dev291, P1 (prompt v2 + digits + augmentation) | 55.60: kém v3 | job 6850, #13 |
+| dev291 end-to-end, code P30, cấu hình container (v3 + ASR beam 5, MIG 1g.18gb bf16, budget 30s) | **57.86** (129/291 khớp, 0 timeout) | job 6842, #8/#13 |
 | Thời gian/mẫu p50 / p95 / max (như trên) | 5.1 / 9.3 / **13.4s** (không phải A30) | job 6842 |
 | + ASR gợi ý tên (`ASR_PROMPT=1`) | 57.48: không giúp, giữ tắt | job 6843 |
 | dev30 trước P30 (mẫu nhỏ, chỉ để tham khảo) | 72.22 | job 6823 |
