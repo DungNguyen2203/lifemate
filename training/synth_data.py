@@ -1,6 +1,6 @@
 """P34: synthetic apps and trajectories for unseen-tool generalisation. Training only.
 
-A teacher LLM (open weights, run locally; AUTHORIZATION §14b) invents apps in the catalog format
+A teacher LLM (open weights, run locally; AUTHORIZATION §15b) invents apps in the catalog format
 and then records in the `train.jsonl` format. Nothing here reads public/private data or the SDK:
 the format exemplars are train catalog entries. Every teacher output is checked before use:
 - apps: catalog shape, snake_case names, valid parameter schemas, no clash with existing names;

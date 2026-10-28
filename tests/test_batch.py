@@ -82,6 +82,18 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in rows], ["s1", "boom", "s3"])
         self.assertEqual(rows[1], {"id": "boom", **failed["partial"]})
 
+    def test_partial_rows_for_failure_before_any_env_use_one_fresh_env(self):
+        class DeafTranscriber:
+            def transcribe(self, audio):
+                raise TimeoutError("sample exceeded hard deadline; model worker killed")
+        pipeline = Pipeline(DeafTranscriber(), ByIdPlanner(), self.factory, self.deadlines.append)
+        report = run_batch(self.samples[:1], catalog_fixture(), pipeline, self.out, InferenceConfig(),
+                           fingerprint_parts={"test": 1}, partial_rows=True)
+        self.assertEqual((report["timeout"], report["complete"]), (1, True))
+        rows = [json.loads(x) for x in (self.out / "predictions.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(rows, [{"id": "s1", "tool_calls": [], "state_hash": MemoryEnvironment().get_state_hash()}])
+        self.assertEqual(self.created, ["s1"])  # exactly one env, created only for the partial log
+
     def test_preflight_rejects_before_any_environment(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             self.run_batch(self.samples + self.samples[:1])

@@ -1,0 +1,52 @@
+# LifeMate — trạng thái hiện tại
+
+> Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
+>
+> Cập nhật: 28/10/2026, theo `c669aec`.
+
+## 1. Mục tiêu và hạn
+
+- Zalo AI Challenge 2026, LifeMate: giọng nói tiếng Việt → chuỗi tool call qua SDK BTC. Mục tiêu đội: vượt hạng 1 leaderboard (97.1).
+- **16/11 23:59:** hạn nộp lời giải Docker (tối đa 2 lần, BTC chỉ xét lần cuối). Public test nộp được tới 16/11, 5 lần/ngày.
+- **20/11:** phát hành private test. **23/11:** hạn nộp JSONL private.
+
+## 2. Cấu hình đang chọn
+
+| Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
+|---|---|---|
+| ASR | PhoWhisper-medium fine-tune toàn bộ (job 6462), beam 5 | `runs/asr_ft_6462` |
+| LLM | Qwen3-4B-Instruct-2507 + LoRA v3 (job 6619), đã merge | `runs/planner_6619/merged` |
+
+Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
+
+## 3. Số đo mới nhất (proxy, không phải scorer BTC)
+
+| Đo | Giá trị | Nguồn |
+|---|---|---|
+| dev30 end-to-end, GPU bf16, budget 30s | **72.22** (15/30 khớp, 0 timeout) | [P22d](handoff/reports/P22d.md), job 6823 |
+| Thời gian/mẫu p50 / p95 / max | 6.2 / 12.0 / **23.8s** (MIG 1g.18gb, không phải A30) | như trên |
+| WER ASR dev (291 clip) | 10.34% | [P22d](handoff/reports/P22d.md) |
+| Next-call dev, input ASR thật (`match`) | v2 78.50%, v3 78.25% | [P22d](handoff/reports/P22d.md) |
+
+Lỗi còn lại ở dev30: value 10, tool_set_differs 8, ask_missing 2, missing_args 1.
+
+## 4. Những thứ đã chốt (đổi phải mở issue `decision` trước)
+
+- Dev split `outputs/dev_split/20261027/split.json` (SHA `e0c40d1b…`), dev30 `outputs/dev_split/20261027/dev30.json`.
+- Prompt hệ thống và output contract của planner (P12, P13).
+- `src/lifemate/contracts.py` và evaluator proxy `src/lifemate/evaluation.py`.
+- Cấu hình chấm: LLM bf16 greedy, context ≤16,384, budget 30s/mẫu.
+
+## 5. Quyết định gần đây
+
+- 28/10: §14 cho phép `train_environment/` + `train/zaic_tools/` lên Datastore để chạy end-to-end dev trên GPU ([AUTHORIZATION](handoff/AUTHORIZATION.md)). Không có gì của `public_test`.
+- 28/10: chạy end-to-end dev bằng `hpc/e2e_dev.sbatch` thay cho chạy CPU local.
+- 28/10: noisy SFT (v3) không hơn v2 trên eval teacher-forced; chọn bằng end-to-end ([P22c](handoff/reports/P22c.md)).
+- 27/10: giữ PhoWhisper-medium, bỏ large (lợi ích nhỏ, +0.78B tham số) ([P21](handoff/reports/P21.md)).
+
+## 6. Rủi ro đang mở
+
+1. Biên thời gian mỏng: max 23.8s trên MIG, chưa đo A30.
+2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất.
+3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
+4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.

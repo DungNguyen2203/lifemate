@@ -64,7 +64,7 @@ Không đổi `pending` thành `complete` chỉ vì có kế hoạch, stub, file
 | P31 | pending (thành viên GPU) | E0 [training-plan](../training-plan.md): baseline end-to-end dev291/dev-unseen với code P30, public lần đầu. |
 | P32 | pending (thành viên GPU) | E1/E5: tùy chọn ASR (context prompt, chuyển số), A/B Qwen3-ASR / Parakeet-vi. |
 | P33 | pending (thành viên GPU) | E2: LoRA prompt v2 + augmentation, gate trên dev-unseen. |
-| P34 | pending (thành viên GPU) | E3: dữ liệu tổng hợp bằng teacher mở (AUTHORIZATION §14b). |
+| P34 | pending (thành viên GPU) | E3: dữ liệu tổng hợp bằng teacher mở (AUTHORIZATION §15b). |
 | P35 | pending, tùy chọn | E4: GRPO với reward next-call. |
 | P36 | pending, tùy chọn | E5: A/B Qwen3.5-4B (kiểm số tham số trước). |
 | P37 | pending | E6: bản cuối train trên toàn bộ train, build image, public, freeze trước 16/11. |

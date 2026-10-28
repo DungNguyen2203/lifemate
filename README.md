@@ -2,7 +2,7 @@
 
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
-> **Trạng thái 28/10/2026:** đã có pipeline offline thật với model đã fine-tune và image Docker chạy được offline. Chưa có điểm thi chính thức: mọi số dưới đây là **proxy** tự chấm trên dev tách từ train. Giới hạn 30 giây/mẫu trên A30 **chưa** được đo. Lệnh `demo` hoàn toàn là giả lập, **không dùng để nộp**. Chi tiết: [audit bàn giao](docs/final-handoff.md), [tracker](docs/handoff/PHASE_STATUS.md), [handoff session gần nhất](docs/handoff/SESSION_HANDOFF_2026-10-28.md).
+> **Trạng thái 28/10/2026:** đã có pipeline offline thật với model đã fine-tune và image Docker chạy được offline. Chưa có điểm thi chính thức: mọi số dưới đây là **proxy** tự chấm trên dev tách từ train. Giới hạn 30 giây/mẫu trên A30 **chưa** được đo. Lệnh `demo` hoàn toàn là giả lập, **không dùng để nộp**. Trạng thái và số đo mới nhất: [docs/STATE.md](docs/STATE.md).
 
 ## Mục lục
 
@@ -30,7 +30,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 |---|---|---|
 | WER ASR (291 clip yêu cầu cuối) | 27.84% (PhoWhisper gốc) | **10.34%** (fine-tune + beam 5) |
 | Next-call, khớp theo luật proxy (400 bước dev, input là ASR thật) | 45.50% (Qwen gốc) | **78.50%** (LoRA 2 epoch) |
-| End-to-end dev30, proxy ×100 (ASR → LLM → SDK) | 17.11 (Qwen gốc) | **64.44** (LoRA v1) |
+| End-to-end dev30, proxy ×100 (ASR → LLM → SDK) | 17.11 (Qwen gốc, CPU) | **72.22** (LoRA v3 + beam 5, GPU, budget 30s) |
 | Thời gian LLM/mẫu, p95 (MIG 1g.18gb) | 93.5s | **11.4s** (tắt cuDNN SDPA, prefix cache) |
 
 Lịch sử thí nghiệm và các phương án bị loại (PhoWhisper-large, SFT với input nhiễu…) nằm trong `docs/handoff/reports/` (P19–P22.d).
@@ -156,14 +156,9 @@ docs/       # roadmap, handoff, reports theo phase, hướng dẫn HPC/container
 
 ## 7. Phát triển và cộng tác
 
-- Mỗi thay đổi làm trên một nhánh riêng, có test (TDD cho thay đổi hành vi) và PR vào `main`. Thống nhất trước khi sửa `contracts.py`.
+- Trạng thái đã chốt của dự án nằm ở [docs/STATE.md](docs/STATE.md); việc đang làm nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues). Quy trình mỗi session cho người và AI: mục "Cách làm việc nhóm" trong [AGENTS.md](AGENTS.md).
+- Mỗi việc một issue, một nhánh `<loại>/<số-issue>-<mô-tả>`, có test (TDD cho thay đổi hành vi) và PR vào `main`; không push thẳng vào `main`. Đổi thứ đã chốt (dev split, prompt, `contracts.py`, evaluator) phải mở issue `decision` trước.
 - Không dùng `git add .`; chỉ add đúng file và review `git diff --cached`. Xem [CONTRIBUTING.md](CONTRIBUTING.md).
-- Để bắt đầu một session mới, đọc theo thứ tự:
-  1. [AGENTS.md](AGENTS.md);
-  2. [handoff session gần nhất](docs/handoff/SESSION_HANDOFF_2026-10-28.md);
-  3. [tracker](docs/handoff/PHASE_STATUS.md);
-  4. [quyền thực hiện](docs/handoff/AUTHORIZATION.md);
-  5. report của phase định làm.
 - Các skill agent nằm trong [.agents](.agents/README.md) (`lifemate-project`, `run-uit-hpc`). Thư mục `references/` của skill HPC là nguồn nội bộ, chỉ giữ local.
 - Workflow [GitHub Actions](https://github.com/DungNguyen2203/lifemate/actions) chạy tests trên Python 3.10/3.12, Linux và Windows.
 

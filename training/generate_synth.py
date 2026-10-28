@@ -1,4 +1,4 @@
-"""P34: run a local open-weights teacher to create synthetic apps and records (AUTHORIZATION §14b).
+"""P34: run a local open-weights teacher to create synthetic apps and records (AUTHORIZATION §15b).
 
     python training/generate_synth.py apps --teacher <local model dir> --data-root <root> --out synth/
     python training/generate_synth.py records --teacher <local model dir> --data-root <root> --out synth/ --count 3000
