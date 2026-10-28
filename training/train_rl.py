@@ -1,9 +1,12 @@
 """Multi-step GRPO for the planner with the official train SDK in the loop (decision #25).
 
 For each train record: `--group` sampled rollouts on the real inference path (`rl_rollout.rollout`,
-a fresh ToolEnv each), reward = proxy score of the published rule, advantage = group-normalised
-reward. One on-policy update per group, so the policy-gradient loss needs no ratio/clipping:
--advantage x log-prob of every token the model generated in that rollout (prompts are not trained).
+a fresh ToolEnv each), reward = proxy score of the published rule + `--progress-weight` x prefix
+progress (a dense signal when every rollout of a hard record scores 0 on the hash), advantage =
+group-normalised reward. One on-policy update per group, so the policy-gradient term needs no
+ratio/clipping: -advantage x log-prob of every token the model generated (prompts are not trained),
+plus `--beta` x the k3 KL estimate to the SFT model (same weights, LoRA disabled). Adapters are
+checkpointed every `--save-every` updates.
 Starts from a merged SFT planner (e.g. runs/planner_6769/merged) and trains a fresh LoRA on it.
 Inference is unchanged and stays greedy; sampling exists only here.
 """
@@ -42,6 +45,9 @@ def main(argv=None) -> int:
     parser.add_argument("--groups-per-step", type=int, default=4, help="records per optimizer step")
     parser.add_argument("--limit", type=int, default=300, help="train records to use")
     parser.add_argument("--min-calls", type=int, default=1, help="skip records with fewer gold calls")
+    parser.add_argument("--beta", type=float, default=0.02, help="KL weight to the SFT model; 0 disables")
+    parser.add_argument("--progress-weight", type=float, default=0.2, help="reward share of prefix progress")
+    parser.add_argument("--save-every", type=int, default=25, help="adapter checkpoint every N updates")
     parser.add_argument("--seed", type=int, default=20261029)
     args = parser.parse_args(argv)
 
@@ -87,15 +93,19 @@ def main(argv=None) -> int:
                           **{k: str(v) for k, v in vars(args).items()}}) + "\n")
     started, updates, pending = time.time(), 0, 0
     for index, sample_id in enumerate(ids):
-        rewards, trajectories = [], []
+        scores, progress, trajectories = [], [], []
         model.eval()
         for _ in range(args.group):
             sampler.turns = []
-            rewards.append(rollout(samples[sample_id], catalog, sampler, transcriber, fresh_env,
-                                   reference[sample_id]["calls"], reference[sample_id]["hash"],
-                                   prompt_version=args.prompt_version))
+            score, done = rollout(samples[sample_id], catalog, sampler, transcriber, fresh_env,
+                                  reference[sample_id]["calls"], reference[sample_id]["hash"],
+                                  prompt_version=args.prompt_version)
+            scores.append(score)
+            progress.append(done)
             trajectories.append(sampler.turns)
+        rewards = [s + args.progress_weight * d for s, d in zip(scores, progress)]
         advantages = group_advantages(rewards)
+        kl_total = 0.0
         model.train()
         tokens = sum(len(c) for turns, a in zip(trajectories, advantages) if a for _, c in turns) or 1
         for turns, advantage in zip(trajectories, advantages):
@@ -105,17 +115,29 @@ def main(argv=None) -> int:
                 if not completion:
                     continue
                 ids_t = torch.tensor([prompt + completion], device="cuda")
+                target = torch.tensor(completion, device="cuda").unsqueeze(1)
                 logits = model(input_ids=ids_t, logits_to_keep=len(completion) + 1).logits[0, :-1].float()
-                logp = torch.log_softmax(logits, -1).gather(
-                    1, torch.tensor(completion, device="cuda").unsqueeze(1)).sum()
-                (-advantage * logp / tokens / args.groups_per_step).backward()
+                logp = torch.log_softmax(logits, -1).gather(1, target).squeeze(1)
+                loss = -advantage * logp.sum()
+                if args.beta:
+                    with torch.no_grad(), model.disable_adapter():
+                        ref = model(input_ids=ids_t, logits_to_keep=len(completion) + 1).logits[0, :-1].float()
+                        ref = torch.log_softmax(ref, -1).gather(1, target).squeeze(1)
+                    diff = ref - logp
+                    kl = torch.exp(diff) - diff - 1  # k3 estimator, >= 0, per generated token
+                    loss = loss + args.beta * kl.sum()
+                    kl_total += kl.sum().item()
+                (loss / tokens / args.groups_per_step).backward()
         pending += any(advantages)
         if pending == args.groups_per_step or (index + 1 == len(ids) and pending):
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
             updates, pending = updates + 1, 0
-        log.write(json.dumps({"i": index, "id": sample_id, "rewards": [round(r, 3) for r in rewards],
+            if updates % args.save_every == 0:
+                model.save_pretrained(args.out / f"adapter_u{updates}")
+        log.write(json.dumps({"i": index, "id": sample_id, "scores": [round(r, 3) for r in scores],
+                              "progress": [round(d, 3) for d in progress], "kl_per_token": round(kl_total / tokens, 5),
                               "updates": updates, "seconds": round(time.time() - started, 1),
                               "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
         log.flush()

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from tests.helpers import MemoryEnvironment, catalog_fixture, make_dataset, record_fixture
-from training.rl_rollout import TextTranscriber, group_advantages, rollout
+from training.rl_rollout import TextTranscriber, group_advantages, prefix_progress, rollout
 
 
 class ScriptedLLM:
@@ -50,19 +50,30 @@ class RolloutTests(unittest.TestCase):
         return reward, llm.turns
 
     def test_correct_trajectory_scores_one_and_records_turns(self):
-        reward, turns = self.play([CALL, "Đã xong."])
-        self.assertEqual(reward, 1.0)
+        (reward, progress), turns = self.play([CALL, "Đã xong."])
+        self.assertEqual((reward, progress), (1.0, 1.0))
         self.assertEqual(len(turns), 2)
         self.assertEqual(len(self.envs), 1)
 
     def test_wrong_or_broken_trajectory_scores_zero(self):
-        self.assertEqual(self.play(["Đã xong."])[0], 0.0)
-        reward, _ = self.play(["<tool_call>{bad", "<tool_call>{bad"])  # retry once, then error
-        self.assertEqual(reward, 0.0)
+        self.assertEqual(self.play(["Đã xong."])[0], (0.0, 0.0))
+        result, _ = self.play(["<tool_call>{bad", "<tool_call>{bad"])  # retry once, then error
+        self.assertEqual(result, (0.0, 0.0))
 
     def test_transcriber_uses_asr_text_then_fallback(self):
         t = TextTranscriber({"audio/a.wav": "asr"}, Path("/d"), fallback={"audio/b.wav": "gold"})
         self.assertEqual((t.transcribe(Path("/d/audio/a.wav")), t.transcribe(Path("/d/audio/b.wav"))), ("asr", "gold"))
+        nbest = TextTranscriber({"audio/a.wav": ["mo", "goi"]}, Path("/d"), fallback={})
+        self.assertIn("goi", nbest.transcribe(Path("/d/audio/a.wav")))
+
+    def test_prefix_progress_counts_leading_gold_calls_in_order(self):
+        a = {"name": "x.a", "arguments": {"id": 1}}
+        b = {"name": "x.b", "arguments": {}}
+        c = {"name": "x.c", "arguments": {}}
+        self.assertEqual(prefix_progress([a, b, c], [a, b, {"name": "x.z", "arguments": {}}], {}), 2 / 3)
+        self.assertEqual(prefix_progress([a, b], [b, a], {}), 0.0)
+        self.assertEqual(prefix_progress([], [], {}), 1.0)
+        self.assertEqual(prefix_progress([], [a], {}), 0.0)
 
     def test_group_advantages(self):
         self.assertEqual(group_advantages([1.0, 1.0, 1.0]), [0.0, 0.0, 0.0])
