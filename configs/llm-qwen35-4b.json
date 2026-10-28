@@ -1,0 +1,40 @@
+{
+ "component": "llm",
+ "repo": "Qwen/Qwen3.5-4B",
+ "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+ "source": "https://huggingface.co/Qwen/Qwen3.5-4B",
+ "license": "Apache-2.0",
+ "repo_created": "2026-02-27T14:45:03Z",
+ "revision_committed": "2025-09-17T06:56:53Z",
+ "architecture": "Qwen3_5ForCausalLM via AutoModelForCausalLM (text part; hybrid Gated DeltaNet + full attention)",
+ "parameters": 4205751296,
+ "parameters_method": "sum(p.numel()) after AutoModelForCausalLM load, probe job 6986, 29/10/2026",
+ "backend": "transformers AutoModelForCausalLM",
+ "dtype": "bfloat16",
+ "quantization": null,
+ "max_context_tokens": 16384,
+ "max_new_tokens": 384,
+ "prompt_version": "v1",
+ "planner_retries": 1,
+ "generation": {
+  "do_sample": false,
+  "num_beams": 1,
+  "seed": 20261027
+ },
+ "prompt_format": "tokenizer chat template at pinned revision, tools passed via apply_chat_template(tools=...)",
+ "output_contract": {
+  "call": "one or more <tool_call>\n{\"name\": str, \"arguments\": object}\n</tool_call> blocks, executed in order; only whitespace between/after blocks",
+  "stop": "plain text with no <tool_call> marker",
+  "errors": "empty text, unbalanced/nested tags, text between blocks, invalid/duplicate-key/NaN JSON, wrong types -> DecisionDecodeError, never stop",
+  "queue": "later blocks of a turn are replayed without a new generation only while each previous call executed with ok=true and done!=false; otherwise the model is asked again",
+  "tool_results": "fed back as role=tool messages (template wraps <tool_response>)",
+  "revision": "2026-10-27 P13 run 1: model emitted two well-formed blocks (Qwen tool header allows several); was 'exactly one block'"
+ },
+ "offline": "local_files_only=True; weights baked into image at /models/llm",
+ "prefix_cache": false,
+ "prefix_cache_note": "linear-attention layers keep recurrent state that DynamicCache.crop cannot roll back (probe 6986)",
+ "chat_template_kwargs": {
+  "enable_thinking": false
+ },
+ "tool_call_format": "xml <function=...> (decision_decoder accepts it, #33); train with --target-format xml"
+}

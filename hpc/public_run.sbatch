@@ -25,13 +25,13 @@ out=$PWD/runs/public_$SLURM_JOB_ID
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
   "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" "${NBEST:-1}" <<'PY'
-import json, sys
+import json, os, sys
 asr_run, llm_run, out, beams, history_beams, digits, prompt, version, nbest = sys.argv[1:]
 a = json.load(open(asr_run + "/asr-config.json"))
 a.update(num_beams=int(beams), history_num_beams=int(history_beams), normalize_digits=digits == "1",
          context_prompt=prompt == "1", nbest=int(nbest))
 json.dump(a, open(out + "/asr.json", "w"), indent=1)
-l = json.load(open("src/configs/container/llm.json"))
+l = json.load(open(os.environ.get("LLM_BASE_CONFIG", "src/configs/container/llm.json")))
 l.update(repo=llm_run + "/merged", prompt_version=version)
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY

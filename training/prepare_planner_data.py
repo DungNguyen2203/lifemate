@@ -24,14 +24,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from augment import rejected_variant  # noqa: E402
 
 
-def _target(call: dict) -> str:
-    return "<tool_call>\n" + json.dumps({"name": call["name"], "arguments": call["arguments"]},
-                                         ensure_ascii=False) + "\n</tool_call>"
+def _target(call: dict, target_format: str = "json") -> str:
+    """`json`: the Qwen3-2507 template's tool-call format. `xml` (#33): the <function=...> format the
+    Qwen3.5 template renders and emits (strings raw, other values as JSON)."""
+    if target_format == "json":
+        return "<tool_call>\n" + json.dumps({"name": call["name"], "arguments": call["arguments"]},
+                                             ensure_ascii=False) + "\n</tool_call>"
+    if target_format != "xml":
+        raise ValueError("target_format must be json or xml")
+    value = lambda v: v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    params = "".join(f"<parameter={k}>\n{value(v)}\n</parameter>\n" for k, v in call["arguments"].items())
+    return f"<tool_call>\n<function={call['name']}>\n{params}</function>\n</tool_call>"
 
 
 def examples_for_record(item: dict, transcripts: dict | None = None, *, prompt_version: str = "v1",
                         normalize_digits: bool = False, tools: list[dict] | None = None,
-                        recovery_prob: float = 0.0, rng: random.Random | None = None) -> list[dict]:
+                        recovery_prob: float = 0.0, rng: random.Random | None = None,
+                        target_format: str = "json") -> list[dict]:
     """`transcripts` (audio path -> ASR text) swaps gold user text for ASR text where available, so the
     planner trains on the same kind of input it sees at inference; targets stay gold.
 
@@ -61,7 +70,7 @@ def examples_for_record(item: dict, transcripts: dict | None = None, *, prompt_v
                         for c, r in zip(calls[:step], results[:step])]
         examples.append({"id": item["id"], "step": step,
                          "messages": build_messages(request, observations, prompt_version),
-                         "target": _target(calls[step]) if step < len(calls) else None})
+                         "target": _target(calls[step], target_format) if step < len(calls) else None})
         if step < len(calls) and recovery_prob and tools and (rng or random).random() < recovery_prob:
             variant = rejected_variant(calls[step], tools)
             if variant:
@@ -69,7 +78,7 @@ def examples_for_record(item: dict, transcripts: dict | None = None, *, prompt_v
                 shown = observations + [Observation(ToolCall(bad["name"], bad["arguments"]), rejection, False)]
                 examples.append({"id": item["id"], "step": step, "recovery": True,
                                  "messages": build_messages(request, shown, prompt_version),
-                                 "target": _target(calls[step])})
+                                 "target": _target(calls[step], target_format)})
     return examples
 
 

@@ -23,8 +23,8 @@ export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
 out=$PWD/runs/rl_$SLURM_JOB_ID
 cfg=$PWD/runs/rl_${SLURM_JOB_ID}.llm.json
 python - "$(realpath "$BASE_RUN")/merged" "$cfg" <<'PY'
-import json, sys
-c = json.load(open("src/configs/container/llm.json")); c["repo"] = sys.argv[1]
+import json, os, sys
+c = json.load(open(os.environ.get("LLM_BASE_CONFIG", "src/configs/container/llm.json"))); c["repo"] = sys.argv[1]
 json.dump(c, open(sys.argv[2], "w"), indent=1)
 PY
 cd src
