@@ -69,10 +69,21 @@ def transcript_hits(records, ids: set, transcripts: dict) -> int:
     return hits
 
 
+def load_transcripts(paths) -> dict:
+    """Merge transcript files (e.g. the two cross-fit halves); a clip in two files is an error."""
+    merged: dict = {}
+    for path in paths:
+        part = json.loads(Path(path).read_text(encoding="utf-8"))
+        if set(part) & set(merged):
+            raise ValueError(f"{path}: clips already transcribed by another file")
+        merged.update(part)
+    return merged
+
+
 def _transcripts(args, records, ids: set) -> dict | None:
     if not args.transcripts:
         return None
-    transcripts = json.loads(args.transcripts.read_text(encoding="utf-8"))
+    transcripts = load_transcripts(args.transcripts)
     print(json.dumps({"transcript_records": transcript_hits(records, ids, transcripts), "of": len(ids)}))
     return transcripts
 
@@ -264,7 +275,7 @@ def main(argv=None) -> int:
     parser.add_argument("--warmup-steps", type=int, default=20)
     parser.add_argument("--limit", type=int, help="train: first N examples (smoke); eval: dev sample size (400)")
     parser.add_argument("--seed", type=int, default=20261027)
-    parser.add_argument("--transcripts", type=Path, help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
+    parser.add_argument("--transcripts", type=Path, nargs="+", help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
     parser.add_argument("--noisy-fraction", type=float, default=0.0, help="train: share of records using it")
     # P30-P34 (defaults reproduce LoRA v1-v3 data exactly)
     parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1",

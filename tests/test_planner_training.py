@@ -48,6 +48,18 @@ class PlannerTrainingTests(unittest.TestCase):
         self.assertEqual([(e["id"], e["step"]) for e in clean], [(e["id"], e["step"]) for e in noisy])
         self.assertFalse(any(e["noisy"] for e in clean))
 
+    def test_load_transcripts_merges_files_and_rejects_overlap(self):
+        import tempfile
+        from pathlib import Path
+        from training.train_planner import load_transcripts
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d, "a.json"), Path(d, "b.json")
+            a.write_text(json.dumps({"x.wav": "1"}), encoding="utf-8")
+            b.write_text(json.dumps({"y.wav": ["2", "3"]}), encoding="utf-8")
+            self.assertEqual(load_transcripts([a, b]), {"x.wav": "1", "y.wav": ["2", "3"]})
+            with self.assertRaises(ValueError):
+                load_transcripts([a, a])
+
     def test_transcript_hits_rejects_mismatched_keys(self):
         rows = [record("a", [])]
         self.assertEqual(transcript_hits(rows, {"a"}, {rows[0]["audio"]: "x"}), 1)
