@@ -2,7 +2,12 @@
 
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
-> **Trạng thái 28/10/2026:** đã có pipeline offline thật với model đã fine-tune và image Docker chạy được offline. Chưa có điểm thi chính thức: mọi số dưới đây là **proxy** tự chấm trên dev tách từ train. Giới hạn 30 giây/mẫu trên A30 **chưa** được đo. Lệnh `demo` hoàn toàn là giả lập, **không dùng để nộp**. Trạng thái và số đo mới nhất: [docs/STATE.md](docs/STATE.md).
+> **Trạng thái 29/10/2026:**
+> - Pipeline offline chạy thật với model đã fine-tune. **Điểm public thật đầu tiên: 49.22** (portal BTC, bản B0). Đang chạy public với LLM tốt hơn (6769).
+> - Mọi số dev bên dưới là **proxy** tự chấm trên dev tách từ train, không phải scorer BTC.
+> - Thời gian mỗi mẫu đo trên MIG H200, **chưa** đo trên A30.
+> - Lệnh `demo` hoàn toàn là giả lập, **không dùng để nộp**.
+> - Trạng thái và số đo mới nhất: [docs/STATE.md](docs/STATE.md). Việc đang làm: [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues). Kiến trúc train: [docs/training-architecture.md](docs/training-architecture.md).
 
 ## Mục lục
 
@@ -21,19 +26,27 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Thành phần | Model | Ghi chú |
 |---|---|---|
 | ASR | `vinai/PhoWhisper-medium` (BSD-3), fine-tune toàn bộ encoder + decoder | fp16 GPU, beam search 5 |
-| Planner | `Qwen/Qwen3-4B-Instruct-2507` (Apache-2.0) + LoRA r16, đã merge | bf16, greedy, context ≤16,384, prefix KV cache |
+| Planner | `Qwen/Qwen3-4B-Instruct-2507` (Apache-2.0) + LoRA r16 (2 epoch, lr 2e-4, job 6769), đã merge | bf16, greedy, context ≤16,384, prefix KV cache |
 | Tổng | 763,857,920 + 4,022,468,096 ≈ **4.79B** tham số | dưới giới hạn 6B; LLM dưới 5B |
 
-**Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy, không phải scorer chính thức):
+**Điểm public (portal BTC, 634 mẫu):**
+
+| Bản nộp | Cấu hình | Điểm |
+|---|---|---|
+| B0 (29/10) | ASR fine-tune + beam 5, LoRA v3 | **49.22** |
+| 6769 | như B0, LLM đổi sang 6769 | đang chạy |
+
+**Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
 
 | Đo | Trước | Hiện tại |
 |---|---|---|
 | WER ASR (291 clip yêu cầu cuối) | 27.84% (PhoWhisper gốc) | **10.34%** (fine-tune + beam 5) |
-| Next-call, khớp theo luật proxy (400 bước dev, input là ASR thật) | 45.50% (Qwen gốc) | **78.50%** (LoRA 2 epoch) |
-| End-to-end dev30, proxy ×100 (ASR → LLM → SDK) | 17.11 (Qwen gốc, CPU) | **72.22** (LoRA v3 + beam 5, GPU, budget 30s) |
-| Thời gian LLM/mẫu, p95 (MIG 1g.18gb) | 93.5s | **11.4s** (tắt cuDNN SDPA, prefix cache) |
+| End-to-end dev291, proxy ×100 (ASR → LLM → SDK, GPU, budget 30s) | 57.86 (LoRA v3) | **63.52** (LoRA 6769) |
+| End-to-end dev-unseen (154 mẫu, 5 app chưa thấy khi train) | — | 45.82 (H1, prompt v2 + augmentation) |
+| Thời gian/mẫu end-to-end p50 / p95 / max (MIG 1g.18gb) | 6.2 / 12.0 / 23.8s (trước P30) | **5.0 / 9.4 / 11.6s** |
 
-Lịch sử thí nghiệm và các phương án bị loại (PhoWhisper-large, SFT với input nhiễu…) nằm trong `docs/handoff/reports/` (P19–P22.d).
+- Public thấp hơn dev291 vì 65% mẫu public dùng tool không có trong train. Đó là hướng tối ưu chính hiện nay: augmentation và dữ liệu tổng hợp.
+- Lịch sử thí nghiệm và các phương án bị loại (PhoWhisper-large, SFT với input nhiễu, gợi ý tên cho ASR, P1) nằm trong `docs/handoff/reports/` và GitHub Issues.
 
 ## 1. Cài đặt và chạy thử
 
