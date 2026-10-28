@@ -1,14 +1,12 @@
 ---
 name: lifemate-project
-description: Use when starting a LifeMate session, checking project progress, selecting a phase or preparing a context handoff.
+description: Use when starting a LifeMate session, checking project progress, picking up a task or preparing a handoff.
 ---
 
 # LifeMate project context
 
-Read root `AGENTS.md`, `docs/handoff/CONTEXT.md`, `docs/handoff/AUTHORIZATION.md`, `docs/handoff/PHASE_STATUS.md` and the current roadmap. Verify Git status/log and actual files before reporting progress. Continue the existing starter; no unrelated project ledger, personal identities or simulator assumptions.
+Follow the session protocol in root `AGENTS.md` ("Cách làm việc nhóm"): pull `main`, read `docs/STATE.md`, read your GitHub issue, compare its "Dựa trên" section with `docs/STATE.md`. Do not read historical handoff docs (`docs/handoff/CONTEXT.md`, `PROMPT_NEXT_SESSION.md`, `docs/superpowers/`, old phase reports) unless the task needs them.
 
-The operator extended the batch to **P00 → … → P29** on 27/10/2026; the remaining phases are blocked on external inputs listed in `docs/final-handoff.md`. Run each as a separate scoped phase with its own plan, tests/evidence, report and tracker update. Continue after a passed gate without asking to continue; stop at a genuine external gate and update the handoff. Stop earlier for a genuine missing dependency or safety/permission gate, not to fabricate completion.
+Status comes from `docs/STATE.md`, issues, commits and artifacts, not skill prose. Verify Git status/log and actual files before reporting progress. A handoff is a comment on the issue in the template's "Kết quả" format, not a new Markdown file; update `docs/STATE.md` only in the PR that changes a recorded fact.
 
-Dataset may be local under ignored `dataset/`; do not track/push it or read files under `*_environment/`. Preserve the input/SDK boundaries and real model/resource constraints.
-
-Status comes from phase reports, commits and artifacts, not skill prose. Use train-only development labels correctly; no public/private labeling to tune. Load `run-uit-hpc` and full UIT policy before school-server advice or work. Roles do not grant delegation authority.
+Dataset may be local under ignored `dataset/`; do not track/push it or read files under `*_environment/`. Preserve the input/SDK boundaries and real model/resource constraints. Use train-only development labels correctly; no public/private labeling to tune. Load `run-uit-hpc` and full UIT policy before school-server advice or work. Roles do not grant delegation authority.

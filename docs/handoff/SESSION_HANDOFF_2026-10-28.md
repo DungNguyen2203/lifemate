@@ -1,5 +1,7 @@
 # Handoff session 27–28/10/2026
 
+> **Lịch sử.** Trạng thái hiện hành: [docs/STATE.md](../STATE.md); việc đang làm: GitHub Issues.
+
 Tài liệu này thay `PROMPT_NEXT_SESSION.md` (đã lỗi thời) để làm điểm bắt đầu cho session sau. Nguồn trạng thái hiện hành vẫn là `PHASE_STATUS.md` và các report. Tài liệu chỉ ghi số đếm, không có văn bản dataset.
 
 ## 1. Bối cảnh

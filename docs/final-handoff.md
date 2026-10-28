@@ -1,5 +1,7 @@
 # LifeMate — audit bàn giao (P29, TẠM THỜI)
 
+> **Lịch sử.** Trạng thái hiện hành: [docs/STATE.md](STATE.md); việc đang làm: GitHub Issues.
+
 **Cập nhật 28/10/2026, branch `feat/p00-p05-preflight`.** P29 **chưa complete**. Vẫn chờ ba việc bên ngoài: hướng dẫn Docker/hợp đồng chính thức của BTC (P23 đang dùng giả định), lượt chạy public cần operator upload (P26), và bản private release (P28).
 
 Tài liệu phân biệt *implemented / tested / measured / submitted / verified*. Trạng thái chi tiết từng phase ở [PHASE_STATUS](handoff/PHASE_STATUS.md); handoff gần nhất ở [SESSION_HANDOFF_2026-10-28](handoff/SESSION_HANDOFF_2026-10-28.md).

@@ -1,5 +1,7 @@
 # Prompt resume — sau batch P00 → P29 (27/10/2026)
 
+> **Lịch sử.** Trạng thái hiện hành: [docs/STATE.md](../STATE.md); việc đang làm: GitHub Issues.
+
 > **Lỗi thời** — dùng [SESSION_HANDOFF_2026-10-28.md](SESSION_HANDOFF_2026-10-28.md).
 
 Tracker/report là nguồn trạng thái hiện hành. Bản audit tạm: [final-handoff.md](../final-handoff.md). Lịch sử prompt cũ (P01.b blocked, batch đến P05) đã lỗi thời và nằm trong Git history.
