@@ -3,6 +3,10 @@
 # Submit: ASR_RUN=runs/asr_ft_6462 LLM_RUN=runs/planner_6619 IDS=data/dev30.json \
 #         sbatch --chdir=/datastore/$USER/lifemate --export=ALL src/hpc/e2e_dev.sbatch
 # Optional: BEAMS (ASR, default 5), BUDGET (s/sample, default 30). Timeouts are kept as partial rows.
+# IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
+# One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
+# ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default = BEAMS),
+# PROMPT=v2 (only with an adapter trained on v2 data). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -17,23 +21,28 @@
 
 set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" && -f "${ASR_RUN:-}/asr-config.json" && -d "${LLM_RUN:-}/merged" && -f "${IDS:-}" ]] \
-  || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/), IDS (JSON list)' >&2; exit 2; }
+  || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/), IDS (JSON list or split.json)' >&2; exit 2; }
 source src/hpc/env.sh
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
 out=$PWD/runs/e2e_$SLURM_JOB_ID
 mkdir -p "$out"
-python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" <<'PY'
+python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-${BEAMS:-5}}" \
+  "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" <<'PY'
 import json, sys
-asr_run, llm_run, out, beams = sys.argv[1:]
-a = json.load(open(asr_run + "/asr-config.json")); a["num_beams"] = int(beams)
+asr_run, llm_run, out, beams, history_beams, digits, prompt, version = sys.argv[1:]
+a = json.load(open(asr_run + "/asr-config.json"))
+a.update(num_beams=int(beams), history_num_beams=int(history_beams), normalize_digits=digits == "1",
+         context_prompt=prompt == "1")
 json.dump(a, open(out + "/asr.json", "w"), indent=1)
-l = json.load(open("src/configs/llm-model.example.json")); l.update(repo=llm_run + "/merged", prefix_cache=True)
+l = json.load(open("src/configs/llm-model.example.json"))
+l.update(repo=llm_run + "/merged", prefix_cache=True, prompt_version=version)
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY
-ids=$(python -c "import json,sys; print(','.join(json.load(open(sys.argv[1]))))" "$IDS")
+ids_file=$(realpath "$IDS")
 cd src
 set +e
-python -m lifemate infer --data-root ../data --split train --ids "$ids" --asr-config "$out/asr.json" \
+python -m lifemate infer --data-root ../data --split train --ids-file "$ids_file" --ids-key "${IDS_KEY:-dev}" \
+  --asr-config "$out/asr.json" \
   --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}" --partial-rows
 echo "infer exit=$?"
 set -e

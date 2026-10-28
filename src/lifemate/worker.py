@@ -120,8 +120,8 @@ class RemoteTranscriber:
     def transcribe(self, audio):
         return self.worker.call("transcriber", "transcribe", audio)
 
-    def transcribe_sample(self, audio, history_audio, history):
-        return self.worker.call("transcriber", "transcribe_sample", audio, history_audio, history)
+    def transcribe_sample(self, audio, history_audio, history, profile=None):
+        return self.worker.call("transcriber", "transcribe_sample", audio, history_audio, history, profile)
 
 
 class RemotePlanner:

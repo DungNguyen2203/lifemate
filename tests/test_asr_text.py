@@ -14,6 +14,11 @@ class SpokenDigitsTests(unittest.TestCase):
                          "gọi số 0987001")
         self.assertEqual(spoken_digits_to_numerals("số Không, chín - tám bảy nhé"), "số 0987 nhé")
 
+    def test_grouped_reading_with_pauses_is_one_number(self):
+        # invented number, read in groups with commas the way people pause
+        self.assertEqual(spoken_digits_to_numerals("số không tám một, hai ba bốn, năm năm sáu bảy nhé"),
+                         "số 0812345567 nhé")
+
     def test_short_runs_and_ordinary_words_untouched(self):
         for text in ("đặt bàn hai ba người", "thứ tư tuần sau", "một hai ba", "năm nay"):
             with self.subTest(text=text):
@@ -38,6 +43,14 @@ class ContextPromptTests(unittest.TestCase):
                                                                {"id": "c3", "name": "Lan Anh"}]}]}]
         self.assertEqual(build_prompt(history), "Bạn muốn gọi ai? Lan Anh, Minh")
 
+    def test_profile_names_lead_and_are_not_repeated(self):
+        profile = {"name": "Demo An", "city": "Demo City", "home_address": "12 Demo St"}
+        history = [{"role": "assistant", "text": "Gọi ai?", "tool_results": [{"contacts": [{"name": "Demo An"},
+                                                                                         {"name": "Bình"}]}]}]
+        self.assertEqual(build_prompt(history, profile), "Demo An, Demo City. Gọi ai? Bình")
+        self.assertEqual(build_prompt([], profile), "Demo An, Demo City.")
+        self.assertIsNone(build_prompt([], {"name": " "}))
+
     def test_no_assistant_turn_gives_none_and_long_prompt_keeps_tail(self):
         self.assertIsNone(build_prompt([]))
         self.assertIsNone(build_prompt([{"role": "assistant", "text": "  "}]))
@@ -54,8 +67,8 @@ class WholeSampleTranscriber:
     def __init__(self):
         self.calls = []
 
-    def transcribe_sample(self, audio, history_audio, history):
-        self.calls.append(([a.name for a in history_audio], audio.name, history))
+    def transcribe_sample(self, audio, history_audio, history, profile=None):
+        self.calls.append(([a.name for a in history_audio], audio.name, history, profile))
         return [f"h:{a.name}" for a in history_audio], "turn on lamp"
 
 
@@ -71,8 +84,9 @@ class BatchedRequestTests(unittest.TestCase):
         from lifemate.agent import build_request
         transcriber = WholeSampleTranscriber()
         request = build_request(self.sample, transcriber)
-        (history_names, final, context), = transcriber.calls
+        (history_names, final, context, profile), = transcriber.calls
         self.assertEqual((history_names, final), (["earlier.wav"], "latest.wav"))
+        self.assertEqual(profile["name"], "Demo")
         self.assertEqual([t["role"] for t in context], ["assistant"])
         self.assertNotIn("SECRET", repr(context))
         self.assertEqual(request.text, "turn on lamp")
@@ -83,7 +97,7 @@ class BatchedRequestTests(unittest.TestCase):
         from lifemate.agent import build_request
 
         class Short(WholeSampleTranscriber):
-            def transcribe_sample(self, audio, history_audio, history):
+            def transcribe_sample(self, audio, history_audio, history, profile=None):
                 return [], "x"
 
         with self.assertRaisesRegex(ValueError, "history transcripts"):

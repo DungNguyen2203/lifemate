@@ -1,13 +1,15 @@
 """Text prompt for contextual ASR of the final request (P32). Inference inputs only.
 
-Whisper conditions on a previous-text prompt; the most useful context here is what the assistant
-said just before and the entity names it already showed (contacts, devices, places in
-`tool_results` of the last assistant turn). Never uses transcripts or gold.
+Whisper conditions on a previous-text prompt. Useful context here: the user's own profile names
+(`context.user_profile`: name, city), what the assistant said just before, and the entity names it
+already showed (contacts, devices, places in `tool_results` of the last assistant turn). Never uses
+transcripts or gold.
 """
 from __future__ import annotations
 
 NAME_KEYS = ("name", "title", "label", "display_name", "contact_name", "device_name")
 MAX_CHARS = 400  # the transcriber also caps the tokenized prompt
+PROFILE_KEYS = ("name", "city")
 
 
 def _names(value, found: list[str]) -> None:
@@ -22,13 +24,16 @@ def _names(value, found: list[str]) -> None:
             _names(item, found)
 
 
-def build_prompt(history: list[dict]) -> str | None:
-    """Last assistant turn's text plus names from its tool results, or None without history."""
+def build_prompt(history: list[dict], profile: dict | None = None) -> str | None:
+    """Profile names, then the last assistant turn's text and the names in its tool results.
+    None when there is nothing to say. The tail is kept when too long (the assistant turn matters most)."""
+    known = [str(profile[k]).strip() for k in PROFILE_KEYS
+             if isinstance(profile, dict) and isinstance(profile.get(k), str) and profile[k].strip()]
     last = next((turn for turn in reversed(history) if turn.get("role") == "assistant"), None)
-    if last is None:
-        return None
     names: list[str] = []
-    _names(last.get("tool_results", []), names)
-    parts = [last.get("text", "").strip(), ", ".join(names)]
+    if last is not None:
+        _names(last.get("tool_results", []), names)
+    parts = [", ".join(known) + "." if known else "", (last or {}).get("text", "").strip(),
+             ", ".join(n for n in names if n not in known)]
     prompt = " ".join(p for p in parts if p)
     return prompt[-MAX_CHARS:] or None

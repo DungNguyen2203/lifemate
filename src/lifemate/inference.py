@@ -38,10 +38,10 @@ class _Recorder:
         if hasattr(transcriber, "transcribe_sample"):
             self.transcribe_sample = self._transcribe_sample
 
-    def _transcribe_sample(self, audio, history_audio, history):
+    def _transcribe_sample(self, audio, history_audio, history, profile=None):
         start = time.perf_counter()
         try:
-            return self.transcriber.transcribe_sample(audio, history_audio, history)
+            return self.transcriber.transcribe_sample(audio, history_audio, history, profile)
         finally:
             self.asr_seconds += time.perf_counter() - start
 

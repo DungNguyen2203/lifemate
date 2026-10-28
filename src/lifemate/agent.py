@@ -17,7 +17,7 @@ def build_request(sample: Sample, transcriber: Transcriber) -> Request:
     if whole is not None:  # P30: one batched call per sample (OfflineTranscriber.transcribe_sample)
         user_audio = [turn["audio"] for turn in sample.history if turn["role"] == "user"]
         context = [copy.deepcopy(turn) for turn in sample.history if turn["role"] != "user"]
-        earlier, text = whole(sample.audio, user_audio, context)
+        earlier, text = whole(sample.audio, user_audio, context, copy.deepcopy(sample.context.get("user_profile")))
         if len(earlier) != len(user_audio):
             raise ValueError("transcriber returned the wrong number of history transcripts")
         texts = iter(earlier)

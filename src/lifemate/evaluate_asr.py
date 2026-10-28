@@ -78,7 +78,8 @@ def main(argv=None) -> int:
             if args.whole_sample:
                 user_audio = [t["audio"] for t in sample.history if t["role"] == "user"]
                 _, text = transcriber.transcribe_sample(sample.audio, user_audio,
-                                                        [t for t in sample.history if t["role"] != "user"])
+                                                        [t for t in sample.history if t["role"] != "user"],
+                                                        sample.context.get("user_profile"))
             else:
                 text = transcriber.transcribe(sample.audio)
             rows.append({"id": sample_id, "hyp": text, "seconds": round(time.perf_counter() - start, 3)})

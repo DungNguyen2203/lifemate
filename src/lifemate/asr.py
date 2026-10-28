@@ -53,7 +53,7 @@ class OfflineTranscriber:
     P30/P32 options (config keys, all optional; defaults keep the earlier output):
     - `history_num_beams`: beams for history clips (default `num_beams`). Only the final request
       is scored, so the container uses 1 here and keeps beam 5 for the final clip.
-    - `context_prompt`: condition the final clip on `asr_context.build_prompt(history)`.
+    - `context_prompt`: condition the final clip on `asr_context.build_prompt(history, profile)`.
     - `prompt_max_tokens`: cap for that prompt (keeps the tail).
     - `normalize_digits`: `text_normalize.spoken_digits_to_numerals` on every transcript.
     """
@@ -115,14 +115,14 @@ class OfflineTranscriber:
         frames = read_wav(audio)  # validate before paying for model load
         return self._generate([frames], self.num_beams)[0]
 
-    def transcribe_sample(self, audio: Path, history_audio: list[Path],
-                          history: list[dict]) -> tuple[list[str], str]:
+    def transcribe_sample(self, audio: Path, history_audio: list[Path], history: list[dict],
+                          profile: dict | None = None) -> tuple[list[str], str]:
         """All user clips of one sample: history clips in one batch, then the final clip alone
         (optionally with the context prompt). Returns (history texts in order, final text)."""
         final = read_wav(audio)
         clips = [read_wav(path) for path in history_audio]
         earlier = self._generate(clips, self.history_num_beams) if clips else []
-        prompt = build_prompt(history) if self.context_prompt else None
+        prompt = build_prompt(history, profile) if self.context_prompt else None
         return earlier, self._generate([final], self.num_beams, prompt)[0]
 
     def warm_up(self) -> None:

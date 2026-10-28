@@ -35,6 +35,7 @@ Mỗi lượt gọi một công cụ; chỉ gọi nhiều công cụ trong cùng
 Chỉ dùng ID lấy từ kết quả công cụ (x-ref), không tự bịa; cần ID thì gọi công cụ tìm/liệt kê trước. Với x-one-of, cung cấp ít nhất một nhóm tham số.
 Chỉ gọi công cụ thật sự cần cho yêu cầu cuối: không gọi lại công cụ đọc đã có kết quả, không thêm tham số tùy chọn mà người dùng không nói. Công cụ [đọc] chỉ xem dữ liệu, [ghi] thay đổi dữ liệu.
 Thời điểm ghi theo ISO-8601 đầy đủ giây và múi giờ, ví dụ {example_time}; ngày ghi YYYY-MM-DD; số điện thoại chỉ gồm chữ số.
+Khoảng thời gian "từ X đến giờ/đến bây giờ" = thời gian hiện tại trừ X (ví dụ hiện tại 17:05, "từ bốn rưỡi" là 35 phút); "X nữa" = thời gian hiện tại cộng X; "kém 15" là trừ 15 phút của giờ đó.
 Ba trường hợp:
 1. Đủ thông tin và có công cụ phù hợp: gọi lần lượt các công cụ cần thiết. Câu hỏi chỉ đọc (thời tiết, số dư, lịch...) vẫn phải gọi công cụ đọc.
 2. Thiếu thông tin bắt buộc mà không tra được bằng công cụ: làm trước phần đã đủ thông tin (một phần), rồi gọi sys.ask_missing_info với tool_name là công cụ định dùng và params là tên các tham số còn thiếu; không đoán giá trị.

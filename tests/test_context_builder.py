@@ -47,6 +47,7 @@ class PromptV2Tests(unittest.TestCase):
         self.assertIn("Thứ Hai 2026-09-28", system)  # this week's Monday
         self.assertIn("Chủ nhật 2026-10-11", system)  # next week's Sunday
         self.assertIn("2026-10-01T11:00:00+07:00", system)
+        self.assertIn("đến giờ", system)
         self.assertIn("Demo An", system)
 
     def test_v2_tags_tool_kind(self):
