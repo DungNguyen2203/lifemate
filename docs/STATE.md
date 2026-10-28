@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 28/10/2026, theo P30 (`be5a455`).
+> Cập nhật: 28/10/2026, theo `81d2c78` + jobs 6842/6843.
 
 ## 1. Mục tiêu và hạn
 
@@ -23,12 +23,14 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 
 | Đo | Giá trị | Nguồn |
 |---|---|---|
-| dev30 end-to-end, GPU bf16, budget 30s | **72.22** (15/30 khớp, 0 timeout) | [P22d](handoff/reports/P22d.md), job 6823 |
-| Thời gian/mẫu p50 / p95 / max | 6.2 / 12.0 / **23.8s** (MIG 1g.18gb, không phải A30) | như trên |
+| **dev291 end-to-end, code P30, cấu hình container** (v3 + ASR beam 5, MIG 1g.18gb bf16, budget 30s) | **57.86** (129/291 khớp, 0 timeout) | job 6842, #8/#13 |
+| Thời gian/mẫu p50 / p95 / max (như trên) | 5.1 / 9.3 / **13.4s** (không phải A30) | job 6842 |
+| + ASR gợi ý tên (`ASR_PROMPT=1`) | 57.48: không giúp, giữ tắt | job 6843 |
+| dev30 trước P30 (mẫu nhỏ, chỉ để tham khảo) | 72.22 | job 6823 |
 | WER ASR dev (291 clip) | 10.34% | [P22d](handoff/reports/P22d.md) |
 | Next-call dev, input ASR thật (`match`) | v2 78.50%, v3 78.25% | [P22d](handoff/reports/P22d.md) |
 
-Lỗi còn lại ở dev30: value 10, tool_set_differs 8, ask_missing 2, missing_args 1.
+Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21, missing_args 15, acted_when_gold_empty 7, no_call 6, extra_args 6.
 
 ## 4. Những thứ đã chốt (đổi phải mở issue `decision` trước)
 
@@ -58,8 +60,8 @@ Lỗi còn lại ở dev30: value 10, tool_set_differs 8, ask_missing 2, missing
 
 ## 6. Rủi ro đang mở
 
-1. Biên thời gian mỏng: max 23.8s trên MIG, chưa đo A30.
+1. Thời gian: dev291 max 13.4s trên MIG sau P30 (warm-up ngoài deadline); chưa đo A30.
 2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất.
 3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.
-5. Con số 72.22 đo **trước** P30. Cần chạy lại baseline trên 291 mẫu dev với code P30 trước khi so sánh thay đổi nào khác.
+5. Mọi so sánh từ giờ dùng dev291 (57.86); dev30 quá nhỏ và lạc quan.
