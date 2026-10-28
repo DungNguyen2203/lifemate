@@ -6,6 +6,9 @@ import re
 import wave
 from pathlib import Path
 
+from .asr_context import build_prompt
+from .text_normalize import spoken_digits_to_numerals
+
 SAMPLE_RATE = 16000
 MAX_SECONDS = 30
 
@@ -30,15 +33,41 @@ def read_wav(path: Path) -> bytes:
     return frames
 
 
+def _pcm(frames: bytes):
+    import numpy as np
+
+    return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+
+
+def strip_prompt(text: str, prompt: str | None) -> str:
+    """Some transformers versions return the prompt in front of the transcript."""
+    text = text.strip()
+    if prompt and text.startswith(prompt.strip()):
+        return text[len(prompt.strip()):].strip()
+    return text
+
+
 class OfflineTranscriber:
-    """`Transcriber` protocol: local pinned weights only, greedy, language forced."""
+    """`Transcriber` protocol: local pinned weights only, deterministic, language forced.
+
+    P30/P32 options (config keys, all optional; defaults keep the earlier output):
+    - `history_num_beams`: beams for history clips (default `num_beams`). Only the final request
+      is scored, so the container uses 1 here and keeps beam 5 for the final clip.
+    - `context_prompt`: condition the final clip on `asr_context.build_prompt(history, profile)`.
+    - `prompt_max_tokens`: cap for that prompt (keeps the tail).
+    - `normalize_digits`: `text_normalize.spoken_digits_to_numerals` on every transcript.
+    """
 
     def __init__(self, repo: str, revision: str, *, language: str = "vi", num_beams: int = 1,
-                 max_new_tokens: int = 225, device: str | None = None):
+                 max_new_tokens: int = 225, device: str | None = None, history_num_beams: int | None = None,
+                 context_prompt: bool = False, prompt_max_tokens: int = 96, normalize_digits: bool = False):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         self.repo, self.revision = repo, revision
         self.language, self.num_beams, self.max_new_tokens = language, num_beams, max_new_tokens
+        self.history_num_beams = num_beams if history_num_beams is None else history_num_beams
+        self.context_prompt, self.prompt_max_tokens = context_prompt, prompt_max_tokens
+        self.normalize_digits = normalize_digits
         self.device = device
         self._model = None
         self._processor = None
@@ -46,7 +75,8 @@ class OfflineTranscriber:
     @classmethod
     def from_config(cls, path: Path, **overrides) -> "OfflineTranscriber":
         config = json.loads(Path(path).read_text(encoding="utf-8"))
-        keys = ("repo", "revision", "language", "num_beams", "max_new_tokens")
+        keys = ("repo", "revision", "language", "num_beams", "max_new_tokens", "history_num_beams",
+                "context_prompt", "prompt_max_tokens", "normalize_digits")
         return cls(**{k: config[k] for k in keys if k in config}, **overrides)
 
     def load(self) -> None:
@@ -63,17 +93,38 @@ class OfflineTranscriber:
         self._model = model.to(device).eval()
         self.device = device
 
-    def transcribe(self, audio: Path) -> str:
-        frames = read_wav(audio)  # validate before paying for model load
+    def _generate(self, clips: list[bytes], num_beams: int, prompt: str | None = None) -> list[str]:
         self.load()
-        import numpy as np
         import torch
 
-        samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
-        features = self._processor(samples, sampling_rate=SAMPLE_RATE, return_tensors="pt").input_features
+        features = self._processor([_pcm(c) for c in clips], sampling_rate=SAMPLE_RATE,
+                                   return_tensors="pt").input_features
         features = features.to(self.device, dtype=self._model.dtype)
+        extra = {}
+        if prompt:
+            prompt_ids = self._processor.get_prompt_ids(prompt, return_tensors="pt")
+            extra["prompt_ids"] = prompt_ids[-self.prompt_max_tokens:].to(self.device)
         with torch.inference_mode():
             ids = self._model.generate(features, language=self.language, task="transcribe",
-                                       do_sample=False, num_beams=self.num_beams,
-                                       max_new_tokens=self.max_new_tokens)
-        return self._processor.batch_decode(ids, skip_special_tokens=True)[0].strip()
+                                       do_sample=False, num_beams=num_beams,
+                                       max_new_tokens=self.max_new_tokens, **extra)
+        texts = [strip_prompt(t, prompt) for t in self._processor.batch_decode(ids, skip_special_tokens=True)]
+        return [spoken_digits_to_numerals(t) if self.normalize_digits else t for t in texts]
+
+    def transcribe(self, audio: Path) -> str:
+        frames = read_wav(audio)  # validate before paying for model load
+        return self._generate([frames], self.num_beams)[0]
+
+    def transcribe_sample(self, audio: Path, history_audio: list[Path], history: list[dict],
+                          profile: dict | None = None) -> tuple[list[str], str]:
+        """All user clips of one sample: history clips in one batch, then the final clip alone
+        (optionally with the context prompt). Returns (history texts in order, final text)."""
+        final = read_wav(audio)
+        clips = [read_wav(path) for path in history_audio]
+        earlier = self._generate(clips, self.history_num_beams) if clips else []
+        prompt = build_prompt(history, profile) if self.context_prompt else None
+        return earlier, self._generate([final], self.num_beams, prompt)[0]
+
+    def warm_up(self) -> None:
+        """One short generate so CUDA kernels are ready before the first sample's clock starts."""
+        self._generate([bytes(2 * SAMPLE_RATE)], 1)

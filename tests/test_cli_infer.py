@@ -36,6 +36,14 @@ class CliInferPreflightTests(unittest.TestCase):
     def test_unknown_id(self):
         self.assert_preflight_failure(self.infer("--ids", "invented_1,nope"), "not in split")
 
+    def test_ids_file_list_or_split_key(self):
+        ids = self.root / "ids.json"
+        ids.write_text(json.dumps(["invented_1", "nope"]), encoding="utf-8")
+        self.assert_preflight_failure(self.infer("--ids-file", ids), "not in split")
+        ids.write_text(json.dumps({"train": ["invented_1"], "dev": ["nope2"]}), encoding="utf-8")
+        self.assert_preflight_failure(self.infer("--ids-file", ids), "nope2")
+        self.assert_preflight_failure(self.infer("--ids-file", ids, "--ids", "x"), "not both")
+
     def test_missing_model_config(self):
         process = self.infer("--llm-config", self.root / "missing.json")
         self.assert_preflight_failure(process, "missing.json")
@@ -50,8 +58,15 @@ class CliInferPreflightTests(unittest.TestCase):
         env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
         out = subprocess.run([sys.executable, "-m", "lifemate", "infer", "--help"], env=env,
                              capture_output=True, text=True, timeout=30).stdout
-        for flag in ("--asr-config", "--llm-config", "--budget-seconds", "--resume", "--ids"):
+        for flag in ("--asr-config", "--llm-config", "--budget-seconds", "--resume", "--ids",
+                     "--soft-reserve-seconds"):
             self.assertIn(flag, out)
+
+    def test_planner_options_default_to_trained_prompt(self):
+        from lifemate.models import planner_options
+        self.assertEqual(planner_options({}), {"prompt_version": "v1", "max_retries": 1})
+        self.assertEqual(planner_options({"prompt_version": "v2", "planner_retries": 0}),
+                         {"prompt_version": "v2", "max_retries": 0})
 
 
 if __name__ == "__main__":

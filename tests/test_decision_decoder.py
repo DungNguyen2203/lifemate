@@ -37,13 +37,23 @@ class DecodeDecisionTests(unittest.TestCase):
             "not object": block('["a.b", {}]'),
             "second block broken": block('{"name": "a.b", "arguments": {}}') + block('{"name": '),
             "text between blocks": block('{"name": "a.b", "arguments": {}}') + "và" + block('{"name": "c.d", "arguments": {}}'),
-            "unclosed": '<tool_call>\n{"name": "a.b", "arguments": {}}',
+            "unclosed broken json": '<tool_call>\n{"name": "a.b", "argu',
+            "unclosed after stray close": 'x</tool_call><tool_call>{"name": "a.b", "arguments": {}}',
+            "two unclosed": '<tool_call>{"name": "a.b", "arguments": {}}<tool_call>{"name": "a.b", "arguments": {}}',
             "stray close": 'xong</tool_call>',
             "nested open": '<tool_call><tool_call>{"name": "a.b", "arguments": {}}</tool_call>',
         }
         for name, text in cases.items():
             with self.subTest(name), self.assertRaises(DecisionDecodeError):
                 decode_decision(text)
+
+    def test_truncated_last_block_is_tolerated(self):
+        whole = '{"name": "a.b", "arguments": {"x": 1}}'
+        self.assertEqual(decode_decisions("<tool_call>\n" + whole), [ToolCall("a.b", {"x": 1})])
+        cut = block(whole) + '\n<tool_call>\n{"name": "c.d", "argum'
+        self.assertEqual(decode_decisions(cut), [ToolCall("a.b", {"x": 1})])
+        both = block(whole) + "\n<tool_call>\n" + '{"name": "c.d", "arguments": {}}'
+        self.assertEqual([c.name for c in decode_decisions(both)], ["a.b", "c.d"])
 
     def test_several_blocks_in_one_turn_decode_in_order(self):
         text = ("Mình làm hai việc.\n" + block('{"name": "reminders.create", "arguments": {"time": "08:00"}}')

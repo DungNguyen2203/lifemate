@@ -2,7 +2,8 @@ import json
 import os
 import unittest
 
-from lifemate.context_builder import ContextBudgetError, build_messages, render_prompt, to_chat_tools
+from lifemate.context_builder import (ContextBudgetError, build_messages, calendar_facts, render_prompt,
+                                      to_chat_tools)
 from lifemate.contracts import Observation, Request, ToolCall
 
 CONTEXT = {
@@ -32,6 +33,47 @@ class FakeTokenizer:
 
     def __call__(self, text, add_special_tokens=False):
         return type("Enc", (), {"input_ids": text.split()})()
+
+
+class PromptV2Tests(unittest.TestCase):
+    def test_v1_is_default_and_unchanged_by_v2(self):
+        self.assertEqual(build_messages(request(), []), build_messages(request(), [], "v1"))
+        self.assertNotIn("Thứ Năm", build_messages(request(), [])[0]["content"])
+
+    def test_v2_adds_calendar_facts_and_iso_example(self):
+        system = build_messages(request(), [], "v2")[0]["content"]
+        self.assertIn("Thứ Năm 2026-10-01", system)  # 01/10/2026 is a Thursday
+        self.assertIn("Ngày mai: Thứ Sáu 2026-10-02", system)
+        self.assertIn("Thứ Hai 2026-09-28", system)  # this week's Monday
+        self.assertIn("Chủ nhật 2026-10-11", system)  # next week's Sunday
+        self.assertIn("2026-10-01T11:00:00+07:00", system)
+        self.assertIn("đến giờ", system)
+        self.assertIn("Demo An", system)
+
+    def test_v2_tags_tool_kind(self):
+        meta = {**UNSEEN, "name": "sys.ask_missing_info", "kind": "meta"}
+        read = {**UNSEEN, "kind": "read"}
+        descriptions = [t["function"]["description"] for t in to_chat_tools([UNSEEN, read, meta], "v2")]
+        self.assertTrue(descriptions[0].startswith("[ghi] Invented tool"))
+        self.assertTrue(descriptions[1].startswith("[đọc] "))
+        self.assertTrue(descriptions[2].startswith("Invented tool"))
+        self.assertTrue(to_chat_tools([UNSEEN])[0]["function"]["description"].startswith("Invented tool"))
+
+    def test_unknown_version_and_bad_time(self):
+        with self.assertRaises(ValueError):
+            build_messages(request(), [], "v9")
+        self.assertEqual(calendar_facts("garbage")["today"], "")
+
+    def test_template_kwargs_reach_the_template(self):
+        seen = {}
+
+        class Spy(FakeTokenizer):
+            def apply_chat_template(self, messages, tools=None, add_generation_prompt=False, tokenize=False, **kw):
+                seen.update(kw)
+                return super().apply_chat_template(messages, tools, add_generation_prompt, tokenize)
+
+        render_prompt(build_messages(request(), []), [], Spy(), template_kwargs={"enable_thinking": False})
+        self.assertEqual(seen, {"enable_thinking": False})
 
 
 class BuildMessagesTests(unittest.TestCase):

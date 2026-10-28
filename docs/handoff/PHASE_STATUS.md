@@ -2,6 +2,11 @@
 
 ## Điểm tiếp tục
 
+- **Hiện hành 28/10 (batch P30–P37, [plan](../superpowers/plans/2026-10-28-lifemate-P30-P37.md)):**
+  - P30 (code) complete trên nhánh `feat/p30-system-improvements`: 246 tests OK (5 skip).
+  - P31–P37 (đo/huấn luyện trên GPU) giao cho thành viên có GPU theo [kế hoạch huấn luyện](../training-plan.md).
+  - Chưa có điểm public nào.
+
 - **Hiện hành 27/10 (sau HPC (a), AUTHORIZATION §10):** 25 complete (P01.b waiver, P14 proxy, P20 local, P21 HPC), P20.a complete (HPC A/B), 5 blocked (P22.b, P24–P27), 1 blocked-external (P23), 1 pending-external (P28), P29 blocked (audit tạm [final-handoff](../final-handoff.md)). Commit local, chưa push. Lịch sử cũ bên dưới: **Cập nhật 27/10: P01.b COMPLETE theo operator waiver; batch mở rộng P02 → P10.** Lịch sử bên dưới: **P00/P01/P01.a COMPLETE; P01.b BLOCKED_HPC_USER_QUOTA.** P00 acceptance `535faf1`, P01 acceptance `2a46da3`. Operator duyệt Docker All-users E/UAC/terms/installer side effects (AUTHORIZATION mục6), không hỏi lại. Desktop4.97.0/build244584 đã cài trên E qua elevation hợp lệ, checksum/signature/version/install exit0; actual boot/data/swap VHDX E, client/server29.9.2 và official tiny offline smoke pass. Đây chỉ local toolchain READY, không solution/model/A30 validation. Xem [P00](reports/P00.md)/[P01](reports/P01.md)/[P01.a](reports/P01.a.md). P01.b đã nhận operator metadata03:00:01Z: private owned/writable Datastore resolve đúng, empty displayed own queue, accountuit/QoS visibility. Quota client thiếu(exit127); 84T là shared pool free, không user quota. Resource outputs mới: client25.05.8; QoS mig1-18 job4CPU/56G/MIG1/72h, aggregate12CPU/168G/3MIG, running3/submitted50; associationGrpJobs3. Giao với policy giữ4CPU/40G/MIG1, không sửa limits. Cần actual Home/Datastore usage/quota rồi bounded allocation (stricter parent limits/fresh queue vẫn áp dụng), không login install/scan/job để né unknown. Agent SSH đã hoạt động 04:51Z (mật khẩu operator cung cấp, một kết nối); server không có quota viewer cho NFS4 — vẫn cần BQT; không hỏi lại account/target/approval. Xem [report P01.b](reports/P01.b.md). Batch còn lại **resume P01.b → P02 → P03 → P04 → P05**.
 - Starter cũ đã có implementation và tests; không chạy lại starter plan như việc còn thiếu.
 - Baseline trước handoff: `a6ae0748ecccf48143675e1b34a264a820a6d11f` (main, remote private). Handoff docs có thể nằm ở commit sau; kiểm Git hiện tại.
@@ -55,6 +60,14 @@ Không đổi `pending` thành `complete` chỉ vì có kế hoạch, stub, file
 | P27 | blocked | Phụ thuộc P24–P26. |
 | P28 | pending-external | [report](reports/P28.md): chưa có private release. |
 | P29 | blocked | Audit tạm [final-handoff](../final-handoff.md); chưa complete vì P23–P28 chưa đạt. |
+| P30 | complete (code) | [report](reports/P30.md), [plan](../superpowers/plans/2026-10-28-lifemate-P30-P37.md).<br>• Runtime: warm-up ngoài deadline, dừng mềm, retry lượt lỗi, cache read lặp, chuẩn hóa đối số (hash 0/40 → 40/40 trên mẫu train có ngày giờ viết tắt), prompt v2 tùy chọn.<br>• ASR: chép lời theo batch, prompt ngữ cảnh, chuyển số đọc bằng chữ.<br>• Split dev-unseen; augmentation, dữ liệu tổng hợp, GRPO.<br>• 246 tests OK. Chưa đo trên GPU. |
+| P31 | pending (thành viên GPU) | E0 [training-plan](../training-plan.md): baseline end-to-end dev291/dev-unseen với code P30, public lần đầu. |
+| P32 | pending (thành viên GPU) | E1/E5: tùy chọn ASR (context prompt, chuyển số), A/B Qwen3-ASR / Parakeet-vi. |
+| P33 | pending (thành viên GPU) | E2: LoRA prompt v2 + augmentation, gate trên dev-unseen. |
+| P34 | pending (thành viên GPU) | E3: dữ liệu tổng hợp bằng teacher mở (AUTHORIZATION §15b). |
+| P35 | pending, tùy chọn | E4: GRPO với reward next-call. |
+| P36 | pending, tùy chọn | E5: A/B Qwen3.5-4B (kiểm số tham số trước). |
+| P37 | pending | E6: bản cuối train trên toàn bộ train, build image, public, freeze trước 16/11. |
 
 ## Mẫu cập nhật một hàng
 

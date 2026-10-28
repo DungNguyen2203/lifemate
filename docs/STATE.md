@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 28/10/2026, theo `c669aec`.
+> Cập nhật: 28/10/2026, theo P30 (`be5a455`).
 
 ## 1. Mục tiêu và hạn
 
@@ -36,9 +36,20 @@ Lỗi còn lại ở dev30: value 10, tool_set_differs 8, ask_missing 2, missing
 - Prompt hệ thống và output contract của planner (P12, P13).
 - `src/lifemate/contracts.py` và evaluator proxy `src/lifemate/evaluation.py`.
 - Cấu hình chấm: LLM bf16 greedy, context ≤16,384, budget 30s/mẫu.
+- Prompt planner mặc định `prompt_version: v1` (giữ nguyên từng byte so với P12/P13). `v2` chỉ dùng với adapter được train trên dữ liệu v2.
 
 ## 5. Quyết định gần đây
 
+- 28/10: operator chọn đưa P30 thẳng vào `main`, không qua PR ([report P30](handoff/reports/P30.md)). Có hai thay đổi output contract của planner, áp dụng mặc định:
+  - một lượt sai định dạng hoặc gọi tool không được cung cấp được thử lại 1 lần (`planner_retries`);
+  - block `<tool_call>` cuối bị cắt mà JSON đã đủ thì vẫn nhận.
+  Ngoài ra luôn bật:
+  - chuẩn hóa đối số trước validate: hash khớp 0/40 → 40/40 trên mẫu train có ngày giờ viết tắt;
+  - nạp model ngoài deadline;
+  - dừng mềm khi còn dưới 5 giây;
+  - dùng lại kết quả read lặp y hệt.
+  Tùy chọn ASR `context_prompt` và `normalize_digits` mặc định **tắt**, chờ A/B trên 291 mẫu dev (`hpc/e2e_dev.sbatch`, công tắc `ASR_PROMPT=1` / `DIGITS=1`). Kế hoạch huấn luyện: [training-plan](training-plan.md).
+- 28/10: AUTHORIZATION §15(a) (đưa `public_test` lên HPC) mâu thuẫn với §14, nên **đang chờ operator xác nhận**; tạm áp dụng §14. §15(b), sinh dữ liệu tổng hợp bằng teacher open-weights, có hiệu lực.
 - 28/10: §14 cho phép `train_environment/` + `train/zaic_tools/` lên Datastore để chạy end-to-end dev trên GPU ([AUTHORIZATION](handoff/AUTHORIZATION.md)). Không có gì của `public_test`.
 - 28/10: chạy end-to-end dev bằng `hpc/e2e_dev.sbatch` thay cho chạy CPU local.
 - 28/10: noisy SFT (v3) không hơn v2 trên eval teacher-forced; chọn bằng end-to-end ([P22c](handoff/reports/P22c.md)).
@@ -50,3 +61,4 @@ Lỗi còn lại ở dev30: value 10, tool_set_differs 8, ask_missing 2, missing
 2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất.
 3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.
+5. Con số 72.22 đo **trước** P30. Cần chạy lại baseline trên 291 mẫu dev với code P30 trước khi so sánh thay đổi nào khác.

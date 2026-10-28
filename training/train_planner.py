@@ -20,6 +20,7 @@ from lifemate.catalog import tools_for_sample  # noqa: E402
 from lifemate.context_builder import ContextBudgetError, render_prompt, to_chat_tools  # noqa: E402
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
+from augment import AugmentConfig, augment_record  # noqa: E402
 from prepare_planner_data import examples_for_record  # noqa: E402
 
 STOP_TEXT = "Đã xong."
@@ -27,19 +28,37 @@ LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", 
 
 
 def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None = None,
-                   noisy_fraction: float = 0.0, seed: int = 20261027) -> list[dict]:
-    """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts."""
+                   noisy_fraction: float = 0.0, seed: int = 20261027, prompt_version: str = "v1",
+                   normalize_digits: bool = False, augment: AugmentConfig | None = None) -> list[dict]:
+    """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts.
+    `augment` (P33, training only) transforms each record and its offered tools before rendering."""
     rng = random.Random(seed)
+    augment = augment or AugmentConfig()
     examples = []
     for item in records:
         if item["id"] not in ids:
             continue
-        tools = to_chat_tools(tools_for_sample(catalog, item["context"]))
+        raw_tools = tools_for_sample(catalog, item["context"])
         noisy = transcripts if transcripts and rng.random() < noisy_fraction else None
-        for example in examples_for_record(item, noisy):
+        if augment.active:
+            item, raw_tools = augment_record(item, raw_tools, rng, augment)
+        tools = to_chat_tools(raw_tools, prompt_version)
+        for example in examples_for_record(item, noisy, prompt_version=prompt_version,
+                                           normalize_digits=normalize_digits, tools=raw_tools,
+                                           recovery_prob=augment.recovery_prob, rng=rng):
             examples.append({**example, "tools": tools, "target": example["target"] or STOP_TEXT,
                              "noisy": noisy is not None})
     return examples
+
+
+def merge_catalogs(base: dict, extra: dict) -> dict:
+    """Train catalog plus a synthetic one (P34); tool names must stay unique."""
+    names = {t["name"] for a in base["apps"] for t in a["tools"]}
+    added = [a for a in extra["apps"] if a["id"] != "sys"]
+    clash = names & {t["name"] for a in added for t in a["tools"]}
+    if clash:
+        raise ValueError(f"synthetic catalog reuses tool names: {sorted(clash)[:5]}")
+    return {**base, "apps": base["apps"] + added}
 
 
 def transcript_hits(records, ids: set, transcripts: dict) -> int:
@@ -82,7 +101,20 @@ def _load(args):
     catalog = json.loads((folder / "train_tools_catalog.json").read_text(encoding="utf-8"))
     if set(split["train"]) & set(split["dev"]):
         raise ValueError("train and dev IDs overlap")
+    if getattr(args, "extra_records", None) and args.mode == "train":  # synthetic data never enters eval
+        with args.extra_records.open(encoding="utf-8") as stream:
+            extra = [json.loads(line) for line in stream if line.strip()]
+        if {r["id"] for r in extra} & {r["id"] for r in records}:
+            raise ValueError("synthetic record IDs collide with train IDs")
+        catalog = merge_catalogs(catalog, json.loads(args.extra_catalog.read_text(encoding="utf-8")))
+        records += extra
+        split = {**split, "train": list(split["train"]) + [r["id"] for r in extra]}
+        print(json.dumps({"synthetic_records": len(extra)}))
     return records, catalog, split
+
+
+def _options(args) -> dict:
+    return {"prompt_version": args.prompt_version, "normalize_digits": args.normalize_digits}
 
 
 def train(args) -> None:
@@ -97,8 +129,11 @@ def train(args) -> None:
     end = tokenizer.convert_tokens_to_ids("<|im_end|>")
     transcripts = _transcripts(args, records, set(split["train"]))
     data, skipped, noisy = [], 0, 0
+    augment = AugmentConfig(rename_prob=args.rename_prob, shuffle_tools=args.shuffle_tools,
+                            drop_app_prob=args.drop_app_prob, recovery_prob=args.recovery_prob)
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
-                                  noisy_fraction=args.noisy_fraction, seed=args.seed):
+                                  noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
+                                  **_options(args)):
         noisy += example["noisy"]
         try:
             text, _ = render_prompt(example["messages"], example["tools"], tokenizer)
@@ -117,7 +152,8 @@ def train(args) -> None:
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
     model.config.use_cache = False
-    model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05,
+    model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=args.lora_alpha or 2 * args.rank,
+                                             lora_dropout=0.05,
                                              target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
@@ -176,7 +212,7 @@ def evaluate(args) -> None:
     model = PeftModel.from_pretrained(model, str(args.adapter)).eval()
     transcripts = _transcripts(args, records, set(split["dev"]))  # ASR text of dev clips, all records
     examples = build_examples(records, catalog, set(split["dev"]), transcripts=transcripts,
-                              noisy_fraction=1.0 if transcripts else 0.0)
+                              noisy_fraction=1.0 if transcripts else 0.0, **_options(args))
     examples = random.Random(args.seed).sample(examples, min(args.limit or 400, len(examples)))
     args.out.mkdir(parents=True, exist_ok=False)
     totals, fuzzy = {}, fuzzy_fields(catalog)
@@ -230,7 +266,20 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=20261027)
     parser.add_argument("--transcripts", type=Path, help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
     parser.add_argument("--noisy-fraction", type=float, default=0.0, help="train: share of records using it")
+    # P30-P34 (defaults reproduce LoRA v1-v3 data exactly)
+    parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1",
+                        help="must equal prompt_version of the LLM config the adapter is deployed with")
+    parser.add_argument("--normalize-digits", action="store_true", help="same as the ASR config option")
+    parser.add_argument("--rename-prob", type=float, default=0.0, help="P33: share of records with renamed apps/tools/params")
+    parser.add_argument("--shuffle-tools", action="store_true", help="P33: shuffle offered tool order")
+    parser.add_argument("--drop-app-prob", type=float, default=0.0, help="P33: drop each unused installed app")
+    parser.add_argument("--recovery-prob", type=float, default=0.0, help="P33: add rejected-then-correct steps")
+    parser.add_argument("--extra-records", type=Path, help="P34: synthetic records (train format), train mode only")
+    parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
+    parser.add_argument("--lora-alpha", type=int, help="default 2 x rank")
     args = parser.parse_args(argv)
+    if bool(args.extra_records) != bool(args.extra_catalog):
+        parser.error("--extra-records and --extra-catalog go together")
     (train if args.mode == "train" else evaluate)(args)
     return 0
 

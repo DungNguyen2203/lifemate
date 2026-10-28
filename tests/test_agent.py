@@ -123,8 +123,54 @@ class AgentTests(unittest.TestCase):
     def test_loop_limit_raises_instead_of_returning_false_success(self):
         from lifemate.contracts import ToolCall
         with self.assertRaisesRegex(RuntimeError, "step"):
-            self.run_agent(SequencePlanner([ToolCall("lamp.list", {})] * 2), max_steps=2)
+            self.run_agent(SequencePlanner([ToolCall("lamp.list", {}), ToolCall("lamp.set", {"id": "x"})]),
+                           max_steps=2)
         self.assertEqual(len(self.env.get_tool_calls()), 2)
+
+    def test_identical_read_answered_from_cache_until_a_write(self):
+        from lifemate.contracts import ToolCall
+        lamp_list, lamp_set = ToolCall("lamp.list", {}), ToolCall("lamp.set", {"id": "invented_lamp"})
+        events = []
+        planner = SequencePlanner([lamp_list, lamp_list, lamp_set, lamp_list, None])
+        result = self.run_agent(planner, events=events)
+        self.assertEqual([c["name"] for c in result["tool_calls"]], ["lamp.list", "lamp.set", "lamp.list"])
+        self.assertEqual(planner.observations[2][1].result, planner.observations[2][0].result)
+        self.assertEqual(events, ["cached_read"])
+
+    def test_two_wasted_steps_stop_the_sample(self):
+        from lifemate.contracts import ToolCall
+        events = []
+        result = self.run_agent(SequencePlanner([ToolCall("lamp.list", {})] * 3), events=events)
+        self.assertEqual(len(result["tool_calls"]), 1)
+        self.assertEqual(events, ["cached_read", "cached_read", "wasted_steps_stop"])
+
+    def test_identical_rejected_call_stops_instead_of_looping(self):
+        from lifemate.contracts import ToolCall
+        events = []
+        result = self.run_agent(SequencePlanner([ToolCall("lamp.set", {})] * 3), events=events)
+        self.assertEqual(result["tool_calls"], [])
+        self.assertEqual(events, ["repeated_rejection_stop"])
+
+    def test_arguments_normalized_before_validate(self):
+        from lifemate.contracts import ToolCall
+        events = []
+        planner = SequencePlanner([ToolCall("lamp.set", {"id": " invented_lamp ", "repeat": None}), None])
+        result = self.run_agent(planner, events=events)
+        self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "invented_lamp"}}])
+        self.assertEqual(planner.observations[1][0].call.arguments, {"id": "invented_lamp"})
+        self.assertEqual(events, ["normalized"])
+        raw = SequencePlanner([ToolCall("lamp.set", {"id": "invented_lamp", "repeat": None}), None])
+        self.env = MemoryEnvironment()
+        self.assertIn("repeat", self.run_agent(raw, normalize_args=False)["tool_calls"][0]["arguments"])
+
+    def test_soft_reserve_stops_before_a_late_planner_step(self):
+        from lifemate.contracts import ToolCall
+        events = []
+        planner = SequencePlanner([ToolCall("lamp.list", {}), ToolCall("lamp.set", {"id": "x"})])
+        clock = lambda: 27.0 if planner.requests else 0.0  # the first planner step takes 27s
+        result = self.run_agent(planner, clock=clock, soft_reserve_seconds=5.0, events=events)
+        self.assertEqual([c["name"] for c in result["tool_calls"]], ["lamp.list"])
+        self.assertEqual(events, ["soft_stop"])
 
     def test_deadline_counts_transcription_and_does_not_create_env_after_timeout(self):
         ticks = iter([0.0, 0.0, 31.0])
@@ -133,7 +179,8 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.creations, [])
 
     def test_bad_limits_rejected_before_work(self):
-        for kwargs in ({"max_steps": 0}, {"budget_seconds": 0}, {"budget_seconds": float("nan")}):
+        for kwargs in ({"max_steps": 0}, {"budget_seconds": 0}, {"budget_seconds": float("nan")},
+                       {"soft_reserve_seconds": 30.0}, {"soft_reserve_seconds": -1.0}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.run_agent(SequencePlanner([None]), **kwargs)
         self.assertEqual(self.creations, [])

@@ -61,6 +61,9 @@ def main(argv=None) -> int:
     parser.add_argument("--split-file", type=Path, required=True, help="P02 split.json")
     parser.add_argument("--config", type=Path, default=Path("configs/asr-model.example.json"))
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--whole-sample", action="store_true",
+                        help="P32: transcribe each sample like inference (history clips + final clip with the "
+                             "config's context prompt); seconds then cover the whole sample's ASR")
     args = parser.parse_args(argv)
     dev = json.loads(args.split_file.read_text(encoding="utf-8"))["dev"]
     samples = {s.id: s for s in Dataset(args.data_root, "train").load_samples() if s.id in set(dev)}
@@ -71,7 +74,14 @@ def main(argv=None) -> int:
     with (args.out / "hypotheses.jsonl").open("x", encoding="utf-8") as stream:
         for sample_id in dev:  # hypotheses first; gold is joined only after all ASR is done
             start = time.perf_counter()
-            text = transcriber.transcribe(samples[sample_id].audio)
+            sample = samples[sample_id]
+            if args.whole_sample:
+                user_audio = [t["audio"] for t in sample.history if t["role"] == "user"]
+                _, text = transcriber.transcribe_sample(sample.audio, user_audio,
+                                                        [t for t in sample.history if t["role"] != "user"],
+                                                        sample.context.get("user_profile"))
+            else:
+                text = transcriber.transcribe(sample.audio)
             rows.append({"id": sample_id, "hyp": text, "seconds": round(time.perf_counter() - start, 3)})
             stream.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
     gold = load_train_gold(args.data_root, dev)
@@ -79,6 +89,9 @@ def main(argv=None) -> int:
     summary = {
         "repo": transcriber.repo, "revision": transcriber.revision, "device": transcriber.device,
         "scope": "final-turn audio of P02 dev IDs (history turns have no gold)",
+        "mode": "whole-sample (inference path)" if args.whole_sample else "final clip only",
+        "options": {k: getattr(transcriber, k) for k in ("num_beams", "history_num_beams", "context_prompt",
+                                                          "normalize_digits")},
         "coverage": f"{len(rows)}/{len(dev)}",
         **corpus_wer((gold[r["id"]], r["hyp"]) for r in rows),
         "latency_s": {"p50": statistics.median(seconds), "p95": seconds[int(0.95 * (len(seconds) - 1))],

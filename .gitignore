@@ -1,6 +1,10 @@
 # Restricted competition assets: never commit these, even to a private repo.
 data/
 dataset/
+train+public_test/
+train+public_test*.zip
+*.zip
+__MACOSX/
 train/
 public_test/
 private_test/

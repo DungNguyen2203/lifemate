@@ -13,7 +13,12 @@
  "dtype": "bfloat16",
  "quantization": null,
  "max_context_tokens": 16384,
- "max_new_tokens": 256,
+ "max_new_tokens": 384,
+ "max_new_tokens_note": "P30: 256 -> 384 so a multi-call turn is not cut; the decoder also keeps complete leading blocks of a cut turn",
+ "prompt_version": "v1",
+ "prompt_version_note": "v1 = prompt LoRA v1-v3 were trained on; switch to v2 only together with an adapter trained on v2 data",
+ "planner_retries": 1,
+ "planner_retries_note": "P30: an invalid turn (bad JSON, tool not offered, invalid ask) is shown back once; nothing reaches the SDK log",
  "generation": {
   "do_sample": false,
   "num_beams": 1,

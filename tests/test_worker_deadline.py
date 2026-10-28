@@ -23,6 +23,15 @@ def build_stub():
     return {"transcriber": stub, "planner": stub}
 
 
+def build_slow_stub():
+    time.sleep(2.0)  # stands in for loading ASR + LLM weights
+    return build_stub()
+
+
+def build_broken():
+    raise OSError("weights missing")
+
+
 class WorkerDeadlineTests(unittest.TestCase):
     def setUp(self):
         self.worker = ModelWorker(build_stub)
@@ -59,6 +68,35 @@ class WorkerDeadlineTests(unittest.TestCase):
             transcriber.transcribe(Path("bad.wav"))
         self.assertEqual(transcriber.transcribe(Path("c.wav")), "text c")
         self.assertEqual(self.worker.starts, 1)
+
+
+class WorkerWarmUpTests(unittest.TestCase):
+    def test_warm_loads_outside_the_deadline(self):
+        worker = ModelWorker(build_slow_stub)
+        self.addCleanup(worker.close)
+        worker.warm()
+        worker.deadline = time.monotonic() + 1.0  # shorter than the load; must not matter now
+        self.assertEqual(RemoteTranscriber(worker).transcribe(Path("a.wav")), "text a")
+        worker.warm()  # no-op when ready
+        self.assertEqual(worker.starts, 1)
+
+    def test_loading_inside_a_short_deadline_times_out_and_kills(self):
+        worker = ModelWorker(build_slow_stub)
+        self.addCleanup(worker.close)
+        worker.deadline = time.monotonic() + 0.5
+        with self.assertRaisesRegex(TimeoutError, "loading models; model worker killed"):
+            RemoteTranscriber(worker).transcribe(Path("a.wav"))
+        self.assertFalse(worker.alive)
+        worker.deadline = None
+        worker.warm()  # the batch reloads before the next sample's clock starts
+        self.assertTrue(worker.alive)
+        self.assertEqual(worker.starts, 2)
+
+    def test_build_failure_reported(self):
+        worker = ModelWorker(build_broken)
+        self.addCleanup(worker.close)
+        with self.assertRaisesRegex(WorkerError, "died while loading"):
+            worker.warm(timeout=60)
 
 
 if __name__ == "__main__":

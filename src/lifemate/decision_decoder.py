@@ -46,12 +46,27 @@ def _parse(body: str) -> ToolCall:
     return ToolCall(call["name"], call["arguments"])
 
 
+def _unclosed_tail(text: str) -> tuple[str, list[ToolCall]]:
+    """P30: generation cut at max_new_tokens leaves the last block unclosed. Keep it if its JSON is
+    complete; otherwise drop it when complete blocks precede it. Anything else stays an error."""
+    if text.count(OPEN) != text.count(CLOSE) + 1 or text.rfind(OPEN) < text.rfind(CLOSE):
+        raise DecisionDecodeError("unbalanced <tool_call> tags")
+    head, tail = text[:text.rfind(OPEN)], text[text.rfind(OPEN) + len(OPEN):]
+    try:
+        return head, [_parse(tail)]
+    except DecisionDecodeError:
+        if OPEN not in head:
+            raise DecisionDecodeError("unbalanced <tool_call> tags") from None
+        return head, []
+
+
 def decode_decisions(text: str) -> list[ToolCall]:
     """Ordered calls of one model turn; [] means the model chose to stop."""
     if not isinstance(text, str) or not text.strip():
         raise DecisionDecodeError("empty model response")
     if text.count(OPEN) != text.count(CLOSE):
-        raise DecisionDecodeError("unbalanced <tool_call> tags")
+        head, tail = _unclosed_tail(text)
+        return decode_decisions(head) + tail if OPEN in head else _leading_text_only(head) + tail
     if OPEN not in text:
         return []
     first = text.index(OPEN)
@@ -60,6 +75,12 @@ def decode_decisions(text: str) -> list[ToolCall]:
     if _BLOCK.sub("", rest).strip() or len(blocks) != text.count(OPEN) or CLOSE in text[:first]:
         raise DecisionDecodeError("only whitespace may follow or separate <tool_call> blocks")
     return [_parse(body) for body in blocks]
+
+
+def _leading_text_only(head: str) -> list[ToolCall]:
+    if CLOSE in head:
+        raise DecisionDecodeError("unbalanced <tool_call> tags")
+    return []
 
 
 def decode_decision(text: str) -> ToolCall | None:

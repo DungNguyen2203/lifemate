@@ -56,6 +56,14 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(self.created, ["s1", "s3"])
         self.assertEqual(self.deadlines[1::2], [None, None])
 
+    def test_prepare_runs_before_each_sample_clock_starts(self):
+        order = []
+        pipeline = Pipeline(TextFixture(), ByIdPlanner(), self.factory,
+                            lambda d: order.append("deadline" if d else "clear"), lambda: order.append("prepare"))
+        run_batch([s for s in self.samples if s.id != "boom"], catalog_fixture(), pipeline, self.out,
+                  InferenceConfig(), fingerprint_parts={"test": 1})
+        self.assertEqual(order, ["prepare", "deadline", "clear"] * 2)
+
     def test_failure_is_journaled_and_no_final_file(self):
         report = self.run_batch(self.samples)
         self.assertEqual((report["ok"], report["error"], report["complete"]), (2, 1, False))

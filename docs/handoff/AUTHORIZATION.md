@@ -172,3 +172,20 @@ Agent giải thích dev30 phải chạy local vì §10 loại trừ `train_envir
 - Chỉ copy nguyên file (tar stream); agent không mở, đọc hay parse nội dung `train_environment/`, chỉ SDK chính thức tự nạp, giống local. Quyền 700.
 - Dùng cho end-to-end dev (dev30, có thể mở rộng toàn bộ 291 ID dev P02) qua Slurm, cùng các hàng rào: một ToolEnv mỗi mẫu, không reset/replay, gold chỉ dùng trong evaluator riêng.
 - **Không** upload bất cứ thứ gì thuộc `public_test/` (audio, manifest, catalog, environment, SDK).
+
+## 15. Chạy public trên GPU và sinh dữ liệu tổng hợp — 28/10/2026
+
+Operator trả lời câu hỏi của agent (plan P30–P37, một session khác cùng ngày với §14) bằng hai lựa chọn được đề xuất:
+
+> **Mâu thuẫn chưa giải quyết:** §14 (session khác) ghi rõ “Không upload gì của public_test”, còn (a) dưới đây cho phép. Cho tới khi operator xác nhận lại bằng một câu trả lời mới, **áp dụng §14**: không đưa bất cứ thứ gì của `public_test/` lên HPC. Phần (b) không mâu thuẫn và có hiệu lực.
+
+
+- **(a) “Cho phép lên HPC” — CHỜ XÁC NHẬN, xem ghi chú trên:** được upload `public_test/zaic_tools` và `public_test_environment/` (cùng phần tương ứng của train) lên Datastore riêng của đội, đặt `chmod go-rwx`, để chạy end-to-end dev/public trên GPU.
+  - Chỉ SDK chính thức được nạp các file environment. Code của đội không đọc, parse hay copy chúng.
+  - Vẫn một ToolEnv mỗi mẫu, không reset/replay, không dùng nhãn public/private.
+  - Mọi job vẫn đi qua Slurm và checker theo §10–12.
+- **(b) “Model mở trên HPC”:** được sinh dữ liệu tổng hợp bằng teacher open-weights license cho phép (ví dụ Qwen3-30B-A3B-Instruct-2507 hoặc Qwen3-14B, Apache-2.0).
+  - Không dùng API trả phí.
+  - Teacher chỉ dùng khi phát triển, không nằm trong bài nộp.
+- **Phân vai (operator, cùng ngày):** “ta sẽ lo phần code, còn thành viên khác lo phần huấn luyện (do họ có GPU NVIDIA)”. Huấn luyện và đo có thể chạy trên GPU của thành viên với cùng các hàng rào trên. Máy cá nhân không cần quy trình Slurm, nhưng dataset/SDK vẫn không được chia sẻ ra ngoài đội.
+- **Không mở:** push/force-push khi chưa review, chi phí, dùng nhãn public/private, thay đổi chính sách trường.

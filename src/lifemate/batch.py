@@ -17,6 +17,7 @@ class Pipeline:
     planner: object
     factory: Callable
     set_deadline: Callable[[float | None], None] | None = None  # hard deadline (P15 worker)
+    prepare: Callable[[], None] | None = None  # P30: load/reload models before the sample's clock starts
 
 
 def run_batch(samples, catalog, pipeline: Pipeline, out_dir: Path, config: InferenceConfig, *,
@@ -41,6 +42,8 @@ def run_batch(samples, catalog, pipeline: Pipeline, out_dir: Path, config: Infer
     for sample in samples:
         if not journal.should_run(sample.id):
             continue
+        if pipeline.prepare:
+            pipeline.prepare()
         journal.start(sample.id)
         if pipeline.set_deadline:
             pipeline.set_deadline(time.monotonic() + config.budget_seconds)

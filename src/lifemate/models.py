@@ -22,7 +22,15 @@ def build_models(asr_config: str, llm_config: str, llm_dtype: str | None = None,
     llm = LocalLLM.from_config(Path(llm_config), **overrides)
     transcriber.load()
     llm.load()
-    return {"transcriber": transcriber, "planner": OfflinePlanner(llm), "stats": ResourceStats()}
+    transcriber.warm_up()  # first CUDA generate is slow (P20: ~11s); pay it before any sample
+    planner = OfflinePlanner(llm, **planner_options(json.loads(Path(llm_config).read_text(encoding="utf-8"))))
+    return {"transcriber": transcriber, "planner": planner, "stats": ResourceStats()}
+
+
+def planner_options(config: dict) -> dict:
+    """P30 planner knobs from the LLM config; defaults keep LoRA v1-v3 behaviour (prompt v1)."""
+    return {"prompt_version": config.get("prompt_version", "v1"),
+            "max_retries": config.get("planner_retries", 1)}
 
 
 class ResourceStats:
