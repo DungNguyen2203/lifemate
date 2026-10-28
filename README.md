@@ -12,6 +12,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 ## Mục lục
 
 - [Pipeline và kết quả](#pipeline-và-kết-quả)
+- [Tiến độ thí nghiệm](#tiến-độ-thí-nghiệm)
 - [1. Cài đặt và chạy thử](#1-cài-đặt-và-chạy-thử)
 - [2. Chuẩn bị dữ liệu](#2-chuẩn-bị-dữ-liệu)
 - [3. Các lệnh CLI](#3-các-lệnh-cli)
@@ -47,6 +48,34 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 - Public thấp hơn dev291 vì 65% mẫu public dùng tool không có trong train. Đó là hướng tối ưu chính hiện nay: augmentation và dữ liệu tổng hợp.
 - Lịch sử thí nghiệm và các phương án bị loại (PhoWhisper-large, SFT với input nhiễu, gợi ý tên cho ASR, P1) nằm trong `docs/handoff/reports/` và GitHub Issues.
+
+## Tiến độ thí nghiệm
+
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 01:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+
+**Đã có kết quả**
+
+| Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
+|---|---|---|---|---|
+| B0: v3 + ASR beam 5 | public | **49.22** | điểm public đầu tiên | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
+| B0 | dev291 | 57.86 | mốc cũ | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
+| ASR gợi ý tên (`ASR_PROMPT`) | dev291 | 57.48 | không giúp → tắt | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
+| P1: prompt v2 + digits + augmentation | dev291 | 55.60 | kém v3 | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
+| **LLM 6769 (lr 2e-4)** | dev291 | **63.52** | **+5.66**, đang là LLM chọn | [#2](https://github.com/DungNguyen2203/lifemate/issues/2) |
+| H1: prompt v2 + augmentation, split app-holdout | dev-unseen | 45.82 | chờ H0 để so | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
+
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc)
+
+| Hướng | Việc | Trạng thái | Issue |
+|---|---|---|---|
+| Public với 6769 | inference 634 mẫu | đang chạy | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
+| N-best ASR cho planner | cross-fit N-best → train N1 → e2e dev291 | chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
+| RL nhiều bước với SDK train | chạy thử nhỏ → job chính → e2e | chờ slot | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
+| ASR Qwen3-ASR-0.6B | WER zero-shot beam 1/5 | chờ slot | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
+| Dữ liệu tổng hợp (Qwen3-8B) → P2 | sinh 3000 bản ghi → train P2 → e2e | đang sinh | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
+| H0 (đối chứng cho H1) | train → e2e dev-unseen | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
+| F1: 6769 trên toàn bộ train | train → public | tạm giữ, chờ các job ngắn | [#4](https://github.com/DungNguyen2203/lifemate/issues/4) |
+| Qwen3.5-4B (4.66B tham số) | A/B LLM | chưa bắt đầu | — |
 
 ## 1. Cài đặt và chạy thử
 
