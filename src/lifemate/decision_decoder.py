@@ -1,4 +1,5 @@
-"""Model text -> tool calls or explicit stop (P04 contract: Qwen `<tool_call>` blocks).
+"""Model text -> tool calls or explicit stop (P04 contract: Qwen `<tool_call>` blocks; JSON body,
+or the <function=...> body of Qwen3.5-family templates, #33).
 
 Revision 27/10/2026 (P13 run 1): Qwen's built-in tool header says "you may call one or more
 functions", and on a two-action request it emitted two well-formed blocks in one turn. A turn may
@@ -30,9 +31,42 @@ def _no_constant(name):
     raise DecisionDecodeError(f"non-finite number {name}")
 
 
+_FUNCTION = re.compile(r"\s*<function=([^>\s]+)>(.*)</function>\s*", re.S)
+_PARAMETER = re.compile(r"\s*<parameter=([^>\s]+)>\n?(.*?)\n?</parameter>", re.S)
+
+
+def _parse_function(body: str) -> ToolCall:
+    """Qwen3.5 / Qwen3-Coder native format (#33): <function=NAME> then <parameter=KEY>VALUE</parameter>
+    blocks. Objects/arrays are JSON; scalars stay strings and are typed by the schema-driven
+    `arg_normalizer`, as for JSON calls. Anything else inside the function block is an error."""
+    match = _FUNCTION.fullmatch(body)
+    if not match:
+        raise DecisionDecodeError("malformed <function=...> block")
+    name, inner = match.groups()
+    arguments, end = {}, 0
+    for param in _PARAMETER.finditer(inner):
+        if inner[end:param.start()].strip():
+            raise DecisionDecodeError("text between <parameter> blocks")
+        key, value = param.groups()
+        if key in arguments:
+            raise DecisionDecodeError("duplicate parameter")
+        if value.strip()[:1] in ("[", "{"):
+            try:
+                value = json.loads(value, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+            except json.JSONDecodeError as exc:
+                raise DecisionDecodeError(f"invalid JSON parameter: {exc.msg}") from None
+        arguments[key] = value
+        end = param.end()
+    if inner[end:].strip():
+        raise DecisionDecodeError("text after <parameter> blocks")
+    return ToolCall(name, arguments)
+
+
 def _parse(body: str) -> ToolCall:
     if OPEN in body:
         raise DecisionDecodeError("nested <tool_call> tags")
+    if body.lstrip().startswith("<function="):
+        return _parse_function(body)
     try:
         call = json.loads(body, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
     except json.JSONDecodeError as exc:

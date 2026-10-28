@@ -40,9 +40,10 @@ class SamplingLLM:
     (prompt token ids, completion token ids incl. the end token) for the policy-gradient step."""
 
     def __init__(self, model, tokenizer, *, temperature: float, max_new_tokens: int = 384,
-                 max_context_tokens: int = 16384):
+                 max_context_tokens: int = 16384, template_kwargs: dict | None = None):
         self.model, self.tokenizer = model, tokenizer
         self.temperature, self.max_new_tokens, self.max_context_tokens = temperature, max_new_tokens, max_context_tokens
+        self.template_kwargs = template_kwargs
         self.end_ids = {tokenizer.convert_tokens_to_ids("<|im_end|>"), tokenizer.eos_token_id}
         self.turns: list[tuple[list[int], list[int]]] = []
 
@@ -50,7 +51,7 @@ class SamplingLLM:
         import torch
 
         text, _ = render_prompt(messages, chat_tools, self.tokenizer, max_context_tokens=self.max_context_tokens,
-                                max_new_tokens=self.max_new_tokens)
+                                max_new_tokens=self.max_new_tokens, template_kwargs=self.template_kwargs)
         ids = self.tokenizer(text, return_tensors="pt", add_special_tokens=False).input_ids.to(self.model.device)
         with torch.inference_mode():
             out = self.model.generate(input_ids=ids, attention_mask=torch.ones_like(ids), do_sample=True,

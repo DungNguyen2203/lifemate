@@ -82,7 +82,8 @@ def main(argv=None) -> int:
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
     sampler = SamplingLLM(model, tokenizer, temperature=args.temperature,
-                          max_new_tokens=config["max_new_tokens"], max_context_tokens=config["max_context_tokens"])
+                          max_new_tokens=config["max_new_tokens"], max_context_tokens=config["max_context_tokens"],
+                          template_kwargs=config.get("chat_template_kwargs"))
 
     def fresh_env(sample_id):  # decision #25: a new env per rollout, training only
         return ToolEnvFactory(dataset)(sample_id)

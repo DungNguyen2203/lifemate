@@ -24,12 +24,16 @@ from augment import AugmentConfig, augment_record  # noqa: E402
 from prepare_planner_data import examples_for_record  # noqa: E402
 
 STOP_TEXT = "Đã xong."
-LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+# Qwen3: attention + MLP. Qwen3.5 (#33) adds its linear-attention projections; names absent from a
+# model match nothing, so the Qwen3 adapter is unchanged.
+LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj",
+                "in_proj_qkv", "in_proj_z", "out_proj"]
 
 
 def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None = None,
                    noisy_fraction: float = 0.0, seed: int = 20261027, prompt_version: str = "v1",
-                   normalize_digits: bool = False, augment: AugmentConfig | None = None) -> list[dict]:
+                   normalize_digits: bool = False, augment: AugmentConfig | None = None,
+                   target_format: str = "json") -> list[dict]:
     """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts.
     `augment` (P33, training only) transforms each record and its offered tools before rendering."""
     rng = random.Random(seed)
@@ -45,7 +49,8 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
         tools = to_chat_tools(raw_tools, prompt_version)
         for example in examples_for_record(item, noisy, prompt_version=prompt_version,
                                            normalize_digits=normalize_digits, tools=raw_tools,
-                                           recovery_prob=augment.recovery_prob, rng=rng):
+                                           recovery_prob=augment.recovery_prob, rng=rng,
+                                           target_format=target_format):
             examples.append({**example, "tools": tools, "target": example["target"] or STOP_TEXT,
                              "noisy": noisy is not None})
     return examples
@@ -125,7 +130,8 @@ def _load(args):
 
 
 def _options(args) -> dict:
-    return {"prompt_version": args.prompt_version, "normalize_digits": args.normalize_digits}
+    return {"prompt_version": args.prompt_version, "normalize_digits": args.normalize_digits,
+            "target_format": args.target_format}
 
 
 def train(args) -> None:
@@ -147,7 +153,8 @@ def train(args) -> None:
                                   **_options(args)):
         noisy += example["noisy"]
         try:
-            text, _ = render_prompt(example["messages"], example["tools"], tokenizer)
+            text, _ = render_prompt(example["messages"], example["tools"], tokenizer,
+                                    template_kwargs=config.get("chat_template_kwargs"))
         except ContextBudgetError:
             skipped += 1
             continue
@@ -230,7 +237,8 @@ def evaluate(args) -> None:
     with (args.out / "per_example.jsonl").open("x", encoding="utf-8") as sink:
         for example in examples:
             try:
-                text, count = render_prompt(example["messages"], example["tools"], tokenizer)
+                text, count = render_prompt(example["messages"], example["tools"], tokenizer,
+                                            template_kwargs=config.get("chat_template_kwargs"))
             except ContextBudgetError:
                 continue
             ids = tokenizer(text, return_tensors="pt", add_special_tokens=False).to("cuda")
@@ -281,6 +289,8 @@ def main(argv=None) -> int:
     parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1",
                         help="must equal prompt_version of the LLM config the adapter is deployed with")
     parser.add_argument("--normalize-digits", action="store_true", help="same as the ASR config option")
+    parser.add_argument("--target-format", choices=("json", "xml"), default="json",
+                        help="tool-call text the model's chat template uses: json (Qwen3-2507), xml (Qwen3.5, #33)")
     parser.add_argument("--rename-prob", type=float, default=0.0, help="P33: share of records with renamed apps/tools/params")
     parser.add_argument("--shuffle-tools", action="store_true", help="P33: shuffle offered tool order")
     parser.add_argument("--drop-app-prob", type=float, default=0.0, help="P33: drop each unused installed app")

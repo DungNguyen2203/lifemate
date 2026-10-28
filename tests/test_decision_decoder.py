@@ -64,6 +64,23 @@ class DecodeDecisionTests(unittest.TestCase):
         with self.assertRaisesRegex(DecisionDecodeError, "one"):
             decode_decision(text)
 
+    def test_qwen35_xml_function_format(self):
+        text = ("<tool_call>\n<function=weather.get_forecast>\n<parameter=date>\n2026-11-29\n</parameter>\n"
+                "<parameter=items>\n[{\"id\": \"m1\", \"quantity\": 2}]\n</parameter>\n"
+                "<parameter=count>\n3\n</parameter>\n</function>\n</tool_call>")
+        (call,) = decode_decisions(text)
+        self.assertEqual(call.name, "weather.get_forecast")
+        self.assertEqual(call.arguments, {"date": "2026-11-29", "items": [{"id": "m1", "quantity": 2}], "count": "3"})
+
+    def test_qwen35_xml_without_parameters_and_errors(self):
+        (call,) = decode_decisions("<tool_call>\n<function=lamp.list>\n</function>\n</tool_call>")
+        self.assertEqual((call.name, call.arguments), ("lamp.list", {}))
+        for bad in ("<tool_call>\n<function=x.y>\n<parameter=a>\n1\n</parameter>\n</tool_call>",
+                    "<tool_call>\n<function=x.y>\n<parameter=a>\n1\n</parameter>\n<parameter=a>\n2\n</parameter>\n</function>\n</tool_call>",
+                    "<tool_call>\n<function=x.y>\njunk\n</function>\n</tool_call>"):
+            with self.subTest(bad=bad), self.assertRaises(DecisionDecodeError):
+                decode_decisions(bad)
+
     def test_error_is_value_error(self):
         self.assertTrue(issubclass(DecisionDecodeError, ValueError))
 
