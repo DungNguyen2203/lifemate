@@ -49,7 +49,8 @@ Lỗi còn lại ở dev30: value 10, tool_set_differs 8, ask_missing 2, missing
   - dừng mềm khi còn dưới 5 giây;
   - dùng lại kết quả read lặp y hệt.
   Tùy chọn ASR `context_prompt` và `normalize_digits` mặc định **tắt**, chờ A/B trên 291 mẫu dev (`hpc/e2e_dev.sbatch`, công tắc `ASR_PROMPT=1` / `DIGITS=1`). Kế hoạch huấn luyện: [training-plan](training-plan.md).
-- 28/10: AUTHORIZATION §15(a) (đưa `public_test` lên HPC) mâu thuẫn với §14, nên **đang chờ operator xác nhận**; tạm áp dụng §14. §15(b), sinh dữ liệu tổng hợp bằng teacher open-weights, có hiệu lực.
+- 28/10: operator xác nhận AUTHORIZATION §15(a) (§16): `public_test` được đưa lên HPC (quyền 700) để chạy inference public trên GPU; không bao giờ dùng để train/tune. §15(b) (teacher open-weights sinh dữ liệu) có hiệu lực.
+- 28/10: bỏ yêu cầu review trước khi merge (ruleset vẫn bắt buộc PR); tác giả tự merge khi full tests pass (§16).
 - 28/10: §14 cho phép `train_environment/` + `train/zaic_tools/` lên Datastore để chạy end-to-end dev trên GPU ([AUTHORIZATION](handoff/AUTHORIZATION.md)). Không có gì của `public_test`.
 - 28/10: chạy end-to-end dev bằng `hpc/e2e_dev.sbatch` thay cho chạy CPU local.
 - 28/10: noisy SFT (v3) không hơn v2 trên eval teacher-forced; chọn bằng end-to-end ([P22c](handoff/reports/P22c.md)).

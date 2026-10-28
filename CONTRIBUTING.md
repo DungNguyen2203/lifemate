@@ -22,7 +22,7 @@ Cài môi trường và chạy tests theo README. Dataset tải riêng theo quy�
 3. Review staged files: không dataset/SDK BTC/weights/output/secrets.
 4. Commit thay đổi nhỏ, mô tả rõ phạm vi và giới hạn.
 5. `git push -u origin <ten-nhanh>`, tạo Pull Request vào `main`.
-6. Một thành viên khác review API, test và luật cuộc thi; chỉ merge khi CI xanh.
+6. Tác giả tự merge khi full tests pass; review của thành viên khác là tùy chọn (operator bỏ yêu cầu review 28/10/2026, ruleset vẫn bắt buộc qua PR). CI hiện bị chặn vì billing GitHub, nên dùng kết quả test local.
 7. Sau merge, `git switch main && git pull --ff-only`, rồi tạo nhánh tiếp theo.
 
 CI không được cấp dataset/credentials. Tests phải chạy với fixture tự tạo và offline. Không thêm API keys hoặc dữ liệu BTC vào GitHub Actions artifacts.
