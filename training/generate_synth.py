@@ -42,17 +42,21 @@ class Teacher:
     def __call__(self, prompts: list[str]) -> list[str]:
         chats = [[{"role": "user", "content": p}] for p in prompts]
         if self._vllm is not None:
-            return [o.outputs[0].text for o in self._vllm.chat(chats, self._params, use_tqdm=False)]
+            return [o.outputs[0].text for o in self._vllm.chat(chats, self._params, use_tqdm=False,
+                                                               chat_template_kwargs={"enable_thinking": False})]
         import torch
-        replies = []
-        for chat in chats:
-            text = self._tokenizer.apply_chat_template(chat, add_generation_prompt=True, tokenize=False)
-            ids = self._tokenizer(text, return_tensors="pt").to(self._model.device)
-            with torch.inference_mode():
-                out = self._model.generate(**ids, do_sample=True, temperature=self.temperature, top_p=0.95,
-                                           max_new_tokens=self.max_new_tokens)
-            replies.append(self._tokenizer.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True))
-        return replies
+        # One left-padded batch per call (the callers already chunk by --batch); hybrid-thinking
+        # teachers (Qwen3-8B/14B) answer directly instead of spending the budget on <think>.
+        texts = [self._tokenizer.apply_chat_template(chat, add_generation_prompt=True, tokenize=False,
+                                                     enable_thinking=False) for chat in chats]
+        self._tokenizer.padding_side = "left"
+        batch = self._tokenizer(texts, return_tensors="pt", padding=True)
+        batch = {k: v.to(self._model.device) for k, v in batch.items()}
+        with torch.inference_mode():
+            out = self._model.generate(**batch, do_sample=True, temperature=self.temperature, top_p=0.95,
+                                       max_new_tokens=self.max_new_tokens,
+                                       pad_token_id=self._tokenizer.pad_token_id or self._tokenizer.eos_token_id)
+        return self._tokenizer.batch_decode(out[:, batch["input_ids"].shape[1]:], skip_special_tokens=True)
 
 
 def _train(data_root: Path):

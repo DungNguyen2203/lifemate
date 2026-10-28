@@ -1,0 +1,52 @@
+import unittest
+
+import torch
+
+from training.generate_synth import Teacher
+
+
+class FakeTokenizer:
+    pad_token_id, eos_token_id, padding_side = 0, 9, "right"
+
+    def __init__(self):
+        self.template_kwargs = []
+
+    def apply_chat_template(self, chat, **kwargs):
+        self.template_kwargs.append(kwargs)
+        return chat[0]["content"]
+
+    def __call__(self, texts, return_tensors, padding):
+        assert self.padding_side == "left" and padding
+        rows = [[ord(c) for c in t] for t in texts]
+        width = max(map(len, rows))
+        ids = torch.tensor([[0] * (width - len(r)) + r for r in rows])
+        return {"input_ids": ids, "attention_mask": (ids != 0).long()}
+
+    def batch_decode(self, ids, skip_special_tokens):
+        return ["".join(chr(i) for i in row.tolist() if i > 9) for row in ids]
+
+
+class FakeModel:
+    device = "cpu"
+
+    def __init__(self):
+        self.batches = []
+
+    def generate(self, input_ids, attention_mask, **kwargs):
+        self.batches.append(input_ids.shape[0])
+        reply = torch.tensor([[ord("o"), ord("k"), 9]] * input_ids.shape[0])
+        return torch.cat([input_ids, reply], dim=1)
+
+
+class TeacherBatchTests(unittest.TestCase):
+    def test_transformers_path_batches_and_disables_thinking(self):
+        teacher = Teacher.__new__(Teacher)
+        teacher._vllm, teacher.temperature, teacher.max_new_tokens = None, 0.8, 8
+        teacher._tokenizer, teacher._model = FakeTokenizer(), FakeModel()
+        self.assertEqual(teacher(["a", "bcd", "ef"]), ["ok", "ok", "ok"])
+        self.assertEqual(teacher._model.batches, [3])
+        self.assertTrue(all(k["enable_thinking"] is False for k in teacher._tokenizer.template_kwargs))
+
+
+if __name__ == "__main__":
+    unittest.main()
