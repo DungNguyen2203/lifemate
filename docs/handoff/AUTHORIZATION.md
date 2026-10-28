@@ -104,3 +104,63 @@ Dataset BTC chỉ được lưu/truyền lên vùng được cấp quyền theo 
 - P00 vẫn là checkpoint đầu tiên chưa hoàn tất. Prompt mới giao liên tiếp đến P05; tool installation và HPC preflight vẫn là P01.a/P01.b riêng sau inventory, không lồng vào P00. Việc sửa routing/prompt không thực hiện các phase đó.
 
 Quyền trên không bao gồm xóa dữ liệu, force-push, sửa Billing, thuê GPU/dịch vụ trả phí, bypass site policy hoặc công bố raw dataset/secrets.
+
+## 6. Chấp thuận cụ thể tiếp tục P01.a — 27/10/2026
+
+Sau khi đã được thông báo về Docker All-users trên E, UAC/terms và installer có thể tự thêm installing user vào `docker-users`, operator trả lời: **“ok duyệt sau này không cần hỏi tôi mấy câu này cứ tự duyệt đi là được”**.
+
+- Đã chấp thuận thao tác cài Docker đã mô tả và installer side effects trong đúng P01.a; không hỏi lại cùng quyền chung/terms/mode đã nêu. Có thể dùng `--accept-license` **công khai, có receipt** theo chấp thuận này; không phải hidden acceptance.
+- Được yêu cầu elevation bằng luồng UAC Windows hợp lệ cho installer đã verify; **không** có quyền/khả năng bấm thay secure-desktop UAC hoặc bypass bảo vệ. Nếu Windows vẫn đòi thao tác thật, báo dependency kỹ thuật chính xác thay vì xin lại approval trong chat.
+- Giữ application/bulk data trên E, kiểm actual mode/paths; chỉ thêm `.wslconfig` scoped swap path E nếu file chưa có, không overwrite config/user data. Không tự shutdown WSL/reboot.
+- Chấp thuận này không cấp quyền mua subscription, sửa Billing, phí mới, thay driver/BIOS, destructive cleanup, remote/HPC chưa xác minh, hoặc spawn subagents/goals. Manual privileged-group edits/TCP bypass vẫn không được làm; chỉ installer side effect đã công bố nằm trong chấp thuận.
+- Đây là quyết định operator cho môi trường hiện tại, không phải legal/admin approval tự động cho mọi clone/thành viên. Mọi report vẫn phải phân biệt approved, attempted, installed và runtime-verified.
+
+## 7. Waiver P01.b và mở rộng batch — 27/10/2026
+
+Sau khi agent báo login node không có quota viewer cho NFS4, operator trả lời: **“2. hôm bị khóa ở 15gb , 1.thì tôi không biết ,3. tôi cũng không biết cứ cho p01.b pass đi rồi cập nhật lại plan làm luôn từ p02 đến p10”**.
+
+- P01.b được đóng `complete` theo **operator waiver** cho storage gate, không phải quota đã xác minh. Home15GB là phát biểu của operator, chưa có văn bản BQT; Datastore quota/usage/inodes **unknown**, operator chấp nhận rủi ro. `uit-policy.md` giữ nguyên (Home10GB bảo thủ trong policy vẫn là nguồn chính thức).
+- **HPC workload readiness vẫn NOT READY.** Mọi Slurm job sau này vẫn cần: fresh own queue qua `bash -l`, plan explicit `-A uit -p small --qos=mig1-18` trong caps4CPU/40G/MIG1/72h, checker, probe trong allocation thật và chấp thuận workload cụ thể. Batch P02–P10 chạy local, không có server operation.
+- Batch mở rộng **P02 → … → P10**, mỗi phase plan/tests/report/tracker riêng; dừng sau P10, handoff P11. P06 (history ASR) và P07 (WER dev) nay trong scope; planner thật P11+ ngoài scope.
+- Mật khẩu HPC operator đã gửi trong chat ngày này; khuyến nghị đổi. Không ghi giá trị vào repo/evidence.
+
+## 8. Mở rộng batch lần hai — 27/10/2026
+
+Trong lúc làm P09, operator nhắn: **“sau khi làm xong p010 thì tiếp tục làm tiếp từ p11 đến p20”**. Batch nay là **P11 → … → P20**, mỗi phase plan/tests/report/tracker riêng; nhánh tùy chọn P20.a/P21/P22 không nằm trong batch. Vẫn chạy local (HPC NOT READY; chuyển dataset BTC lên trường chưa được cấp phạm vi). LLM local trên RTX3050 4GB chỉ chạy được với CPU offload (~60s/lượt), nên các run nhiều mẫu ở P13–P20 bị giới hạn quy mô và **không** chứng nhận timing A30.
+
+## 9. Mở rộng lần ba — 27/10/2026
+
+Trong lúc chạy P16, operator nhắn: **“làm xong p20 rồi tự động làm từ p21 đến hết luôn đi”**. Phạm vi nay là **P21 → P29**, gồm cả nhánh tùy chọn P20.a/P21/P22 (mỗi nhánh được làm hoặc ghi `skipped-with-reason` có evidence). Các gate ngoài vẫn giữ: training/HPC cần workload được duyệt + chuyển dữ liệu có phạm vi (HPC NOT READY; không copy `*_environment/`); P23 cần tài liệu Docker riêng của BTC; P28 cần private release. Thiếu điều kiện thật thì ghi blocked, không giả.
+
+## 10. Chấp thuận HPC phương án (a) — 27/10/2026
+
+Sau báo cáo cuối batch, agent đưa ba lựa chọn; operator trả lời: **“a”**. Nguyên văn lựa chọn (a) được chấp thuận:
+
+> Cho phép upload audio train và `train.jsonl` (không kèm `*_environment/`) cùng weights public lên `/datastore/<username>`, và cho phép chạy job Slurm trong giới hạn 4 CPU / 40G RAM / 1 MIG 1g.18gb / tối đa 72h để: đo tốc độ bf16 (P20/P20.a), fine-tune ASR (P21), huấn luyện LoRA cho planner (P22.b).
+
+- Phạm vi upload theo **danh sách cho phép**: `train/audio/`, `train/train.jsonl`, weights public đã pin (PhoWhisper-medium@55a7e3e, Qwen3-4B-Instruct-2507@cdbee75), Linux wheels/code repo đã review. **Không** `train_environment/`, `zaic_tools/`, `train_tools_catalog.json`, `public_test/`. Datastore owned, `chmod go-rwx`.
+- Mọi job: fresh own queue (`bash -l`), `-A uit -p small --qos=mig1-18`, ≤4CPU/40G/1×1g.18gb/≤72h, checker trên plan thật, mọi cache/tmp trên Datastore (Home bị khóa ở 15GB theo operator). Probe/cài đặt/training chỉ trong allocation; login chỉ mkdir/df/queue/chuyển file.
+- MIG 1g.18gb của H200 **không phải A30**; không có SDK/environment trên HPC nên timing chỉ là latency thành phần, không chứng nhận 30s/mẫu.
+- P22.b cần tool schemas từ `train_tools_catalog.json` (ngoài phạm vi (a)) → cần operator mở rộng riêng; không tự upload.
+- Mật khẩu không được ghi vào repo, outputs, sbatch hay file trên server.
+
+## 11. Quyết định sau HPC (a) — 27/10/2026
+
+Operator trả lời các câu hỏi sau P21: **“1. tôi không biết bạn tự quyết định để có kết quả cao nhất cho tôi ,2.có,3.có,4.giữ lại,5. tôi chưa thấy hướng dẫn nên cứ freestyle đi”**.
+
+1. Agent quyết định cấu hình mặc định theo kết quả dev tốt nhất (ASR P21 nếu revalidation đạt); mọi đổi model vẫn phải revalidation P19/P20 trước P25.
+2. **Được upload `train/train_tools_catalog.json`** lên Datastore cho P22.b (vẫn không `*_environment/`, `zaic_tools/`, `public_test/`).
+3. Được làm tối ưu P20.a (mỗi tối ưu một phase con có before/after).
+4. Giữ dữ liệu train trên Datastore (quyền 700).
+5. P23 không có hướng dẫn BTC: agent tự đặt **giả định container** (ghi rõ là giả định, không phải hợp đồng BTC); P24–P25 xây trên giả định đó và phải đối chiếu lại khi có hướng dẫn thật.
+
+## 12. Chuyển training sang partition large — 27/10/2026
+
+Operator nhắn khi LoRA P22.b trên small ước tính ~18h: **“sao train lâu vậy lên mức large đi đừng dùng small nữa”**. Nhu cầu đã chứng minh (smoke 6371: ~16s/ví dụ trên 1g.18gb). Live: association `uit` có QoS `mig3-71` (per-job cpu16/mem128G/1×3g.71gb/3 ngày; 3 job chạy/user). Giao với policy large (24CPU/112GB): **≤16 CPU / ≤112G / 1×3g.71gb / ≤72h**, `-p large --qos=mig3-71`. Áp dụng cho training; đo latency vẫn trên 1g.18gb (gần A30 hơn về compute). Mọi điều kiện §10 khác giữ nguyên.
+- Bổ sung 27/10: operator **“ok vậy cứ chạy small đi”** rồi **“nếu có slot cho normal thì giành liền cho tôi”**. Xếp thêm job LoRA trên `-p normal --qos=mig2-35 --gres=gpu:2g.35gb:1` trong giao policy normal (16CPU/72GB) ∩ QoS mig2-35 (8CPU/64G) = **≤8 CPU / ≤64G / ≤72h**. Khi job normal bắt đầu: nếu small còn lại lâu hơn thời gian normal cần thì hủy small, ngược lại hủy normal (chỉ job của mình). Không chạy hai bản training song song lâu hơn thời gian quyết định.
+- Bổ sung 27/10: operator **“nếu có thêm 1 gpu normal nào nữa thì cho job còn lại vào luôn đi săn cho tôi ít nhất cũng phải là gpu normal high thì càng tốt”**. Agent dùng slot normal/large kế tiếp cho P21 v2 (fine-tune ASR cả encoder; v1 đóng băng encoder): nộp đồng thời bản large (≤16CPU/64G/1×3g.71gb) và normal (≤8CPU/64G/1×2g.35gb), bản nào chạy trước giữ, hủy bản kia; ≤3 job chạy/user (GrpJobs3).
+- Bổ sung 28/10: operator duyệt nâng RAM WSL/Docker lên 26GB cho P25 (“Cho phép”): thêm `memory=26GB` vào `.wslconfig` (giữ `swapFile`, bản sao lưu ngoài repo), `wsl --shutdown`, giữ cấu hình sau đó.
+
+## 13. Toàn quyền quyết định kỹ thuật — 28/10/2026
+
+Sau khi agent nêu các hướng chưa thử (so sánh LLM ≤5B, ASR large trong trần 6B, chấm end-to-end dev), operator: **“ok tôi cho bạn toàn quyền quyết định”**. Hiểu là: agent tự chọn model/hyperparameter/thí nghiệm trong luật thi (<6B tổng, LLM<5B, ≤16,384 ctx, ≤30s/A30, offline) và trong phạm vi HPC §10–12 (≤72h/job, profile nhỏ nhất đủ dùng, qua checker, chỉ job của mình). **Không** mở: đọc/copy/upload `*_environment/` hoặc SDK/environment lên HPC, dùng nhãn public/private, push/force-push, chi phí, thay đổi chính sách trường. Cần mở các mục đó thì hỏi riêng.

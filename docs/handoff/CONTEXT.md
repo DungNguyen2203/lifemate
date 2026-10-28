@@ -2,6 +2,24 @@
 
 **Snapshot:** 26/10/2026. Đọc file trên đĩa và Git trước khi làm; snapshot không thay thế trạng thái hiện tại.
 
+## Trạng thái hiện hành — 28/10/2026 (đọc trước)
+
+Đọc [SESSION_HANDOFF_2026-10-28](SESSION_HANDOFF_2026-10-28.md) và [tracker](PHASE_STATUS.md) trước.
+- ASR PhoWhisper-medium đã fine-tune (job 6462), beam 5: WER dev 10.34%.
+- Planner Qwen3-4B + LoRA: next-call dev (input ASR thật, khớp theo luật proxy) đạt 78.5%; dev30 end-to-end proxy đạt 64.44 (LoRA v1).
+- P20.a: LLM/mẫu p95 11.4s trên MIG 1g.18gb.
+- Image Docker offline chạy được (P24/P25, giả định hợp đồng).
+- Đang chạy: siêu tham số LoRA (P22.d), model cuối train trên toàn bộ train.
+- Chưa có: đo A30/30s end-to-end, điểm chính thức, hướng dẫn Docker của BTC.
+
+## Trạng thái 27/10/2026 (lịch sử)
+
+Cập nhật sau AUTHORIZATION §10 (operator chọn “a”): HPC đã chạy thật — P21 complete (WER dev 27.84% → 15.49%), P20.a reopened (đuôi ước tính có thể vượt 30s), P22.b chờ quyền upload catalog. Batch đã mở rộng đến P29 và chạy tới các gate bên ngoài: P00–P20 + P22.a complete (P01.b theo operator waiver, P14 proxy, P20 đo local), P20.a skipped, P21/P22.b/P24–P27 blocked, P23 blocked-external, P28 pending-external, P29 audit tạm. Pipeline offline thật đã có (`python -m lifemate infer`). Xem [final-handoff](../final-handoff.md), [tracker](PHASE_STATUS.md), [prompt](PROMPT_NEXT_SESSION.md). Mọi đoạn bên dưới là **lịch sử**, có thể đã lỗi thời (vd. “P01.b BLOCKED”, “batch đến P05”, “chưa có ASR/LLM”).
+
+## Cập nhật thực thi — 26–27/10/2026 (lịch sử)
+
+**P00 COMPLETE** trên branch `feat/p00-p05-preflight`, base `1af302f`, resume `4756775`. Operator đã tạo `.env.example` đúng placeholder sau khi extension Pi chặn write; không bypass/sửa guard. Nghiệm thu mới `outputs/phase_reports/P00/20261026_2356/audit.json`: 42/42 tests, help/inspect hai splits/25 ignore probes pass; v3.2.0/schema2.7.0 train1545/public634, không ToolEnv BTC. `.dockerignore`/guide/package src-layout đã review; chưa actual build. **P01 cũng COMPLETE**: inventory `outputs/environment/20261027_0001.json`, i5-12500H/16 logical CPUs/RAM31.63GiB, RTX3050 Laptop4GiB/driver621.01; E free125.08GiB. WSL2.6.3/default2 chưa distro, Docker chưa có, shell không elevated; chưa model/backend readiness. P01 suite42/42 pass. Tiếp tục **P01.b → P02 → P03 → P04 → P05** với gates riêng, không lặp P00/P01/P01.a. Xem [report P00](reports/P00.md), [tracker](PHASE_STATUS.md), [prompt resume](PROMPT_NEXT_SESSION.md). **P01.a COMPLETE / local Docker toolchain READY** sau approval cụ thể (AUTHORIZATION mục6, không hỏi lại): official Desktop4.97.0/build244584 checksum/signature/version verified; real elevated install exit0 trên E. Actual application `E:\Tools\Docker`, WSL boot/data/swap VHDX `E:\DockerData\wsl`; new scoped `.wslconfig` không overwrite. Client/server29.9.2, local Linux engine và real hello-world offline smoke/owned empty-volume probe pass; suite42/42 pass1.084s. Installer terms/side effects công khai theo approval, không bypass UAC/manual group/TCP/reboot/Billing. Chưa ML/backend/model/A30/solution validation. Evidence mới `outputs/phase_reports/P01.a/20261027_0021/`. Tiếp tục P01.b rồi P02–P05 nếu gate đạt, không lặp P00/P01/P01.a. Xem [report P01.a](reports/P01.a.md) và [toolchain guide](../local-toolchain.md). **P01.b BLOCKED_HPC_USER_QUOTA** (operator metadata03:00:01Z): identity/login target, private owned Datastore/resolved/writable-permission metadata, empty displayed own queue và accountuit/QoS visibility đã có. `quota -s` exit127/missing; shared NFS4 pool free2.4T/84T không per-user allowance, directory-entry bytes không usage. Cần BQT/approved quota mechanism xác nhận actual Home/Datastore usage/quota (space/inodes/enforcement; Home10/15GB conflict), trước allocation/probe. Resource outputs mới nhận27/10: Slurm client25.05.8; QoSmig1-18 job4CPU/56G/MIG1/72h, per-user aggregate12CPU/168G/3MIG, MaxJobsPU3/MaxSubmitPU50; own associationGrpJobs3 quaQoS. Conservative intersection4CPU/40G/MIG1, không đổi policy40G thành56G hay dùng12CPU/job. Parent limits có thể chặt hơn, own defaultQoS blank; partition allowlist*-unlimited không user grant. `infinite`/extra full/141GB visibility không mở quyền/policy caps. Direct agent auth last-tested255, no retry; operator bridge đang cung cấp evidence nên không coi auth là blocker duy nhất. No login install/recursive scans/data transfer/submit/GPU/train; packet2 đã có outputs operator, không yêu cầu rerun, không phải agent server execution; message mới không timestamp/exit markers, giữ unknown. Ownqueue0 chỉ snapshot03:00:01Z cũ, cần refresh trước eventual submit. Local42/42 pass1.965s không HPC READY. New ignored resource receipts `outputs/phase_reports/P01.b/20261027_1105/`, storage receipt1006 giữ nguyên. Không skip P02. Xem [report P01.b](reports/P01.b.md)/[HPC guide](../hpc-execution.md). P01.a accepted `6cb6918`; phase tiếp tục là resume P01.b sau actual quota/usage, rồi bounded minimum allocation/probe (fresh queue/stricter parent limits); không rerun resource metadata đã nhận. Các mục snapshot handoff bên dưới giữ lịch sử, không thay evidence hiện hành.
+
 ## 1. Người dùng muốn gì?
 
 - Tiếp tục dự án LifeMate từ starter đến lời giải offline end-to-end thật.
@@ -21,7 +39,7 @@ Docker CLI chưa có trên PATH và chưa thấy Desktop ở các vị trí thô
 ## 2. Repo và baseline
 
 - Workspace hiện tại: `E:\LifeMate`.
-- Remote: `https://github.com/DungNguyen2203/lifemate-starter` (**private**).
+- Remote: `https://github.com/DungNguyen2203/lifemate` (**private**; trước 28/10/2026 tên là `lifemate-starter`).
 - Branch khi bắt đầu viết handoff: `main`.
 - Baseline source/docs đã publish trước handoff: `a6ae0748ecccf48143675e1b34a264a820a6d11f`.
 - Commit này đã chứa starter + README portable. Sau khi thêm handoff, HEAD có thể mới hơn: luôn `git log`/`git status`, không reset về SHA baseline.

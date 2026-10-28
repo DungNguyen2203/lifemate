@@ -1,0 +1,86 @@
+import json
+import unittest
+
+from training.train_planner import STOP_TEXT, build_examples, score_next_call, transcript_hits
+from tests.helpers import catalog_fixture, record_fixture
+
+
+def record(sample_id, calls):
+    item = record_fixture()
+    item["id"] = sample_id
+    item["audio_text"] = "bật đèn"
+    item["history"][0]["audio_text"] = "chào"
+    item["label"] = {"tool_calls": calls, "tool_results": [{"ok": True}] * len(calls), "final_state": {}}
+    return item
+
+
+class PlannerTrainingTests(unittest.TestCase):
+    def test_examples_carry_installed_tools_and_stop_text(self):
+        rows = [record("a", [{"name": "lamp.set", "arguments": {"id": "k"}}])]
+        examples = build_examples(rows, catalog_fixture(), {"a"})
+        names = [t["function"]["name"] for t in examples[0]["tools"]]
+        self.assertEqual(names, ["lamp.list", "lamp.set", "sys.ask_missing_info"])  # lamp.hidden not installed
+        self.assertEqual(examples[0]["target"],
+                         '<tool_call>\n{"name": "lamp.set", "arguments": {"id": "k"}}\n</tool_call>')
+        self.assertEqual(examples[-1]["target"], STOP_TEXT)
+
+    def test_noisy_fraction_picks_whole_records_deterministically(self):
+        rows = [record(f"r{i}", []) for i in range(40)]
+        for row in rows:
+            row["audio_text"] = "clean"
+        noisy = {row["audio"]: "noisy" for row in rows}
+        pick = lambda: [e["messages"][-1]["content"] for e in
+                        build_examples(rows, catalog_fixture(), {r["id"] for r in rows}, transcripts=noisy,
+                                       noisy_fraction=0.5, seed=7)]
+        first = pick()
+        self.assertEqual(first, pick())
+        self.assertTrue(5 < first.count("noisy") < 35)
+        all_noisy = build_examples(rows, catalog_fixture(), {"r0"}, transcripts=noisy, noisy_fraction=1.0)
+        self.assertEqual(all_noisy[0]["messages"][-1]["content"], "noisy")
+        self.assertTrue(all_noisy[0]["noisy"])
+
+    def test_noisy_eval_keeps_example_order(self):
+        rows = [record(f"r{i}", [{"name": "lamp.list", "arguments": {}}]) for i in range(5)]
+        ids = {r["id"] for r in rows}
+        clean = build_examples(rows, catalog_fixture(), ids)
+        noisy = build_examples(rows, catalog_fixture(), ids, transcripts={r["audio"]: "x" for r in rows},
+                               noisy_fraction=1.0)
+        self.assertEqual([(e["id"], e["step"]) for e in clean], [(e["id"], e["step"]) for e in noisy])
+        self.assertFalse(any(e["noisy"] for e in clean))
+
+    def test_transcript_hits_rejects_mismatched_keys(self):
+        rows = [record("a", [])]
+        self.assertEqual(transcript_hits(rows, {"a"}, {rows[0]["audio"]: "x"}), 1)
+        with self.assertRaises(ValueError):
+            transcript_hits(rows, {"a"}, {"other/path.wav": "x"})
+
+    def test_only_requested_ids(self):
+        rows = [record("a", []), record("b", [])]
+        self.assertEqual({e["id"] for e in build_examples(rows, catalog_fixture(), {"b"})}, {"b"})
+
+    def test_label_state_never_in_inputs(self):
+        rows = [record("a", [{"name": "lamp.list", "arguments": {}}])]
+        rows[0]["label"]["final_state"] = {"secret": "FINAL_STATE_MARKER"}
+        blob = json.dumps(build_examples(rows, catalog_fixture(), {"a"}), ensure_ascii=False)
+        self.assertNotIn("FINAL_STATE_MARKER", blob)
+
+    def test_score_next_call(self):
+        gold = '<tool_call>\n{"name": "lamp.set", "arguments": {"id": "k"}}\n</tool_call>'
+        self.assertEqual(score_next_call(gold, gold), {"valid": True, "name": True, "exact": True, "match": True})
+        other = '<tool_call>\n{"name": "lamp.set", "arguments": {"id": "x"}}\n</tool_call>'
+        self.assertEqual(score_next_call(other, gold), {"valid": True, "name": True, "exact": False, "match": False})
+        self.assertEqual(score_next_call("Đã xong.", STOP_TEXT), {"valid": True, "name": True, "exact": True, "match": True})
+        self.assertEqual(score_next_call("Đã xong.", gold), {"valid": True, "name": False, "exact": False, "match": False})
+        self.assertEqual(score_next_call("<tool_call>{bad", gold),
+                         {"valid": False, "name": False, "exact": False, "match": False})
+
+    def test_match_uses_proxy_fuzzy_fields(self):
+        call = lambda text: '<tool_call>\n{"name": "notes.create", "arguments": {"content": "%s"}}\n</tool_call>' % text
+        fuzzy = {"notes.create": {"content"}}
+        loose = score_next_call(call("Mua sữa tươi nhé"), call("mua sữa tươi"), fuzzy)
+        self.assertEqual((loose["exact"], loose["match"]), (False, True))
+        self.assertFalse(score_next_call(call("gọi mẹ"), call("mua sữa tươi"), fuzzy)["match"])
+
+
+if __name__ == "__main__":
+    unittest.main()

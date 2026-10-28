@@ -1,0 +1,26 @@
+{
+ "component": "asr",
+ "repo": "/models/asr",
+ "revision": "55a7e3eb6c906de891f8f06a107754427dd3be79",
+ "source": "https://huggingface.co/vinai/PhoWhisper-medium",
+ "license": "BSD-3-Clause",
+ "repo_created": "2024-02-18T05:01:39Z",
+ "revision_committed": "2024-11-12T07:47:44Z",
+ "architecture": "WhisperForConditionalGeneration",
+ "parameters": 763857920,
+ "parameters_method": "sum(p.numel()) after local load, 27/10/2026",
+ "weights": "P21 v2 full fine-tune (HPC job 6462) of the pinned base, fp16 safetensors, sha256 c130aca342ced28e2fd3d1a249775bb8e5f18087b402db761714a1bb7f539299",
+ "dtype": {
+  "cuda": "float16",
+  "cpu": "float32"
+ },
+ "language": "vi",
+ "task": "transcribe",
+ "num_beams": 5,
+ "do_sample": false,
+ "max_new_tokens": 225,
+ "max_audio_seconds": 30,
+ "offline": "local_files_only=True; weights baked into image at /models/asr",
+ "revision_note": "revision = base commit; repo is a local directory baked into the image",
+ "num_beams_note": "P22.d job 6767: dev WER 10.66% -> 10.34% (25 clips better / 11 worse); ASR latency/clip p95 0.63s -> 1.35s on MIG 2g.35gb"
+}

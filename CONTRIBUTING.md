@@ -7,8 +7,8 @@ Với repository private, quản trị viên vào **Settings → Collaborators �
 Sau khi chấp nhận lời mời:
 
 ```bash
-git clone https://github.com/DungNguyen2203/lifemate-starter.git
-cd lifemate-starter
+git clone https://github.com/DungNguyen2203/lifemate.git
+cd lifemate
 git switch -c feat/ten-hang-muc  # chọn nhánh tương ứng với phần việc
 ```
 

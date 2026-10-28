@@ -1,0 +1,98 @@
+"""Hard deadline: models live in a child process; the parent owns the ToolEnv and the loop.
+
+At the deadline the parent kills the child (a hung model cannot be interrupted in-process),
+so the sample's real SDK log/hash survive in the parent. The next call starts a fresh child and
+pays the model reload, which is counted in that sample's time. A timed-out sample is never
+re-run: the batch records it and moves on.
+"""
+from __future__ import annotations
+
+import multiprocessing
+import time
+import traceback
+
+
+class WorkerError(RuntimeError):
+    """The model raised inside the worker; message carries the original type and text."""
+
+
+def _serve(conn, build) -> None:
+    components = build()  # e.g. {"transcriber": OfflineTranscriber, "planner": OfflinePlanner}
+    while True:
+        message = conn.recv()
+        if message is None:
+            return
+        component, method, args = message
+        try:
+            conn.send(("ok", getattr(components[component], method)(*args)))
+        except Exception as exc:  # report, keep serving
+            conn.send(("error", f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=3)))
+
+
+class ModelWorker:
+    """`build` must be a picklable top-level callable returning the component dict."""
+
+    def __init__(self, build, *, clock=time.monotonic):
+        self.build, self.clock = build, clock
+        self.deadline: float | None = None
+        self.starts = 0
+        self._process = self._conn = None
+
+    def _start(self) -> None:
+        parent, child = multiprocessing.Pipe()
+        self._process = multiprocessing.get_context("spawn").Process(
+            target=_serve, args=(child, self.build), daemon=True)
+        self._process.start()
+        self._conn = parent
+        self.starts += 1
+
+    @property
+    def alive(self) -> bool:
+        return self._process is not None and self._process.is_alive()
+
+    def kill(self) -> None:
+        if self._process is not None:
+            self._process.kill()
+            self._process.join()
+        self._process = self._conn = None
+
+    def close(self) -> None:
+        if self._process is not None and self._process.is_alive():
+            self._conn.send(None)
+            self._process.join(timeout=10)
+        self.kill()
+
+    def call(self, component: str, method: str, *args):
+        if not self.alive:
+            self._start()
+        remaining = None if self.deadline is None else self.deadline - self.clock()
+        if remaining is not None and remaining <= 0:
+            raise TimeoutError("sample exceeded hard deadline")
+        self._conn.send((component, method, args))
+        if not self._conn.poll(remaining):
+            self.kill()
+            raise TimeoutError("sample exceeded hard deadline; model worker killed")
+        try:
+            reply = self._conn.recv()
+        except EOFError:
+            self.kill()
+            raise WorkerError("model worker died") from None
+        if reply[0] == "error":
+            raise WorkerError(reply[1])
+        return reply[1]
+
+
+class RemoteTranscriber:
+    def __init__(self, worker: ModelWorker):
+        self.worker = worker
+
+    def transcribe(self, audio):
+        return self.worker.call("transcriber", "transcribe", audio)
+
+
+class RemotePlanner:
+    def __init__(self, worker: ModelWorker):
+        self.worker = worker
+
+    def next_call(self, request, tools, observations):
+        return self.worker.call("planner", "next_call", request, tools, observations)

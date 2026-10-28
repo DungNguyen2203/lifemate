@@ -1,0 +1,10 @@
+{
+  "components": [
+    {"name": "asr", "config": "configs/asr-model.example.json", "parameters": 763857920},
+    {"name": "llm", "config": "configs/llm-model.example.json", "parameters": 4022468096}
+  ],
+  "total_parameters": 4786326016,
+  "limits": {"total_parameters_lt": 6000000000, "llm_parameters_lt": 5000000000, "max_context_tokens_le": 16384, "seconds_per_sample_le": 30},
+  "quantization_reduces_count": false,
+  "timing": "UNMEASURED on official A30: per sample up to ~12 history user audios + final audio (ASR) and up to 8 LLM steps share 30s. Local RTX3050 ASR ~1.7-2.5s/utterance is not an A30 claim."
+}

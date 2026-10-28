@@ -1,0 +1,68 @@
+"""Deterministic group-aware train/dev split, built from the train split only."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+from pathlib import Path
+
+
+def profile_group(context: dict) -> str:
+    """Group key: persona name (an inference input, not gold). Train personas reuse a
+    name with several address variants, so the full profile would split a persona."""
+    return context["user_profile"]["name"]
+
+
+def make_dev_split(train_ids, groups: dict[str, str], seed: int,
+                   dev_fraction: float = 0.2) -> dict[str, list[str]]:
+    ids = list(train_ids)
+    if len(set(ids)) != len(ids):
+        raise ValueError("duplicate sample IDs")
+    if not 0 < dev_fraction < 1:
+        raise ValueError("dev_fraction must be in (0, 1)")
+    members: dict[str, list[str]] = {}
+    for sample_id in ids:
+        if sample_id not in groups:
+            raise ValueError(f"missing group for {sample_id}")
+        members.setdefault(groups[sample_id], []).append(sample_id)
+    order = sorted(members)  # sorted first: set/dict order must not leak into the shuffle
+    random.Random(seed).shuffle(order)
+    target = dev_fraction * len(ids)
+    dev: list[str] = []
+    for group in order:
+        if len(dev) + len(members[group]) <= target:
+            dev += members[group]
+    if not dev:
+        raise ValueError("no group fits within dev_fraction")
+    dev_set = set(dev)
+    return {"train": sorted(i for i in ids if i not in dev_set), "dev": sorted(dev)}
+
+
+def main(argv=None) -> int:
+    from .data import Dataset
+
+    parser = argparse.ArgumentParser(prog="python -m lifemate.dev_split")
+    parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=20261027)
+    parser.add_argument("--dev-fraction", type=float, default=0.2)
+    args = parser.parse_args(argv)
+    samples = Dataset(args.data_root, "train").load_samples()
+    groups = {s.id: profile_group(s.context) for s in samples}
+    split = make_dev_split(groups, groups, args.seed, args.dev_fraction)
+    digest = {g: hashlib.sha256(g.encode()).hexdigest()[:12] for g in set(groups.values())}
+    path = args.out / str(args.seed) / "split.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:  # never overwrite a locked split
+        json.dump({
+            "seed": args.seed, "dev_fraction": args.dev_fraction, "group_key": "context.user_profile.name",
+            "counts": {k: len(v) for k, v in split.items()},
+            "groups": {k: sorted({digest[groups[i]] for i in v}) for k, v in split.items()},
+            **split}, stream, indent=1)
+    print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,89 @@
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from lifemate.dev_split import make_dev_split, profile_group
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def fixture():
+    # 10 invented groups of uneven size, 50 IDs total.
+    sizes = [12, 9, 7, 5, 4, 4, 3, 3, 2, 1]
+    groups = {}
+    n = 0
+    for g, size in enumerate(sizes):
+        for _ in range(size):
+            groups[f"s{n:03d}"] = f"g{g}"
+            n += 1
+    return sorted(groups), groups
+
+
+class DevSplitTests(unittest.TestCase):
+    def test_disjoint_and_covers_all_ids(self):
+        ids, groups = fixture()
+        split = make_dev_split(ids, groups, seed=1)
+        self.assertEqual(set(split), {"train", "dev"})
+        self.assertFalse(set(split["train"]) & set(split["dev"]))
+        self.assertEqual(sorted(split["train"] + split["dev"]), ids)
+        self.assertEqual(split["dev"], sorted(split["dev"]))
+
+    def test_groups_never_cross(self):
+        ids, groups = fixture()
+        for seed in range(20):
+            split = make_dev_split(ids, groups, seed=seed)
+            dev = {groups[i] for i in split["dev"]}
+            train = {groups[i] for i in split["train"]}
+            self.assertFalse(dev & train, seed)
+
+    def test_ratio_bounded_by_target_and_nonempty(self):
+        ids, groups = fixture()
+        for seed in range(20):
+            split = make_dev_split(ids, groups, seed=seed, dev_fraction=0.2)
+            self.assertTrue(0 < len(split["dev"]) <= 10, seed)
+
+    def test_same_seed_same_split_regardless_of_input_order(self):
+        ids, groups = fixture()
+        a = make_dev_split(ids, groups, seed=7)
+        b = make_dev_split(list(reversed(ids)), dict(reversed(groups.items())), seed=7)
+        self.assertEqual(a, b)
+        others = [make_dev_split(ids, groups, seed=s) for s in range(8)]
+        self.assertGreater(len({tuple(x["dev"]) for x in others}), 1)
+
+    def test_reproducible_across_hash_seeds(self):
+        code = ("import json;from tests.test_dev_split import fixture;"
+                "from lifemate.dev_split import make_dev_split;"
+                "i,g=fixture();print(json.dumps(make_dev_split(set(i),g,seed=3)))")
+        outputs = set()
+        for hash_seed in ("1", "2", "999"):
+            env = dict(os.environ, PYTHONHASHSEED=hash_seed,
+                       PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT)]))
+            run = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
+                                 capture_output=True, text=True, check=True)
+            outputs.add(run.stdout)
+        self.assertEqual(len(outputs), 1)
+
+    def test_invalid_inputs_rejected(self):
+        ids, groups = fixture()
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            make_dev_split(ids + ids[:1], groups, seed=1)
+        with self.assertRaisesRegex(ValueError, "group"):
+            make_dev_split(ids + ["extra"], groups, seed=1)
+        for fraction in (0, 1, -0.1, 1.5):
+            with self.subTest(fraction=fraction), self.assertRaisesRegex(ValueError, "fraction"):
+                make_dev_split(ids, groups, seed=1, dev_fraction=fraction)
+        with self.assertRaisesRegex(ValueError, "no group fits"):
+            make_dev_split(["a", "b"], {"a": "x", "b": "x"}, seed=1, dev_fraction=0.4)
+
+    def test_profile_group_keeps_persona_variants_together(self):
+        a = {"user_profile": {"name": "An", "city": "HN", "home_address": "1"}}
+        b = {"user_profile": {"name": "An", "city": "HCM", "home_address": "2"}}
+        c = {"user_profile": {"name": "Binh", "city": "HN", "home_address": "1"}}
+        self.assertEqual(profile_group(a), profile_group(b))
+        self.assertNotEqual(profile_group(a), profile_group(c))
+
+
+if __name__ == "__main__":
+    unittest.main()

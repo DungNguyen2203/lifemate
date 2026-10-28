@@ -1,0 +1,80 @@
+import json
+import os
+import unittest
+from pathlib import Path
+
+from lifemate.llm_backend import LocalLLM, reusable_prefix
+
+CONFIG = Path(__file__).resolve().parents[1] / "configs" / "llm-model.example.json"
+
+
+def config(**changes):
+    data = json.loads(CONFIG.read_text(encoding="utf-8"))
+    data.update(changes)
+    return data
+
+
+class LocalLLMConfigTests(unittest.TestCase):
+    def test_from_example_config_is_lazy(self):
+        llm = LocalLLM.from_config(CONFIG)
+        self.assertEqual((llm.max_context_tokens, llm.max_new_tokens), (16_384, 256))
+        self.assertIsNone(llm._model)
+
+    def test_rejects_unpinned_revision(self):
+        for revision in ("main", "", None):
+            with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, "revision"):
+                LocalLLM.from_mapping(config(revision=revision))
+
+    def test_rejects_sampling_or_beams(self):
+        for generation in ({"do_sample": True, "num_beams": 1, "seed": 1},
+                           {"do_sample": False, "num_beams": 4, "seed": 1}):
+            with self.subTest(generation=generation), self.assertRaisesRegex(ValueError, "greedy"):
+                LocalLLM.from_mapping(config(generation=generation))
+
+    def test_json_gpu_keys_become_device_indexes(self):
+        llm = LocalLLM.from_config(CONFIG, max_memory={"0": "2GiB", "cpu": "20GiB"})
+        self.assertEqual(llm.max_memory, {0: "2GiB", "cpu": "20GiB"})
+
+    def test_local_dtype_override_keeps_artifact(self):
+        llm = LocalLLM.from_config(CONFIG, dtype="float32", max_memory={"cpu": "24GiB"})
+        self.assertEqual((llm.dtype, llm.revision), ("float32", config()["revision"]))
+        with self.assertRaisesRegex(ValueError, "dtype"):
+            LocalLLM.from_config(CONFIG, dtype="int8")
+
+    def test_prefix_cache_is_opt_in_config(self):
+        without = config(); without.pop("prefix_cache")
+        self.assertFalse(LocalLLM.from_mapping(without).prefix_cache)
+        self.assertTrue(LocalLLM.from_config(CONFIG).prefix_cache)  # P20.a: on in the shipped config
+
+    def test_reusable_prefix_leaves_at_least_one_new_token(self):
+        self.assertEqual(reusable_prefix([1, 2, 3, 9], [1, 2, 3, 4, 5], cached=4), 3)
+        self.assertEqual(reusable_prefix([1, 2, 3], [1, 2, 3, 4], cached=4), 2)  # identical prompt: recompute last
+        self.assertEqual(reusable_prefix([1, 2, 3, 4], [1, 2], cached=1), 1)   # never beyond what is cached
+        self.assertEqual(reusable_prefix([7, 2], [1, 2], cached=2), 0)
+
+    def test_rejects_context_over_limit(self):
+        with self.assertRaisesRegex(ValueError, "16384"):
+            LocalLLM.from_mapping(config(max_context_tokens=32_768))
+
+
+@unittest.skipUnless(os.environ.get("LIFEMATE_LLM_SMOKE"), "opt-in real-model smoke")
+class RealModelSmoke(unittest.TestCase):
+    def test_generates_deterministically_offline(self):
+        from lifemate.context_builder import to_chat_tools
+        from lifemate.decision_decoder import decode_decision
+
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        llm = LocalLLM.from_config(CONFIG, max_memory=json.loads(os.environ.get("LIFEMATE_LLM_MAX_MEMORY", "null")))
+        tools = to_chat_tools([{"name": "alarm.create", "description": "Tạo báo thức",
+                                "parameters": {"type": "object", "required": ["time"],
+                                               "properties": {"time": {"type": "string"}}}}])
+        messages = [{"role": "system", "content": "Mỗi lượt gọi tối đa một công cụ."},
+                    {"role": "user", "content": "Đặt báo thức 6 giờ 30 sáng mai giúp tôi"}]
+        first = llm.generate(messages, tools)
+        self.assertEqual(first, llm.generate(messages, tools))
+        decision = decode_decision(first)
+        self.assertEqual(decision.name, "alarm.create")
+
+
+if __name__ == "__main__":
+    unittest.main()

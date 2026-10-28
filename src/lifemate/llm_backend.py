@@ -1,0 +1,113 @@
+"""Offline deterministic LLM backend (P04 contract). torch/transformers imported on first use."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from .context_builder import MAX_CONTEXT_TOKENS, render_prompt
+
+
+def reusable_prefix(new_ids: list[int], old_ids: list[int], *, cached: int) -> int:
+    """Tokens of the KV cache still valid for `new_ids`; always leaves one token to feed."""
+    common = 0
+    for a, b in zip(new_ids, old_ids):
+        if a != b:
+            break
+        common += 1
+    return max(0, min(common, cached, len(new_ids) - 1))
+
+
+class LocalLLM:
+    def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
+                 seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
+                 prefix_cache: bool = False):
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError("revision must be a pinned 40-hex commit")
+        if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
+            raise ValueError("need 0 < max_new_tokens < max_context_tokens <= 16384")
+        # Compute dtype only; never quantization. bf16 is the official config, float32 exists for
+        # CPUs without bf16 instructions (bf16 matmul ~1000x slower there; measured 27/10/2026).
+        if dtype not in ("bfloat16", "float32"):
+            raise ValueError("dtype must be bfloat16 or float32")
+        self.repo, self.revision, self.dtype, self.seed = repo, revision, dtype, seed
+        self.max_context_tokens, self.max_new_tokens = max_context_tokens, max_new_tokens
+        # e.g. {0: "3GiB", "cpu": "24GiB"} for small local GPUs; JSON gives GPU keys as strings
+        self.max_memory = {int(k) if str(k).isdigit() else k: v for k, v in max_memory.items()} if max_memory else None
+        # P20.a: keep the KV cache of the previous turn and reuse the shared token prefix
+        # (system + tools + earlier turns) instead of re-prefilling it on every generation.
+        self.prefix_cache = prefix_cache
+        self._cache = None
+        self._cached_ids: list[int] = []
+        self._model = None
+        self._tokenizer = None
+
+    @classmethod
+    def from_mapping(cls, config: dict, **overrides) -> "LocalLLM":
+        config = {**config, **{k: overrides.pop(k) for k in ("dtype",) if k in overrides}}
+        generation = config["generation"]
+        if generation.get("do_sample") is not False or generation.get("num_beams") != 1:
+            raise ValueError("decoding must be greedy: do_sample=false, num_beams=1")
+        return cls(config["repo"], config["revision"], max_context_tokens=config["max_context_tokens"],
+                   max_new_tokens=config["max_new_tokens"], seed=generation["seed"],
+                   dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False), **overrides)
+
+    @classmethod
+    def from_config(cls, path: Path, **overrides) -> "LocalLLM":
+        return cls.from_mapping(json.loads(Path(path).read_text(encoding="utf-8")), **overrides)
+
+    @property
+    def tokenizer(self):
+        if self._tokenizer is None:
+            from transformers import AutoTokenizer
+            self._tokenizer = AutoTokenizer.from_pretrained(self.repo, revision=self.revision,
+                                                            local_files_only=True)
+        return self._tokenizer
+
+    def load(self) -> None:
+        if self._model is not None:
+            return
+        import torch
+        from transformers import AutoModelForCausalLM
+
+        kwargs = dict(revision=self.revision, local_files_only=True, dtype=getattr(torch, self.dtype))
+        if self.max_memory:  # same artifact, CPU offload; slow but real
+            kwargs.update(device_map="auto", max_memory=self.max_memory)
+        else:
+            kwargs.update(device_map="cuda" if torch.cuda.is_available() else "cpu")
+        self._model = AutoModelForCausalLM.from_pretrained(self.repo, **kwargs).eval()
+        # cuDNN SDPA builds a new plan for every KV length, i.e. every decoded token (measured on
+        # MIG 1g.18gb: 32 tokens @5.3K prompt 11.9s with it, 1.8s without). Flash/mem-efficient stay on.
+        torch.backends.cuda.enable_cudnn_sdp(False)
+
+    def generate(self, messages: list[dict], chat_tools: list[dict]) -> str:
+        """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating."""
+        text, _ = render_prompt(messages, chat_tools, self.tokenizer,
+                                max_context_tokens=self.max_context_tokens, max_new_tokens=self.max_new_tokens)
+        self.load()
+        import torch
+
+        inputs = self.tokenizer(text, return_tensors="pt", add_special_tokens=False).to(self._model.device)
+        torch.manual_seed(self.seed)
+        extra = {}
+        if self.prefix_cache:
+            from transformers import DynamicCache
+
+            ids = inputs["input_ids"][0].tolist()
+            cached = self._cache.get_seq_length() if self._cache is not None else 0
+            keep = reusable_prefix(ids, self._cached_ids, cached=cached)
+            if keep:
+                if keep < cached:
+                    self._cache.crop(keep - cached)  # transformers 5 crop takes "drop N" as -N
+            else:
+                self._cache = DynamicCache(config=self._model.config)
+            extra["past_key_values"] = self._cache
+        with torch.inference_mode():
+            output = self._model.generate(**inputs, do_sample=False, num_beams=1,
+                                          max_new_tokens=self.max_new_tokens,
+                                          temperature=None, top_p=None, top_k=None,
+                                          pad_token_id=self.tokenizer.eos_token_id, **extra)
+        if self.prefix_cache:
+            self._cached_ids = output[0].tolist()
+        new_tokens = output[0, inputs["input_ids"].shape[1]:]
+        return self.tokenizer.decode(new_tokens, skip_special_tokens=True).strip()

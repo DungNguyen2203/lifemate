@@ -1,0 +1,32 @@
+# Fail closed allow-list. Model weights come from a separate named build context, never this repo.
+**
+!README.md
+!pyproject.toml
+!Dockerfile
+!src/
+!src/lifemate/
+!src/lifemate/*.py
+!configs/
+!configs/container/
+!configs/container/*.json
+
+# Defense in depth against future allow-list expansion.
+**/*_environment/
+**/zaic_tools/
+**/__pycache__/
+**/*.py[cod]
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.jsonl
+**/*.wav
+**/*.mp3
+**/*.flac
+**/*.safetensors
+**/*.bin
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.gguf
+**/*.ckpt

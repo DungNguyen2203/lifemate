@@ -1,0 +1,239 @@
+"""P22.b: LoRA SFT of the pinned planner LLM on P02 train-side steps, and dev next-call evaluation.
+
+Prompts are rendered exactly like inference (`build_messages` + catalog tool schemas + the model's
+chat template, 16,384-token budget); loss is on the target turn only. Dev gold is used only to score.
+Runs inside an authorized Slurm allocation (AUTHORIZATION §10–11).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lifemate.catalog import tools_for_sample  # noqa: E402
+from lifemate.context_builder import ContextBudgetError, render_prompt, to_chat_tools  # noqa: E402
+from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
+from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
+from prepare_planner_data import examples_for_record  # noqa: E402
+
+STOP_TEXT = "Đã xong."
+LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+
+def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None = None,
+                   noisy_fraction: float = 0.0, seed: int = 20261027) -> list[dict]:
+    """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts."""
+    rng = random.Random(seed)
+    examples = []
+    for item in records:
+        if item["id"] not in ids:
+            continue
+        tools = to_chat_tools(tools_for_sample(catalog, item["context"]))
+        noisy = transcripts if transcripts and rng.random() < noisy_fraction else None
+        for example in examples_for_record(item, noisy):
+            examples.append({**example, "tools": tools, "target": example["target"] or STOP_TEXT,
+                             "noisy": noisy is not None})
+    return examples
+
+
+def transcript_hits(records, ids: set, transcripts: dict) -> int:
+    """Records whose final clip has a transcript; 0 means the keys don't match and noise would silently be off."""
+    hits = sum(item["audio"] in transcripts for item in records if item["id"] in ids)
+    if not hits:
+        raise ValueError("transcripts match no audio path of the selected records")
+    return hits
+
+
+def _transcripts(args, records, ids: set) -> dict | None:
+    if not args.transcripts:
+        return None
+    transcripts = json.loads(args.transcripts.read_text(encoding="utf-8"))
+    print(json.dumps({"transcript_records": transcript_hits(records, ids, transcripts), "of": len(ids)}))
+    return transcripts
+
+
+def score_next_call(predicted: str, target: str, fuzzy: dict | None = None) -> dict:
+    """`match` = the proxy scorer's call match (token-F1 on `x-match: fuzzy` args), `exact` = identical."""
+    try:
+        calls = decode_decisions(predicted)
+    except DecisionDecodeError:
+        return {"valid": False, "name": False, "exact": False, "match": False}
+    gold = decode_decisions(target)
+    if not gold:
+        return {"valid": True, "name": not calls, "exact": not calls, "match": not calls}
+    first = calls[0] if calls else None
+    name = first is not None and first.name == gold[0].name
+    as_dict = lambda c: {"name": c.name, "arguments": c.arguments}
+    return {"valid": True, "name": name, "exact": name and first.arguments == gold[0].arguments,
+            "match": name and _matches(as_dict(gold[0]), as_dict(first), fuzzy or {})}
+
+
+def _load(args):
+    split = json.loads(args.split_file.read_text(encoding="utf-8"))
+    folder = args.data_root / "train"
+    with (folder / "train.jsonl").open(encoding="utf-8") as stream:
+        records = [json.loads(line) for line in stream if line.strip()]
+    catalog = json.loads((folder / "train_tools_catalog.json").read_text(encoding="utf-8"))
+    if set(split["train"]) & set(split["dev"]):
+        raise ValueError("train and dev IDs overlap")
+    return records, catalog, split
+
+
+def train(args) -> None:
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer, get_linear_schedule_with_warmup
+
+    records, catalog, split = _load(args)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    kwargs = dict(revision=config["revision"], local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(config["repo"], **kwargs)
+    end = tokenizer.convert_tokens_to_ids("<|im_end|>")
+    transcripts = _transcripts(args, records, set(split["train"]))
+    data, skipped, noisy = [], 0, 0
+    for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
+                                  noisy_fraction=args.noisy_fraction, seed=args.seed):
+        noisy += example["noisy"]
+        try:
+            text, _ = render_prompt(example["messages"], example["tools"], tokenizer)
+        except ContextBudgetError:
+            skipped += 1
+            continue
+        target = tokenizer(example["target"], add_special_tokens=False).input_ids + [end]
+        data.append((tokenizer(text, add_special_tokens=False).input_ids, target))
+    print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
+    data = data[:args.limit]  # smoke runs only
+
+    args.out.mkdir(parents=True, exist_ok=False)
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs).cuda()
+    model.gradient_checkpointing_enable()
+    model.enable_input_require_grads()
+    model.config.use_cache = False
+    model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05,
+                                             target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))
+    params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
+    total = -(-len(data) // args.grad_accum) * args.epochs
+    scheduler = get_linear_schedule_with_warmup(optimizer, args.warmup_steps, total)
+    log = (args.out / "train_log.jsonl").open("x", encoding="utf-8")
+    log.write(json.dumps({"examples": len(data), "skipped_over_budget": skipped,
+                          "trainable_params": sum(p.numel() for p in params),
+                          "base": f"{config['repo']}@{config['revision']}",
+                          **{k: str(v) for k, v in vars(args).items()}}) + "\n")
+    rng = random.Random(args.seed)
+    model.train()
+    step, running, started = 0, 0.0, time.time()
+    for epoch in range(args.epochs):
+        order = data[:]
+        rng.shuffle(order)
+        for index, (prompt, target) in enumerate(order):
+            ids = torch.tensor([prompt + target], device="cuda")
+            logits = model(input_ids=ids, logits_to_keep=len(target) + 1).logits[0, :-1].float()
+            loss = torch.nn.functional.cross_entropy(logits, torch.tensor(target, device="cuda"))
+            (loss / args.grad_accum).backward()
+            running += loss.item()
+            if (index + 1) % args.grad_accum == 0 or index + 1 == len(order):
+                torch.nn.utils.clip_grad_norm_(params, 1.0)
+                optimizer.step()
+                scheduler.step()
+                optimizer.zero_grad(set_to_none=True)
+                step += 1
+                if step % 10 == 0:
+                    log.write(json.dumps({"epoch": epoch, "step": step, "loss": round(running / (10 * args.grad_accum), 4),
+                                          "seconds": round(time.time() - started, 1),
+                                          "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
+                    log.flush()
+                    running = 0.0
+    model.save_pretrained(args.out / "adapter")
+    merged = model.merge_and_unload()
+    merged.config.use_cache = True
+    merged.save_pretrained(args.out / "merged")
+    tokenizer.save_pretrained(args.out / "merged")
+    log.write(json.dumps({"done": True, "steps": step, "seconds": round(time.time() - started, 1),
+                          "merged_params": sum(p.numel() for p in merged.parameters())}) + "\n")
+    log.close()
+
+
+def evaluate(args) -> None:
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    records, catalog, split = _load(args)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    kwargs = dict(revision=config["revision"], local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(config["repo"], **kwargs)
+    torch.backends.cuda.enable_cudnn_sdp(False)  # same as inference (LocalLLM.load)
+    model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs).cuda()
+    model = PeftModel.from_pretrained(model, str(args.adapter)).eval()
+    transcripts = _transcripts(args, records, set(split["dev"]))  # ASR text of dev clips, all records
+    examples = build_examples(records, catalog, set(split["dev"]), transcripts=transcripts,
+                              noisy_fraction=1.0 if transcripts else 0.0)
+    examples = random.Random(args.seed).sample(examples, min(args.limit or 400, len(examples)))
+    args.out.mkdir(parents=True, exist_ok=False)
+    totals, fuzzy = {}, fuzzy_fields(catalog)
+    with (args.out / "per_example.jsonl").open("x", encoding="utf-8") as sink:
+        for example in examples:
+            try:
+                text, count = render_prompt(example["messages"], example["tools"], tokenizer)
+            except ContextBudgetError:
+                continue
+            ids = tokenizer(text, return_tensors="pt", add_special_tokens=False).to("cuda")
+            row = {"id": example["id"], "step": example["step"], "prompt_tokens": count,
+                   "kind": "stop" if example["target"] == STOP_TEXT else "call"}
+            for variant in ("base", "lora"):
+                kw = dict(do_sample=False, max_new_tokens=256)
+                with torch.inference_mode():
+                    if variant == "base":
+                        with model.disable_adapter():
+                            out = model.generate(**ids, **kw)
+                    else:
+                        out = model.generate(**ids, **kw)
+                predicted = tokenizer.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+                row[variant] = score_next_call(predicted, example["target"], fuzzy)
+                row[f"{variant}_text"] = predicted  # error analysis only; stays in ignored runs/
+                for kind in ("all", row["kind"]):
+                    bucket = totals.setdefault(f"{variant}/{kind}", {"n": 0, "valid": 0, "name": 0, "exact": 0, "match": 0})
+                    bucket["n"] += 1
+                    for key in ("valid", "name", "exact", "match"):
+                        bucket[key] += row[variant][key]
+            sink.write(json.dumps(row) + "\n")
+            sink.flush()
+    summary = {k: {**v, **{f"{m}_rate": round(v[m] / v["n"], 4) for m in ("valid", "name", "exact", "match")}}
+               for k, v in sorted(totals.items())}
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    print(json.dumps(summary, indent=1))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="python training/train_planner.py")
+    parser.add_argument("mode", choices=("train", "eval"))
+    parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--split-file", type=Path, required=True)
+    parser.add_argument("--config", type=Path, default=Path("configs/llm-model.example.json"))
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--adapter", type=Path, help="eval: LoRA adapter dir")
+    parser.add_argument("--epochs", type=int, default=1)
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--grad-accum", type=int, default=8)
+    parser.add_argument("--warmup-steps", type=int, default=20)
+    parser.add_argument("--limit", type=int, help="train: first N examples (smoke); eval: dev sample size (400)")
+    parser.add_argument("--seed", type=int, default=20261027)
+    parser.add_argument("--transcripts", type=Path, help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
+    parser.add_argument("--noisy-fraction", type=float, default=0.0, help="train: share of records using it")
+    args = parser.parse_args(argv)
+    (train if args.mode == "train" else evaluate)(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

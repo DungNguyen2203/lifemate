@@ -1,0 +1,37 @@
+# Container contract (P23) — ASSUMED, not a BTC document
+
+Status 27/10/2026: chưa có hướng dẫn Docker chính thức của BTC (portal render bằng JavaScript; API hướng dẫn trả `Invalid Request` khi không có phiên). Operator chỉ thị “freestyle” (AUTHORIZATION §11). Mọi mục **Giả định** dưới đây phải đối chiếu lại khi có hướng dẫn thật; mỗi mục có biến môi trường để đổi mà không build lại.
+
+## Đã biết (nguồn: thể lệ + README dataset)
+
+| Mục | Giá trị |
+|---|---|
+| Output | `result/submission.jsonl`, một dòng/mẫu `{id, tool_calls, state_hash}` |
+| Input | BTC mount dữ liệu test vào `/data` |
+| Offline | weights/dependencies trong gói, không mạng |
+| Nộp | Google Drive link công khai + checksum; đóng băng trước private |
+| Giới hạn | <6B tổng, LLM<5B, context ≤16,384, ≤30s/mẫu trên A30 |
+
+## Giả định (có thể đổi)
+
+| Mục | Giả định | Lý do | Đổi bằng |
+|---|---|---|---|
+| Layout `/data` | `/data/<split>/<split>.jsonl` + `zaic_tools/` + `<split>_environment/` | SDK `ToolEnv(split, id, root=…)` bắt buộc root chứa thư mục split | `LIFEMATE_DATA_ROOT`, `LIFEMATE_SPLIT` |
+| Split | tự phát hiện duy nhất một split; nhiều split → lỗi rõ | không đoán | `LIFEMATE_SPLIT` |
+| Output | `/app/result/submission.jsonl` (+ journal `/app/result/run/`) | `result/` tương đối WORKDIR `/app` | `LIFEMATE_RESULT_DIR` |
+| Entry | `ENTRYPOINT python -m lifemate.container`, không tham số | chạy một lệnh | — |
+| GPU | `docker run --gpus all`; torch 2.11.0+cu128 (driver ≥570) | A30 hỗ trợ CUDA 12.8 | — |
+| Base image | `python:3.12-slim` + wheels cu128 (CUDA runtime đi kèm wheel) | nhỏ, không cần CUDA toolkit | — |
+| Mẫu timeout/lỗi | vẫn có dòng: tool calls + hash **thật** mà môi trường SDK duy nhất của mẫu đã ghi (`--partial-rows`) | thiếu dòng có thể làm file bị loại; không bịa | bỏ cờ trong `container.py` |
+| Mẫu mất (crash giữa mẫu) | chặn file cuối | không có hash thật | — |
+| Warm-up | nạp model một lần trong worker trước mẫu đầu; deadline 30s tính từng mẫu | chưa biết BTC tính thế nào | — |
+| Export | `docker save lifemate:<tag> \| gzip` + SHA-256 | phổ biến nhất | — |
+
+## Lệnh
+
+```text
+docker build --build-context models=<dir có asr/ và llm/> -t lifemate:<tag> .
+docker run --rm --gpus all --network none -v <data_root>:/data:ro -v <out>:/app/result lifemate:<tag>
+```
+
+`--network none` dùng để kiểm offline (P25). Weights không nằm trong repo: build context `models` chứa `asr/` (P21 fine-tune) và `llm/` (Qwen3-4B pin hoặc bản LoRA merge P22.b).

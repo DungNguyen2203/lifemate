@@ -7,7 +7,7 @@ description: Use when starting a LifeMate session, checking project progress, se
 
 Read root `AGENTS.md`, `docs/handoff/CONTEXT.md`, `docs/handoff/AUTHORIZATION.md`, `docs/handoff/PHASE_STATUS.md` and the current roadmap. Verify Git status/log and actual files before reporting progress. Continue the existing starter; no unrelated project ledger, personal identities or simulator assumptions.
 
-The current operator request for the next session is the ordered batch **P00 → P01 → P01.a → P01.b → P02 → P03 → P04 → P05**. Run each as a separate scoped phase with its own plan, tests/evidence, report and tracker update. Continue after a passed gate without asking to continue; stop after P05 and prepare P06. Stop earlier for a genuine missing dependency or safety/permission gate, not to fabricate completion.
+The operator extended the batch to **P00 → … → P29** on 27/10/2026; the remaining phases are blocked on external inputs listed in `docs/final-handoff.md`. Run each as a separate scoped phase with its own plan, tests/evidence, report and tracker update. Continue after a passed gate without asking to continue; stop at a genuine external gate and update the handoff. Stop earlier for a genuine missing dependency or safety/permission gate, not to fabricate completion.
 
 Dataset may be local under ignored `dataset/`; do not track/push it or read files under `*_environment/`. Preserve the input/SDK boundaries and real model/resource constraints.
 
