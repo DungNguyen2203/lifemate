@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 01:55**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 02:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -68,8 +68,8 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 | Hướng | Việc | Trạng thái | Issue |
 |---|---|---|---|
-| Public với 6769 | inference 634 mẫu | đang chạy | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
-| N-best ASR cho planner | cross-fit N-best → train N1 → e2e dev291 | chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
+| Public với 6769 | file đã sẵn sàng (634/634 ok, 0 timeout) | chờ operator nộp | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
+| N-best ASR cho planner | beam N-best gần như không khác nhau (3/600 clip) → tạm dừng, probe cách tạo N-best khác | probe chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
 | RL nhiều bước với SDK train | chạy thử nhỏ → job chính → e2e | chờ slot | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
 | ASR Qwen3-ASR-0.6B | WER zero-shot beam 1/5 | chờ slot | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
 | Dữ liệu tổng hợp (Qwen3-8B) → P2 | sinh 3000 bản ghi → train P2 → e2e | đang sinh | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
