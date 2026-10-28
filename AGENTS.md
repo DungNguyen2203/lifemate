@@ -1,12 +1,38 @@
 # LifeMate — project instructions
 
-## Project and phase boundary
-
 This repository is the LifeMate Zalo AI Challenge project, **not CARLA**. Continue the existing Python starter; do not replace it with another project or follow CARLA runtime/version/frozen-experiment instructions for ASR/LLM work.
 
-Read `docs/handoff/CONTEXT.md`, `docs/handoff/PHASE_STATUS.md`, `docs/handoff/AUTHORIZATION.md`, and the selected phase in `docs/superpowers/plans/2026-10-26-lifemate-end-to-end-phases.md` before changes. The operator's current scope (extended twice on 27/10/2026) is the ordered batch **P00 → … → P29** (extended a third time on 27/10/2026; optional branches done or skipped-with-reason). Keep a separate scoped plan, tests/evidence, report and tracker update for every phase; proceed automatically only after each gate passes. Stop after P29, or earlier for a genuine blocker or permission gate. Outside an explicitly authorized batch, default to one selected phase per session.
+## Cách làm việc nhóm (bắt buộc với mọi agent)
 
-The team has four members. General documentation should be portable and team-size neutral. Preserve other contributors' files and branch state. Do not create goals or spawn subagents unless the operator requests it; Markdown role definitions are not native tool installations or delegation authority.
+Nhóm 4 người, mỗi người làm qua AI. Ba nơi ghi thông tin, mỗi nơi một việc:
+
+| Nơi | Chứa gì | Khi nào sửa |
+|---|---|---|
+| `AGENTS.md` (file này) | Luật | Hiếm, qua PR |
+| [`docs/STATE.md`](docs/STATE.md) | Sự thật **đã chốt**: cấu hình đang chọn, số đo mới nhất, quyết định, rủi ro | Trong PR làm thay đổi sự thật đó |
+| [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues) | Việc **đang làm**: ai làm, dựa trên giả định gì, job HPC nào, kết quả | Trong lúc làm |
+
+**Đầu session:**
+1. `git switch main && git pull --ff-only`.
+2. Đọc `docs/STATE.md`.
+3. Đọc issue của task mình (`gh issue view <số>`; danh sách: `gh issue list`). Chưa có issue thì tạo trước khi làm, theo template `task`.
+4. So mục "Dựa trên" của issue với `docs/STATE.md`. Lệch (model, prompt, split, metric đã đổi) thì báo người dùng trước khi làm tiếp.
+5. Chỉ đọc thêm report, code hoặc docs khác khi task cần. **Không** đọc mặc định: `docs/handoff/CONTEXT.md`, `docs/handoff/PROMPT_NEXT_SESSION.md`, `docs/roadmap.md`, `docs/superpowers/`, `docs/implementation-log.md`, các report phase cũ. Đó là lịch sử.
+
+**Trong lúc làm:**
+- Mỗi issue một branch `<loại>/<số-issue>-<mô-tả>`, ví dụ `feat/12-dev30-hpc`. **Không push thẳng vào `main`**; mọi thay đổi vào `main` qua PR.
+- Chỉ sửa file thuộc phạm vi issue; không refactor tiện tay. File cần sửa ngoài phạm vi thì ghi vào issue trước.
+- Job HPC đặt tên `<github-user>_<số-issue>_<việc>` và ghi job ID vào issue. Cả nhóm dùng chung một tài khoản HPC, tối đa 3 job chạy cùng lúc: xem các issue đang mở trước khi submit.
+- Không đọc code của người khác để biết họ làm gì; đọc issue và mô tả PR.
+
+**Cuối session:**
+1. Comment kết quả vào issue theo mục "Kết quả" của template (số đo, đường dẫn đầu ra, lệnh chạy lại, ảnh hưởng tới người khác). Ngắn, không dán log dài.
+2. Nếu PR làm đổi sự thật trong `docs/STATE.md` thì sửa `docs/STATE.md` trong cùng PR, và comment vào các issue đang mở có mục "Dựa trên" bị ảnh hưởng.
+3. Commit/push branch của issue. Chưa xong thì ghi rõ "đang dở ở đâu" trong issue.
+
+**Đổi thứ đã chốt** (mục 4 của `docs/STATE.md`: dev split, prompt, `contracts.py`, evaluator, cấu hình chấm) phải mở issue template `decision` và được người dùng đồng ý trước.
+
+Quyền thực hiện vẫn theo [`docs/handoff/AUTHORIZATION.md`](docs/handoff/AUTHORIZATION.md); đọc mục liên quan khi task chạm HPC, dữ liệu, cài đặt hoặc push. Report chi tiết từng phase nằm trong `docs/handoff/reports/`. Preserve other contributors' files and branch state. Do not create goals or spawn subagents unless the operator requests it; Markdown role definitions are not native tool installations or delegation authority.
 
 ## Installation permission and storage
 

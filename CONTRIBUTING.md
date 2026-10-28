@@ -16,7 +16,8 @@ Cài môi trường và chạy tests theo README. Dataset tải riêng theo quy�
 
 ## Làm việc bằng nhánh và Pull Request
 
-1. Mỗi người dùng nhánh riêng; tránh cùng sửa contracts.py mà chưa thống nhất.
+0. Mỗi việc bắt đầu bằng một issue (template `task`); đọc [docs/STATE.md](docs/STATE.md) và mục "Cách làm việc nhóm" trong [AGENTS.md](AGENTS.md).
+1. Mỗi issue một nhánh `<loại>/<số-issue>-<mô-tả>`; không push thẳng vào `main`. Đổi thứ đã chốt (dev split, prompt, `contracts.py`, evaluator) phải mở issue `decision` trước.
 2. Viết test trên dữ liệu tự tạo, chạy RED trước khi implement, rồi full suite GREEN.
 3. Review staged files: không dataset/SDK BTC/weights/output/secrets.
 4. Commit thay đổi nhỏ, mô tả rõ phạm vi và giới hạn.

@@ -1,5 +1,7 @@
 # LifeMate — context bàn giao cho session mới
 
+> **Lịch sử.** Trạng thái hiện hành: [docs/STATE.md](../STATE.md); việc đang làm: GitHub Issues.
+
 **Snapshot:** 26/10/2026. Đọc file trên đĩa và Git trước khi làm; snapshot không thay thế trạng thái hiện tại.
 
 ## Trạng thái hiện hành — 28/10/2026 (đọc trước)
