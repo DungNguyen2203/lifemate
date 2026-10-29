@@ -1,0 +1,642 @@
+{
+ "kind": "synth_taxonomy",
+ "model": "Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218 (Apache-2.0)",
+ "seed": 20261028,
+ "temperature": 0.8,
+ "date": "2026-10-29",
+ "prompt_template": "Liệt kê 5 loại ứng dụng điện thoại phổ biến ở Việt Nam thuộc danh mục \"{category}\" của cửa hàng ứng dụng. Mỗi loại là một cụm từ tiếng Việt ngắn mô tả chức năng chung, không dùng tên thương hiệu. Trả về đúng một JSON {\"domains\": [...]}. Không giải thích thêm.",
+ "categories": [
+  "Tài chính",
+  "Mua sắm",
+  "Du lịch và địa phương",
+  "Sức khỏe và thể hình",
+  "Y tế",
+  "Giáo dục",
+  "Đồ ăn và thức uống",
+  "Nhà ở và gia đình",
+  "Giải trí",
+  "Âm nhạc và âm thanh",
+  "Tin tức và tạp chí",
+  "Thể thao",
+  "Phong cách sống",
+  "Bản đồ và dẫn đường",
+  "Năng suất",
+  "Công cụ",
+  "Giao tiếp",
+  "Mạng xã hội",
+  "Ô tô và xe cộ",
+  "Kinh doanh",
+  "Nuôi dạy con",
+  "Làm đẹp",
+  "Sự kiện",
+  "Thời tiết",
+  "Sách và tài liệu tham khảo",
+  "Nhiếp ảnh",
+  "Video",
+  "Hẹn hò",
+  "Nhà đất",
+  "Nghệ thuật và thiết kế"
+ ],
+ "domains": [
+  {
+   "category": "Tài chính",
+   "name": "quản lý chi tiêu cá nhân"
+  },
+  {
+   "category": "Tài chính",
+   "name": "thanh toán điện tử"
+  },
+  {
+   "category": "Tài chính",
+   "name": "giao dịch ngân hàng"
+  },
+  {
+   "category": "Tài chính",
+   "name": "đầu tư tài chính"
+  },
+  {
+   "category": "Tài chính",
+   "name": "tra cứu thông tin tài chính"
+  },
+  {
+   "category": "Mua sắm",
+   "name": "so sánh giá sản phẩm online"
+  },
+  {
+   "category": "Mua sắm",
+   "name": "đặt hàng hàng hóa qua mạng"
+  },
+  {
+   "category": "Mua sắm",
+   "name": "tìm kiếm cửa hàng gần nhất"
+  },
+  {
+   "category": "Mua sắm",
+   "name": "mua sắm theo phân khúc giá"
+  },
+  {
+   "category": "Mua sắm",
+   "name": "theo dõi khuyến mãi và ưu đãi"
+  },
+  {
+   "category": "Du lịch và địa phương",
+   "name": "tra cứu thông tin điểm du lịch"
+  },
+  {
+   "category": "Du lịch và địa phương",
+   "name": "lập kế hoạch hành trình"
+  },
+  {
+   "category": "Du lịch và địa phương",
+   "name": "tìm kiếm nhà hàng và quán ăn"
+  },
+  {
+   "category": "Du lịch và địa phương",
+   "name": "đặt vé và đặt phòng"
+  },
+  {
+   "category": "Du lịch và địa phương",
+   "name": "hướng dẫn du lịch địa phương"
+  },
+  {
+   "category": "Sức khỏe và thể hình",
+   "name": "theo dõi sức khỏe hàng ngày"
+  },
+  {
+   "category": "Sức khỏe và thể hình",
+   "name": "tính toán chỉ số cơ thể"
+  },
+  {
+   "category": "Sức khỏe và thể hình",
+   "name": "luyện tập thể dục theo kế hoạch"
+  },
+  {
+   "category": "Sức khỏe và thể hình",
+   "name": "theo dõi giấc ngủ và nhịp sinh học"
+  },
+  {
+   "category": "Sức khỏe và thể hình",
+   "name": "chăm sóc dinh dưỡng và ăn uống"
+  },
+  {
+   "category": "Y tế",
+   "name": "theo dõi sức khỏe cá nhân"
+  },
+  {
+   "category": "Y tế",
+   "name": "đặt lịch khám bệnh"
+  },
+  {
+   "category": "Y tế",
+   "name": "tư vấn y tế trực tuyến"
+  },
+  {
+   "category": "Y tế",
+   "name": "quản lý bệnh mãn tính"
+  },
+  {
+   "category": "Y tế",
+   "name": "đo lường sức khỏe tại nhà"
+  },
+  {
+   "category": "Giáo dục",
+   "name": "học ngoại ngữ trực tuyến"
+  },
+  {
+   "category": "Giáo dục",
+   "name": "luyện thi trắc nghiệm"
+  },
+  {
+   "category": "Giáo dục",
+   "name": "giáo dục mầm non"
+  },
+  {
+   "category": "Giáo dục",
+   "name": "học toán lớp học"
+  },
+  {
+   "category": "Giáo dục",
+   "name": "tài liệu học tập"
+  },
+  {
+   "category": "Đồ ăn và thức uống",
+   "name": "đặt bàn ăn nhanh chóng tại nhà hàng"
+  },
+  {
+   "category": "Đồ ăn và thức uống",
+   "name": "đặt đồ ăn giao hàng tận nơi"
+  },
+  {
+   "category": "Đồ ăn và thức uống",
+   "name": "tìm kiếm quán ăn theo vị trí hiện tại"
+  },
+  {
+   "category": "Đồ ăn và thức uống",
+   "name": "mua sắm nguyên liệu nấu ăn trực tuyến"
+  },
+  {
+   "category": "Đồ ăn và thức uống",
+   "name": "đánh giá và bình luận món ăn đã dùng"
+  },
+  {
+   "category": "Nhà ở và gia đình",
+   "name": "quản lý lịch sử dụng thiết bị điện gia dụng"
+  },
+  {
+   "category": "Nhà ở và gia đình",
+   "name": "giám sát và điều khiển hệ thống an ninh nhà"
+  },
+  {
+   "category": "Nhà ở và gia đình",
+   "name": "tính toán và tiết kiệm điện năng tiêu thụ"
+  },
+  {
+   "category": "Nhà ở và gia đình",
+   "name": "lên kế hoạch và quản lý bữa ăn gia đình"
+  },
+  {
+   "category": "Nhà ở và gia đình",
+   "name": "tìm kiếm và đặt dịch vụ sửa chữa nhà"
+  },
+  {
+   "category": "Giải trí",
+   "name": "ứng dụng xem phim online"
+  },
+  {
+   "category": "Giải trí",
+   "name": "ứng dụng nghe nhạc trực tuyến"
+  },
+  {
+   "category": "Giải trí",
+   "name": "ứng dụng chơi game di động"
+  },
+  {
+   "category": "Giải trí",
+   "name": "ứng dụng đọc truyện tranh"
+  },
+  {
+   "category": "Giải trí",
+   "name": "ứng dụng giải trí đa phương tiện"
+  },
+  {
+   "category": "Âm nhạc và âm thanh",
+   "name": "nghe nhạc trực tuyến"
+  },
+  {
+   "category": "Âm nhạc và âm thanh",
+   "name": "quản lý playlist"
+  },
+  {
+   "category": "Âm nhạc và âm thanh",
+   "name": "tạo nhạc tự động"
+  },
+  {
+   "category": "Âm nhạc và âm thanh",
+   "name": "chuyển đổi định dạng âm thanh"
+  },
+  {
+   "category": "Âm nhạc và âm thanh",
+   "name": "tăng cường âm thanh"
+  },
+  {
+   "category": "Tin tức và tạp chí",
+   "name": "theo dõi tin tức thời sự quốc gia"
+  },
+  {
+   "category": "Tin tức và tạp chí",
+   "name": "đọc báo điện tử hàng ngày"
+  },
+  {
+   "category": "Tin tức và tạp chí",
+   "name": "phân tích và bình luận xã hội"
+  },
+  {
+   "category": "Tin tức và tạp chí",
+   "name": "tin tức thể thao cập nhật nhanh"
+  },
+  {
+   "category": "Tin tức và tạp chí",
+   "name": "ứng dụng đọc tạp chí online"
+  },
+  {
+   "category": "Thể thao",
+   "name": "theo dõi hoạt động thể thao"
+  },
+  {
+   "category": "Thể thao",
+   "name": "lịch thi đấu và kết quả"
+  },
+  {
+   "category": "Thể thao",
+   "name": "đếm bước đi và vận động"
+  },
+  {
+   "category": "Thể thao",
+   "name": "tìm phòng tập gần bạn"
+  },
+  {
+   "category": "Thể thao",
+   "name": "hướng dẫn bài tập tại nhà"
+  },
+  {
+   "category": "Phong cách sống",
+   "name": "quản lý tài chính cá nhân"
+  },
+  {
+   "category": "Phong cách sống",
+   "name": "làm đẹp và chăm sóc da"
+  },
+  {
+   "category": "Phong cách sống",
+   "name": "chế độ ăn uống lành mạnh"
+  },
+  {
+   "category": "Phong cách sống",
+   "name": "đào tạo và phát triển bản thân"
+  },
+  {
+   "category": "Phong cách sống",
+   "name": "theo dõi sức khỏe và thể dục"
+  },
+  {
+   "category": "Bản đồ và dẫn đường",
+   "name": "tìm kiếm địa điểm và địa chỉ"
+  },
+  {
+   "category": "Bản đồ và dẫn đường",
+   "name": "hướng dẫn đường đi và giao thông"
+  },
+  {
+   "category": "Bản đồ và dẫn đường",
+   "name": "theo dõi vị trí và di chuyển"
+  },
+  {
+   "category": "Bản đồ và dẫn đường",
+   "name": "phân tích bản đồ và địa hình"
+  },
+  {
+   "category": "Bản đồ và dẫn đường",
+   "name": "kết nối điểm đến và dịch vụ"
+  },
+  {
+   "category": "Năng suất",
+   "name": "quản lý công việc nhóm"
+  },
+  {
+   "category": "Năng suất",
+   "name": "lập kế hoạch công việc"
+  },
+  {
+   "category": "Năng suất",
+   "name": "theo dõi thời gian làm việc"
+  },
+  {
+   "category": "Năng suất",
+   "name": "tạo và chia sẻ tài liệu"
+  },
+  {
+   "category": "Năng suất",
+   "name": "quản lý lịch họp và lịch làm việc"
+  },
+  {
+   "category": "Công cụ",
+   "name": "ứng dụng quản lý thời gian"
+  },
+  {
+   "category": "Công cụ",
+   "name": "ứng dụng chuyển đổi đơn vị"
+  },
+  {
+   "category": "Công cụ",
+   "name": "ứng dụng ghi chú nhanh"
+  },
+  {
+   "category": "Công cụ",
+   "name": "ứng dụng tra cứu thông tin"
+  },
+  {
+   "category": "Công cụ",
+   "name": "ứng dụng đo lường đơn giản"
+  },
+  {
+   "category": "Giao tiếp",
+   "name": "ứng dụng nhắn tin tức thời"
+  },
+  {
+   "category": "Giao tiếp",
+   "name": "ứng dụng gọi video"
+  },
+  {
+   "category": "Giao tiếp",
+   "name": "ứng dụng chia sẻ tệp"
+  },
+  {
+   "category": "Giao tiếp",
+   "name": "ứng dụng quản lý cuộc gọi"
+  },
+  {
+   "category": "Giao tiếp",
+   "name": "ứng dụng đặt lịch hẹn"
+  },
+  {
+   "category": "Mạng xã hội",
+   "name": "ứng dụng chia sẻ hình ảnh"
+  },
+  {
+   "category": "Mạng xã hội",
+   "name": "ứng dụng kết nối bạn bè"
+  },
+  {
+   "category": "Mạng xã hội",
+   "name": "ứng dụng livestream trực tiếp"
+  },
+  {
+   "category": "Mạng xã hội",
+   "name": "ứng dụng chia sẻ video"
+  },
+  {
+   "category": "Ô tô và xe cộ",
+   "name": "đồng hồ thông minh theo dõi hành trình"
+  },
+  {
+   "category": "Ô tô và xe cộ",
+   "name": "bản đồ định vị và chỉ đường"
+  },
+  {
+   "category": "Ô tô và xe cộ",
+   "name": "quản lý xe và lịch sử bảo dưỡng"
+  },
+  {
+   "category": "Ô tô và xe cộ",
+   "name": "tìm kiếm và đặt xe công nghệ"
+  },
+  {
+   "category": "Ô tô và xe cộ",
+   "name": "ứng dụng kết nối xe với điện thoại"
+  },
+  {
+   "category": "Kinh doanh",
+   "name": "quản lý doanh nghiệp"
+  },
+  {
+   "category": "Kinh doanh",
+   "name": "phân tích dữ liệu kinh doanh"
+  },
+  {
+   "category": "Kinh doanh",
+   "name": "tài chính công ty"
+  },
+  {
+   "category": "Kinh doanh",
+   "name": "quảng cáo trực tuyến"
+  },
+  {
+   "category": "Kinh doanh",
+   "name": "bán hàng di động"
+  },
+  {
+   "category": "Nuôi dạy con",
+   "name": "giúp theo dõi sự phát triển của trẻ"
+  },
+  {
+   "category": "Nuôi dạy con",
+   "name": "hướng dẫn chăm sóc sức khỏe cho trẻ"
+  },
+  {
+   "category": "Nuôi dạy con",
+   "name": "giáo dục và phát triển kỹ năng cho trẻ"
+  },
+  {
+   "category": "Nuôi dạy con",
+   "name": "tương tác và vui chơi cùng trẻ"
+  },
+  {
+   "category": "Nuôi dạy con",
+   "name": "lập kế hoạch và quản lý thời gian cho trẻ"
+  },
+  {
+   "category": "Làm đẹp",
+   "name": "chăm sóc da và làm đẹp da"
+  },
+  {
+   "category": "Làm đẹp",
+   "name": "tạo kiểu tóc và chăm sóc tóc"
+  },
+  {
+   "category": "Làm đẹp",
+   "name": "làm đẹp mặt và trang điểm"
+  },
+  {
+   "category": "Làm đẹp",
+   "name": "làm đẹp cơ thể và giảm béo"
+  },
+  {
+   "category": "Làm đẹp",
+   "name": "chăm sóc tay chân và móng tay"
+  },
+  {
+   "category": "Sự kiện",
+   "name": "theo dõi thời sự chính trị"
+  },
+  {
+   "category": "Sự kiện",
+   "name": "cập nhật tin tức thể thao"
+  },
+  {
+   "category": "Sự kiện",
+   "name": "tham gia khảo sát xã hội"
+  },
+  {
+   "category": "Sự kiện",
+   "name": "nhận thông báo sự kiện địa phương"
+  },
+  {
+   "category": "Thời tiết",
+   "name": "theo dõi thời tiết theo khu vực"
+  },
+  {
+   "category": "Thời tiết",
+   "name": "dự báo thời tiết 3 ngày"
+  },
+  {
+   "category": "Thời tiết",
+   "name": "thông báo cảnh báo thời tiết"
+  },
+  {
+   "category": "Thời tiết",
+   "name": "hiển thị nhiệt độ và độ ẩm"
+  },
+  {
+   "category": "Thời tiết",
+   "name": "lịch sử thời tiết theo ngày"
+  },
+  {
+   "category": "Sách và tài liệu tham khảo",
+   "name": "tìm kiếm sách trực tuyến"
+  },
+  {
+   "category": "Sách và tài liệu tham khảo",
+   "name": "đọc sách điện tử"
+  },
+  {
+   "category": "Sách và tài liệu tham khảo",
+   "name": "quản lý tài liệu học tập"
+  },
+  {
+   "category": "Sách và tài liệu tham khảo",
+   "name": "tải sách miễn phí"
+  },
+  {
+   "category": "Sách và tài liệu tham khảo",
+   "name": "học ngoại ngữ qua sách"
+  },
+  {
+   "category": "Nhiếp ảnh",
+   "name": "chụp ảnh sống động"
+  },
+  {
+   "category": "Nhiếp ảnh",
+   "name": "chỉnh sửa hình ảnh chuyên nghiệp"
+  },
+  {
+   "category": "Nhiếp ảnh",
+   "name": "quay video chất lượng cao"
+  },
+  {
+   "category": "Nhiếp ảnh",
+   "name": "tự động nhận diện đối tượng"
+  },
+  {
+   "category": "Nhiếp ảnh",
+   "name": "tạo hình ảnh nghệ thuật"
+  },
+  {
+   "category": "Video",
+   "name": "xem phim online"
+  },
+  {
+   "category": "Video",
+   "name": "phát trực tiếp sự kiện"
+  },
+  {
+   "category": "Video",
+   "name": "quay và chỉnh sửa video"
+  },
+  {
+   "category": "Video",
+   "name": "tải video từ mạng xã hội"
+  },
+  {
+   "category": "Video",
+   "name": "học qua video hướng dẫn"
+  },
+  {
+   "category": "Hẹn hò",
+   "name": "tìm kiếm người yêu theo sở thích"
+  },
+  {
+   "category": "Hẹn hò",
+   "name": "giao lưu kết nối bạn bè"
+  },
+  {
+   "category": "Hẹn hò",
+   "name": "đặt hẹn gặp mặt trực tiếp"
+  },
+  {
+   "category": "Hẹn hò",
+   "name": "giao tiếp qua tin nhắn và video"
+  },
+  {
+   "category": "Hẹn hò",
+   "name": "hỗ trợ tìm người phù hợp dựa trên hồ sơ"
+  },
+  {
+   "category": "Nhà đất",
+   "name": "tìm kiếm bất động sản theo khu vực"
+  },
+  {
+   "category": "Nhà đất",
+   "name": "đăng bán nhà đất online"
+  },
+  {
+   "category": "Nhà đất",
+   "name": "theo dõi giá trị bất động sản"
+  },
+  {
+   "category": "Nhà đất",
+   "name": "đặt lịch xem nhà trực tuyến"
+  },
+  {
+   "category": "Nhà đất",
+   "name": "tư vấn mua bán nhà đất"
+  },
+  {
+   "category": "Nghệ thuật và thiết kế",
+   "name": "ứng dụng thiết kế đồ họa"
+  },
+  {
+   "category": "Nghệ thuật và thiết kế",
+   "name": "ứng dụng vẽ tranh số"
+  },
+  {
+   "category": "Nghệ thuật và thiết kế",
+   "name": "ứng dụng tạo hình 3d"
+  },
+  {
+   "category": "Nghệ thuật và thiết kế",
+   "name": "ứng dụng ghép ảnh nghệ thuật"
+  },
+  {
+   "category": "Nghệ thuật và thiết kế",
+   "name": "ứng dụng quản lý dự án thiết kế"
+  }
+ ],
+ "rejected": [],
+ "job": "HPC 7123",
+ "review": {
+  "date": "2026-10-29",
+  "by": "agent for operator DungNguyen2203 (#65)",
+  "method": "read every domain; checked for brand names and test-specific apps WITHOUT opening any public/private catalog",
+  "result": "148 neutral domains kept unchanged; some overlap across categories and a few hard to voice-control (left for the apps stage filters)"
+ }
+}
