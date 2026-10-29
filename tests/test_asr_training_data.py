@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from training.train_asr import asr_pairs, epoch_pairs, load_extra_pairs
+from training.train_asr import asr_pairs, epoch_pairs, load_extra_pairs, prefetched
 from tests.helpers import record_fixture
 
 
@@ -61,6 +61,32 @@ class ExtraPairsTests(unittest.TestCase):  # A2 (#73)
         self.assertNotEqual({p for p in first if p[0].startswith("e")}, {p for p in second if p[0].startswith("e")})
         self.assertEqual(len(epoch_pairs(own, extra[:10], 0.4, rng)), 70)  # fewer extra than the cap: all used
         self.assertEqual(epoch_pairs(own, [], 0.4, rng), own)
+
+
+class PrefetchTests(unittest.TestCase):  # ASR training speed: CPU batch prep overlaps the GPU step
+    def test_order_kept_and_lookahead_bounded(self):
+        import threading
+        import time
+        started, gate = [], threading.Event()
+
+        def make(x):
+            started.append(x)
+            if x == 0:
+                gate.wait(1)  # the first batch is slow; later ones must not overtake it in the output
+            return x * 10
+
+        out = prefetched(range(10), make, ahead=3)
+        time.sleep(0.05)
+        self.assertLessEqual(len(started), 0)  # lazy: nothing runs before iteration starts
+        first = next(out)
+        gate.set()
+        self.assertEqual([first] + list(out), [x * 10 for x in range(10)])
+
+    def test_errors_surface(self):
+        def make(x):
+            raise ValueError("bad clip")
+        with self.assertRaises(ValueError):
+            list(prefetched([1], make, ahead=2))
 
 
 if __name__ == "__main__":

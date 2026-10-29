@@ -51,6 +51,8 @@ EOF
 [[ -z ${SPLIT:-} ]] || exit 0
 for c in "$out"/eval/asr-config*.json; do  # A3 entity-error; 6462 baseline at beam 5: 17.18%
   name=$(basename "$c" .json)
+  epoch=${name#asr-config_epoch}  # final checkpoint has no number and is always scored
+  [[ $epoch == "$name" || $epoch -ge ${EVAL_FROM:-3} ]] || continue  # ~5 min per beam-5 eval; early epochs never win
   python -m lifemate.evaluate_asr --data-root ../data --split-file ../data/split.json \
     --config "$c" --out "$out/dev_eval${name#asr-config}" --entity
 done
