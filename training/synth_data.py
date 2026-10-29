@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import random
 import re
+from pathlib import Path
 
 SYSTEM_TOOL = "sys.ask_missing_info"
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -22,14 +23,29 @@ TYPES = {"string", "integer", "number", "boolean", "array", "object"}
 FORMATS = {"date": re.compile(r"^\d{4}-\d{2}-\d{2}$"),
            "date-time": re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$"),
            "time": re.compile(r"^\d{2}:\d{2}$")}
-DOMAINS = ("chăm sóc thú cưng", "đặt lịch cắt tóc", "quản lý chi tiêu gia đình", "học ngoại ngữ", "đặt sân thể thao",
-           "giặt ủi", "sửa chữa nhà cửa", "thuê xe tự lái", "đặt vé xem phim", "đặt phòng khách sạn",
-           "quản lý tủ lạnh", "nấu ăn theo công thức", "mua sắm trực tuyến", "đi chợ hộ", "bảo hiểm",
-           "chứng khoán", "tiết kiệm mục tiêu", "quản lý thuốc men", "đặt khám bệnh", "theo dõi giấc ngủ",
-           "tập yoga", "thư viện sách điện tử", "nghe sách nói", "quản lý vườn cây", "điều hòa thông minh",
-           "camera an ninh", "gửi bưu phẩm", "đổi điểm thưởng", "vé xe khách", "xe buýt và metro",
-           "gửi xe", "trạm sạc xe điện", "quyên góp từ thiện", "lịch học của con", "quản lý hợp đồng nhà",
-           "đặt tiệc sinh nhật", "theo dõi thói quen", "dịch văn bản", "tra cứu hóa đơn điện nước", "đấu giá")
+# D1 (#65): domains come from a teacher-made taxonomy of common Vietnamese app types, listed per
+# app-store category (the old hand list mirrored public-only apps). Nobody reads the public catalog here.
+TAXONOMY = Path(__file__).resolve().parent / "synth_taxonomy.json"
+STORE_CATEGORIES = ("Tài chính", "Mua sắm", "Du lịch và địa phương", "Sức khỏe và thể hình", "Y tế", "Giáo dục",
+                    "Đồ ăn và thức uống", "Nhà ở và gia đình", "Giải trí", "Âm nhạc và âm thanh", "Tin tức và tạp chí",
+                    "Thể thao", "Phong cách sống", "Bản đồ và dẫn đường", "Năng suất", "Công cụ", "Giao tiếp",
+                    "Mạng xã hội", "Ô tô và xe cộ", "Kinh doanh", "Nuôi dạy con", "Làm đẹp", "Sự kiện", "Thời tiết",
+                    "Sách và tài liệu tham khảo", "Nhiếp ảnh", "Video", "Hẹn hò", "Nhà đất", "Nghệ thuật và thiết kế")
+
+
+def taxonomy_prompt(category: str, count: int) -> str:
+    return (f"Liệt kê {count} loại ứng dụng điện thoại phổ biến ở Việt Nam thuộc danh mục \"{category}\" của cửa hàng "
+            "ứng dụng. Mỗi loại là một cụm từ tiếng Việt ngắn mô tả chức năng chung, không dùng tên thương hiệu. "
+            "Trả về đúng một JSON {\"domains\": [...]}. Không giải thích thêm.")
+
+
+def load_domains(path: Path = TAXONOMY) -> tuple[str, ...]:
+    domains = tuple(d["name"] for d in json.loads(Path(path).read_text(encoding="utf-8"))["domains"])
+    if not domains:
+        raise ValueError(f"{path}: empty taxonomy")
+    return domains
+
+
 SCENARIOS = {
     "act": "Người dùng yêu cầu một việc làm được ngay; thường phải tra cứu (công cụ đọc) để lấy ID rồi mới gọi công cụ ghi.",
     "multi": "Người dùng yêu cầu hai việc liên quan trong một câu; cần 3-5 lời gọi công cụ.",

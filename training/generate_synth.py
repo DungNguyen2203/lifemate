@@ -1,8 +1,10 @@
 """P34: run a local open-weights teacher to create synthetic apps and records (AUTHORIZATION §15b).
 
+    python training/generate_synth.py taxonomy --teacher <local model dir> --out synth/
     python training/generate_synth.py apps --teacher <local model dir> --data-root <root> --out synth/
     python training/generate_synth.py records --teacher <local model dir> --data-root <root> --out synth/ --count 3000
 
+`taxonomy` writes synth/taxonomy.json (D1; reviewed copy lives at training/synth_taxonomy.json);
 `apps` writes synth/catalog.json (+ rejected.jsonl); `records` writes synth/records.jsonl in the
 train format. Use them with train_planner.py --extra-records synth/records.jsonl --extra-catalog
 synth/catalog.json. Only train inputs are read (format exemplars and context templates).
@@ -18,8 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from synth_data import (DOMAINS, SYSTEM_TOOL, app_errors, app_prompt, assemble_record, extract_json,  # noqa: E402
-                        history_errors, pick_scenario, record_errors, record_prompt)
+from synth_data import (STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY, app_errors, app_prompt,  # noqa: E402
+                        assemble_record, extract_json, history_errors, load_domains, pick_scenario, record_errors,
+                        record_prompt, taxonomy_prompt)
 
 
 class Teacher:
@@ -67,6 +70,32 @@ def _train(data_root: Path):
     return catalog, records
 
 
+def make_taxonomy(args, teacher) -> None:
+    """D1: app types per store category, lowercased and deduplicated in order, with provenance."""
+    import datetime
+
+    domains, rejected, seen = [], [], set()
+    for category, reply in zip(STORE_CATEGORIES, teacher([taxonomy_prompt(c, args.per_category)
+                                                          for c in STORE_CATEGORIES])):
+        try:
+            names = [str(n).strip().lower() for n in extract_json(reply)["domains"]]
+        except (ValueError, KeyError, TypeError) as exc:
+            rejected.append({"category": category, "error": str(exc)})
+            continue
+        for name in names:
+            if name and name not in seen:
+                seen.add(name)
+                domains.append({"category": category, "name": name})
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / "taxonomy.json").open("x", encoding="utf-8") as stream:
+        json.dump({"kind": "synth_taxonomy", "model": str(args.teacher), "seed": args.seed,
+                   "temperature": args.temperature, "date": datetime.date.today().isoformat(),
+                   "prompt_template": taxonomy_prompt("{category}", args.per_category),
+                   "categories": list(STORE_CATEGORIES), "domains": domains, "rejected": rejected},
+                  stream, ensure_ascii=False, indent=1)
+    print(json.dumps({"domains": len(domains), "rejected": len(rejected)}))
+
+
 def make_apps(args, teacher) -> None:
     catalog, _ = _train(args.data_root)
     rng = random.Random(args.seed)
@@ -74,7 +103,7 @@ def make_apps(args, teacher) -> None:
     app_ids = {a["id"] for a in catalog["apps"]}
     pool = [a for a in catalog["apps"] if a["id"] != "sys"]
     apps, rejected = [], []
-    domains = list(DOMAINS) * args.rounds
+    domains = list(load_domains(args.taxonomy)) * args.rounds
     for start in range(0, len(domains), args.batch):
         chunk = domains[start:start + args.batch]
         prompts = [app_prompt(d, args.apps_per_domain, rng.sample(pool, 2)) for d in chunk]
@@ -149,7 +178,7 @@ def make_records(args, teacher) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
-    parser.add_argument("stage", choices=("apps", "records"))
+    parser.add_argument("stage", choices=("taxonomy", "apps", "records"))
     parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -159,12 +188,14 @@ def main(argv=None) -> int:
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--rounds", type=int, default=1, help="apps: passes over the domain list")
     parser.add_argument("--apps-per-domain", type=int, default=2)
+    parser.add_argument("--taxonomy", type=Path, default=TAXONOMY, help="apps: domain list (D1)")
+    parser.add_argument("--per-category", type=int, default=5, help="taxonomy: app types per store category")
     parser.add_argument("--count", type=int, default=3000, help="records: number to keep")
     parser.add_argument("--mix-train-apps", default="contacts,calendar,reminders,notes",
                         help="records: train apps that may be installed next to synthetic ones")
     args = parser.parse_args(argv)
     teacher = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=args.max_new_tokens, seed=args.seed)
-    (make_apps if args.stage == "apps" else make_records)(args, teacher)
+    {"taxonomy": make_taxonomy, "apps": make_apps, "records": make_records}[args.stage](args, teacher)
     return 0
 
 
