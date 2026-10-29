@@ -25,6 +25,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 |---|---|---|
 | **Điểm public thật (portal BTC)** — B0: v3 + ASR 6462 beam 5, code P30 | **49.22** (634 mẫu, 0 timeout, max 12.7s/mẫu) | job 6939, #16 |
 | **Điểm public thật** — LLM 6769, còn lại như B0 | **48.44** (−0.78 so với B0, trong mức nhiễu) | job 6970, #16 |
+| **Điểm public thật** — A1 (6769 + augmentation, job 7007), code R1–R6 + R5 | **48.55** (−0.67 so với B0, +0.11 so với 6769) | job 7039, #16 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | **dev291 end-to-end, LLM 6769** (cấu hình như dưới) | **63.52** (143/291 khớp, 0 timeout, max 11.6s) | job 6852, #2 |
 | dev291, LLM 6769 + **transcript gold** thay ASR (chẩn đoán trần ASR) | 71.56 (161 khớp): ASR hoàn hảo +8.0 | job 7082, #48 |
