@@ -48,6 +48,14 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 29/10: operator đồng ý:
+  - **E1**: fold lớn hold-out 10 app (#64). Đề xuất base 1545 cho train 801 / dev 291. Split chưa tạo; khi tạo xong sẽ thay dev-unseen 5 app làm thước đo chính.
+  - **D1**: taxonomy synth trung lập thay `DOMAINS`, hủy P2 (#65). `runs/synth_6845` không dùng để train.
+  - **A1**: thêm Common Voice vi / FLEURS vi + ledger (#66).
+  - **Dừng Q1** (Qwen3.5 trên persona split); Qwen3.5 thử lại ở bake-off trên fold lớn.
+  - **Dừng RL** (#25).
+  - Kế hoạch theo [2910_baseline-v2](architecture/2910_baseline-v2.md).
+- 29/10: runtime Baseline v2 R1–R4, R6 đã vào `main` (#55, #56, #58): reset KV cache mỗi mẫu, cờ tất định, soft reserve 3s, rails x-ref/`done:false` (bật mặc định), chia đoạn clip > 30s. Mốc dev291 cũ (63.52) chạy **trước** các thay đổi này; mốc mới là job 7101.
 - 28/10: operator chọn đưa P30 thẳng vào `main`, không qua PR ([report P30](handoff/reports/P30.md)). Có hai thay đổi output contract của planner, áp dụng mặc định:
   - một lượt sai định dạng hoặc gọi tool không được cung cấp được thử lại 1 lần (`planner_retries`);
   - block `<tool_call>` cuối bị cắt mà JSON đã đủ thì vẫn nhận.
