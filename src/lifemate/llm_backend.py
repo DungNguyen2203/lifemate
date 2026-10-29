@@ -98,6 +98,12 @@ class LocalLLM:
         # MIG 1g.18gb: 32 tokens @5.3K prompt 11.9s with it, 1.8s without). Flash/mem-efficient stay on.
         torch.backends.cuda.enable_cudnn_sdp(False)
 
+    def reset_cache(self) -> None:
+        """Baseline v2 R1: drop the prefix KV cache so a sample's output never depends on the one
+        before it (a cache kept across samples gave 83/101 turns equal to no-cache). Within a sample
+        the cache is still reused between steps."""
+        self._cache, self._cached_ids = None, []
+
     def generate(self, messages: list[dict], chat_tools: list[dict]) -> str:
         """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating."""
         text, _ = render_prompt(messages, chat_tools, self.tokenizer,

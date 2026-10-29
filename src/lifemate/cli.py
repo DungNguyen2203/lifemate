@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     infer.add_argument("--max-steps", type=int, default=8)
     infer.add_argument("--budget-seconds", type=float, default=30.0,
                        help="per-sample hard deadline; official limit is 30 on the BTC A30")
-    infer.add_argument("--soft-reserve-seconds", type=float, default=5.0,
+    infer.add_argument("--soft-reserve-seconds", type=float, default=3.0,  # Baseline v2 R3: safety net only
                        help="stop planning when less than this is left (0 disables); avoids hard kills")
     infer.add_argument("--resume", action="store_true")
     infer.add_argument("--partial-rows", action="store_true",

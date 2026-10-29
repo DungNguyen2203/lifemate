@@ -77,6 +77,23 @@ class OfflinePlannerTests(unittest.TestCase):
         self.assertNotIn("MARKER_SAMPLE_ONE", json.dumps(llm.seen[1][0]))
 
 
+
+class CacheResetTests(unittest.TestCase):
+    def test_kv_cache_reset_on_each_new_sample_only(self):
+        class CountingLLM(ScriptedLLM):
+            resets = 0
+
+            def reset_cache(self):
+                CountingLLM.resets += 1
+
+        llm = CountingLLM(call("lamp.list", {}), "xong", call("lamp.list", {}), "xong", call("lamp.list", {}))
+        planner = OfflinePlanner(llm)
+        listed = Observation(ToolCall("lamp.list", {}), {"ok": True, "lamps": []}, True)
+        for sample_id, observations in (("a", []), ("a", [listed]), ("b", []), ("b", [listed]), ("a", [])):
+            planner.next_call(Request(sample_id, "bật đèn", CONTEXT, []), TOOLS, observations)
+        self.assertEqual(CountingLLM.resets, 3)  # a, b, a again; never between steps of one sample
+
+
 if __name__ == "__main__":
     unittest.main()
 

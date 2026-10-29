@@ -39,6 +39,7 @@ class OfflinePlanner:
         # (sample_id, len(observations) expected next, last tool name). The name, not the whole call:
         # the agent may normalize arguments (P30 arg_normalizer) before executing our decision.
         self._key: tuple | None = None
+        self._sample: str | None = None  # Baseline v2 R1: KV prefix cache never crosses samples
 
     def next_call(self, request: Request, tools: list[dict],
                   observations: list[Observation]) -> ToolCall | None:
@@ -46,6 +47,11 @@ class OfflinePlanner:
                 and self._key == (request.sample_id, len(observations), observations[-1].call.name)):
             return self._emit(request, observations)
         self._queue = []
+        if request.sample_id != self._sample:
+            self._sample = request.sample_id
+            reset = getattr(self.llm, "reset_cache", None)
+            if reset:
+                reset()
         messages = build_messages(request, observations, self.prompt_version)
         chat_tools = to_chat_tools(tools, self.prompt_version)
         offered = {tool["name"]: tool for tool in tools}
