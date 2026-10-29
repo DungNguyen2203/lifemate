@@ -1,0 +1,48 @@
+{
+ "component": "llm",
+ "repo": "/datastore/hangdv/lifemate/runs/planner_6619/merged",
+ "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+ "source": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
+ "license": "Apache-2.0",
+ "repo_created": "2025-08-05T10:58:03Z",
+ "revision_committed": "2025-09-17T06:56:53Z",
+ "architecture": "Qwen3ForCausalLM (non-thinking instruct)",
+ "parameters": 4022468096,
+ "parameters_method": "sum of tensor shapes in local safetensors headers; equals HF API safetensors.total",
+ "backend": "transformers AutoModelForCausalLM",
+ "dtype": "bfloat16",
+ "quantization": null,
+ "max_context_tokens": 16384,
+ "max_new_tokens": 384,
+ "max_new_tokens_note": "P30: 256 -> 384 so a multi-call turn is not cut; the decoder also keeps complete leading blocks of a cut turn",
+ "prompt_version": "v1",
+ "prompt_version_note": "v1 = prompt LoRA v1-v3 were trained on; switch to v2 only together with an adapter trained on v2 data",
+ "planner_retries": 1,
+ "planner_retries_note": "P30: an invalid turn (bad JSON, tool not offered, invalid ask) is shown back once; nothing reaches the SDK log",
+ "generation": {
+  "do_sample": false,
+  "num_beams": 1,
+  "seed": 20261027
+ },
+ "prompt_format": "tokenizer chat template at pinned revision, tools passed via apply_chat_template(tools=...)",
+ "output_contract": {
+  "call": "one or more <tool_call>\n{\"name\": str, \"arguments\": object}\n</tool_call> blocks, executed in order; only whitespace between/after blocks",
+  "stop": "plain text with no <tool_call> marker",
+  "errors": "empty text, unbalanced/nested tags, text between blocks, invalid/duplicate-key/NaN JSON, wrong types -> DecisionDecodeError, never stop",
+  "queue": "later blocks of a turn are replayed without a new generation only while each previous call executed with ok=true and done!=false; otherwise the model is asked again",
+  "tool_results": "fed back as role=tool messages (template wraps <tool_response>)",
+  "revision": "2026-10-27 P13 run 1: model emitted two well-formed blocks (Qwen tool header allows several); was 'exactly one block'"
+ },
+ "offline": "local_files_only=True; weights baked into image at /models/llm",
+ "revision_note": "revision = base commit; repo is a local directory baked into the image",
+ "prefix_cache": true,
+ "prefix_cache_note": "P20.a: reuse KV of the shared prompt prefix between turns; A/B job 6445 same next-call accuracy (50/101), LLM/sample p95 16.0s -> 11.4s",
+ "pinned": {
+  "what": "Baseline v2 R0: exact config of B0, the best public submission (49.22, job 6939, #16)",
+  "code_commit": "9d7b4f7d509d951d83548c82eb1e8478879d9dc4",
+  "hpc_job": 6939,
+  "public_score": 49.22,
+  "weights_sha256": "ee5236000ad275e0de38a4fc51333e0d1f27b71cf92b5423bad4552d53183cf7",
+  "weights": "runs/planner_6619/merged/model.safetensors"
+ }
+}
