@@ -47,7 +47,8 @@ if [[ ${ORACLE:-0} == 1 ]]; then  # diagnostic: gold transcripts instead of ASR 
 else
 python -m lifemate infer --data-root ../data --split train --ids-file "$ids_file" --ids-key "${IDS_KEY:-dev}" \
   --asr-config "$out/asr.json" \
-  --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}" --partial-rows \n  ${NO_RAILS:+--no-rails}
+  --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}" --partial-rows \
+  ${NO_RAILS:+--no-rails}
 fi
 echo "infer exit=$?"
 set -e
