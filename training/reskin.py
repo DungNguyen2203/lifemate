@@ -3,8 +3,11 @@
 Code renames apps/tools/parameters (`augment.rename_record`); the teacher only rewrites prose (tool and
 parameter descriptions, user utterances, assistant text) towards a new domain. Slot values said in the
 utterances are wrapped as ⟦value⟧ and must come back unchanged, so the gold label is the original one
-through the renaming and does not depend on teacher quality. Tool results are kept as they are.
-ponytail: numbers/times are said in words, so they are not wrapped; the prompt asks to keep them.
+through the renaming and does not depend on teacher quality. Tool results are kept as they are
+(free text there is matched by the gold calls, e.g. event titles, so rewriting it could break labels).
+Kept records also pass `synth_data.record_errors` (schema, offered tools, x-ref from earlier results)
+and L1: every number and time `vi_itn` finds in the original utterances is still found after the rewrite
+(numbers/times are said in words, so they cannot be wrapped).
 """
 from __future__ import annotations
 
@@ -13,12 +16,15 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from augment import SYSTEM_TOOL, rename_record  # noqa: E402
-from synth_data import extract_json  # noqa: E402
+from lifemate.vi_itn import find_vi_numbers, find_vi_times  # noqa: E402
+from synth_data import extract_json, record_errors  # noqa: E402
 
 MARK = re.compile(r"⟦([^⟧]*)⟧")
 
@@ -64,9 +70,16 @@ def _leaves(value, path=()):
 
 def _same_shape_and_marks(before: dict, after) -> bool:
     old, new = dict(_leaves(before)), dict(_leaves(after))
-    return old.keys() == new.keys() and all(isinstance(new[k], str) and new[k].strip()
+    return old.keys() == new.keys() and all(isinstance(new[k], str) and (new[k].strip() or not v.strip())
                                             and Counter(MARK.findall(new[k])) == Counter(MARK.findall(v))
                                             for k, v in old.items())
+
+
+def _l1_values(item: dict) -> Counter:
+    texts = [item["audio_text"]] + [t["audio_text"] for t in item["history"] if t["role"] == "user"]
+    now = datetime.fromisoformat(item["context"]["current_time"])
+    return Counter([("n", n) for t in texts for n in find_vi_numbers(t)] +
+                   [("t", x.isoformat()) for t in texts for x in find_vi_times(t, now) if x is not None])
 
 
 def reskin_prompt(payload: dict, domain: str) -> str:
@@ -90,7 +103,7 @@ def reskin_record(pairs, domain: str, teacher, rng) -> list:
         if not _same_shape_and_marks(payload, text):
             out.append(None)
             continue
-        tools = copy.deepcopy(tools)
+        original, tools = item, copy.deepcopy(tools)
         for tool in tools:
             if tool["name"] in text["tools"]:
                 tool["description"] = unwrap(text["tools"][tool["name"]]["description"])
@@ -102,5 +115,8 @@ def reskin_record(pairs, domain: str, teacher, rng) -> list:
         for turn, new in zip(item["history"], text["history"]):
             turn["audio_text" if turn["role"] == "user" else "text"] = unwrap(new)
         item["tools"], item["reskin_domain"] = tools, domain
+        if record_errors(item, {t["name"]: t for t in tools}) or _l1_values(original) - _l1_values(item):
+            out.append(None)
+            continue
         out.append((item, tools))
     return out
