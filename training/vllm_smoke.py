@@ -4,6 +4,7 @@ import os
 import sys
 
 os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")
+os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")  # flashinfer sampler JIT needs nvcc (7287)
 
 
 def main() -> int:
@@ -13,8 +14,10 @@ def main() -> int:
     out = llm.chat([[{"role": "user", "content": "Trả lời đúng một từ: thủ đô Việt Nam?"}]],
                    SamplingParams(temperature=0, max_tokens=8), use_tqdm=False)
     text = out[0].outputs[0].text.strip()
-    print("smoke:", text)
-    return 0 if text else 1
+    sampled = llm.chat([[{"role": "user", "content": "Kể tên một thành phố ở Việt Nam."}]],  # the path teachers use
+                       SamplingParams(temperature=0.8, top_p=0.95, max_tokens=8, seed=0), use_tqdm=False)
+    print("smoke:", text, "| sampled:", sampled[0].outputs[0].text.strip())
+    return 0 if text and sampled[0].outputs[0].text.strip() else 1
 
 
 if __name__ == "__main__":
