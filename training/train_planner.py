@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lifemate.catalog import tools_for_sample  # noqa: E402
-from lifemate.context_builder import ContextBudgetError, render_prompt, to_chat_tools  # noqa: E402
+from lifemate.context_builder import PROMPT_VERSIONS, ContextBudgetError, render_prompt, to_chat_tools  # noqa: E402
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 from augment import (AugmentConfig, augment_record, empty_read_counterfactual,  # noqa: E402
@@ -344,7 +344,7 @@ def main(argv=None) -> int:
     parser.add_argument("--transcripts", type=Path, nargs="+", help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
     parser.add_argument("--noisy-fraction", type=float, default=0.0, help="train: share of records using it")
     # P30-P34 (defaults reproduce LoRA v1-v3 data exactly)
-    parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1",
+    parser.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1",
                         help="must equal prompt_version of the LLM config the adapter is deployed with")
     parser.add_argument("--normalize-digits", action="store_true", help="same as the ASR config option")
     parser.add_argument("--target-format", choices=("json", "xml"), default="json",

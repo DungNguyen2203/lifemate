@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lifemate.context_builder import build_messages  # noqa: E402
+from lifemate.context_builder import PROMPT_VERSIONS, build_messages  # noqa: E402
 from lifemate.contracts import Observation, Request, ToolCall  # noqa: E402
 from lifemate.data import Dataset  # noqa: E402
 from lifemate.text_normalize import format_nbest, spoken_digits_to_numerals  # noqa: E402
@@ -89,7 +89,7 @@ def main(argv=None) -> int:
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--split-file", type=Path, required=True, help="P02 split.json; only its train IDs are used")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1")
     parser.add_argument("--normalize-digits", action="store_true")
     args = parser.parse_args(argv)
     train_ids = set(json.loads(args.split_file.read_text(encoding="utf-8"))["train"])

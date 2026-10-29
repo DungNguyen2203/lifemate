@@ -54,6 +54,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 - `src/lifemate/contracts.py` và evaluator proxy `src/lifemate/evaluation.py`.
 - Cấu hình chấm: LLM bf16 greedy, context ≤16,384, budget 30s/mẫu.
 - Prompt planner mặc định `prompt_version: v1` (giữ nguyên từng byte so với P12/P13). `v2` chỉ dùng với adapter được train trên dữ liệu v2.
+- **`v3` (decision #105, 29/10):** v1 giữ nguyên từng byte + khối gợi ý `[gợi ý: số …; giờ …]` do `vi_itn` tính sau mỗi lượt người dùng (số ≥ 10 nói bằng chữ, giờ có đồng hồ; mơ hồ thì bỏ). Chỉ dùng với adapter train bằng `--prompt-version v3`; mặc định vẫn v1.
 
 ## 5. Quyết định gần đây
 
