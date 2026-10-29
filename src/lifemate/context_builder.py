@@ -14,7 +14,9 @@ MAX_CONTEXT_TOKENS = 16_384  # competition ceiling
 # v3 (L1 step 2, decision #105): v1 byte-identical + a value hint ("[gợi ý: số …; giờ …]") computed by
 # vi_itn after every user turn, so spoken numbers/relative times reach the model already resolved.
 # Training data must be rendered with the same version the deployed adapter uses.
-PROMPT_VERSIONS = ("v1", "v2", "v3")
+# v4 (decision #124): v3 + one rule in the v1 system prompt: search with the user's exact words, list without
+# arguments when there is nothing to filter (264/279 train gold queries are verbatim, 60% of reads take none).
+PROMPT_VERSIONS = ("v1", "v2", "v3", "v4")
 WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
 KIND_TAGS = {"read": "[đọc] ", "write": "[ghi] ", "meta": ""}
 
@@ -33,6 +35,10 @@ Ngữ cảnh:
 - Người dùng: {name}, thành phố {city}
 - Địa chỉ nhà: {home_address}
 - Địa chỉ cơ quan: {work_address}"""
+
+V4_RULE = ("Khi tìm kiếm theo tên hoặc từ khoá, dùng đúng nguyên văn cụm từ người dùng nói (giữ cả danh xưng như "
+           "\"Sếp\", \"cô giáo\"); không có gì để lọc thì gọi công cụ liệt kê không tham số.")
+SYSTEM_V4 = SYSTEM.replace("Ba trường hợp:", V4_RULE + "\nBa trường hợp:", 1)
 
 SYSTEM_V2 = """Bạn là trợ lý LifeMate trên điện thoại, thực hiện yêu cầu cuối của người dùng bằng các công cụ được cung cấp.
 Mỗi lượt gọi một công cụ; chỉ gọi nhiều công cụ trong cùng một lượt khi chúng độc lập, không cần kết quả của nhau. Khi đã xong hoặc không cần làm gì thêm, trả lời ngắn bằng văn bản, không gọi công cụ.
@@ -114,7 +120,7 @@ def value_hints(text: str, current_time: str) -> str:
 
 
 def _user(text: str, current_time: str, prompt_version: str) -> str:
-    hint = value_hints(text, current_time) if prompt_version == "v3" else ""
+    hint = value_hints(text, current_time) if prompt_version in ("v3", "v4") else ""
     return f"{text}\n{hint}" if hint else text
 
 
@@ -143,6 +149,8 @@ def build_messages(request: Request, observations: list[Observation], prompt_ver
                   **{k: profile.get(k, "") for k in ("name", "city", "home_address", "work_address")})
     if prompt_version == "v2":
         system = SYSTEM_V2.format(**fields, **calendar_facts(context["current_time"]))
+    elif prompt_version == "v4":
+        system = SYSTEM_V4.format(**fields)
     else:
         system = SYSTEM.format(**fields)
     messages: list[dict] = [{"role": "system", "content": system}]
