@@ -262,6 +262,8 @@ def train(args) -> None:
                                           "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
                     log.flush()
                     running, counted = 0.0, 0
+        if args.save_every_epoch and epoch + 1 < len(orders):  # P3: epoch adapters to average (wise_ft.py)
+            model.save_pretrained(args.out / f"adapter_epoch{epoch + 1}")
     model.save_pretrained(args.out / "adapter")
     merged = model.merge_and_unload()
     merged.config.use_cache = True
@@ -359,6 +361,7 @@ def main(argv=None) -> int:
     parser.add_argument("--ckpt-min-tokens", type=int, default=0,
                         help="train: gradient checkpointing only for sequences longer than this (0 = always)")
     parser.add_argument("--lora-alpha", type=int, help="default 2 x rank")
+    parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
     args = parser.parse_args(argv)
     if bool(args.extra_records) != bool(args.extra_catalog):
         parser.error("--extra-records and --extra-catalog go together")
