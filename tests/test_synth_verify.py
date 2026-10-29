@@ -76,5 +76,19 @@ class VerifyTests(unittest.TestCase):  # D3 (#65)
                 verify_records(args, FakeB())
 
 
+class VllmVenvTests(unittest.TestCase):  # #108
+    def test_teacher_reexecs_only_into_an_existing_vllm_venv(self):
+        from training.generate_synth import vllm_python
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "src" / "training" / "generate_synth.py"
+            script.parent.mkdir(parents=True)
+            script.write_text("")
+            self.assertIsNone(vllm_python(script))
+            python = Path(tmp) / "venv" / "vllm" / "bin" / "python"
+            python.parent.mkdir(parents=True)
+            python.write_text("")
+            self.assertEqual(vllm_python(script), python.resolve())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -209,9 +209,59 @@ class QwenASRTranscriber(OfflineTranscriber):
 BACKENDS = {"whisper": OfflineTranscriber, "qwen3_asr": QwenASRTranscriber}
 
 
+class CachedTranscriber:
+    """Dev-only speed-up (#108): reuse `transcribe_sample` results of an identical earlier decode.
+
+    Decoding is deterministic (7101/7102 byte-identical), so planner-only e2e comparisons can skip ASR.
+    Key = model dir + revision + every decoding option + the clip paths (+ history/profile when the
+    context prompt is on). Never set in the container: its timing would not measure ASR.
+    """
+
+    OPTIONS = ("repo", "revision", "language", "num_beams", "max_new_tokens", "history_num_beams",
+               "context_prompt", "prompt_max_tokens", "normalize_digits", "nbest")
+
+    def __init__(self, transcriber, path: Path):
+        self.transcriber, self.path = transcriber, Path(path)
+        self.settings = {k: getattr(transcriber, k, None) for k in self.OPTIONS}
+        self.entries = {}
+        if self.path.is_file():
+            with self.path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    if line.strip():
+                        row = json.loads(line)
+                        self.entries[row["key"]] = (row["earlier"], row["final"])
+
+    def load(self) -> None:  # the model loads lazily on the first miss
+        pass
+
+    def warm_up(self) -> None:
+        pass
+
+    def _key(self, audio, history_audio, history, profile) -> str:
+        import hashlib
+        extra = [history, profile] if self.settings.get("context_prompt") else []
+        blob = json.dumps([self.settings, str(audio), [str(p) for p in history_audio], extra], ensure_ascii=False,
+                          sort_keys=True, default=str)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+    def transcribe_sample(self, audio, history_audio, history, profile=None):
+        key = self._key(audio, history_audio, history, profile)
+        if key not in self.entries:
+            earlier, final = self.transcriber.transcribe_sample(audio, history_audio, history, profile)
+            self.entries[key] = (list(earlier), final)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as stream:  # one line per append: safe for parallel jobs
+                stream.write(json.dumps({"key": key, "audio": str(audio), "earlier": list(earlier), "final": final},
+                                        ensure_ascii=False) + "\n")
+        earlier, final = self.entries[key]
+        return list(earlier), final
+
+
 def transcriber_from_config(path: Path, **overrides) -> OfflineTranscriber:
     """Pick the ASR backend from the config's `backend` key (default Whisper)."""
     backend = json.loads(Path(path).read_text(encoding="utf-8")).get("backend", "whisper")
     if backend not in BACKENDS:
         raise ValueError(f"unknown ASR backend {backend!r}; expected one of {sorted(BACKENDS)}")
-    return BACKENDS[backend].from_config(path, **overrides)
+    transcriber = BACKENDS[backend].from_config(path, **overrides)
+    cache = json.loads(Path(path).read_text(encoding="utf-8")).get("cache")
+    return CachedTranscriber(transcriber, cache) if cache else transcriber
