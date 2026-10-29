@@ -52,6 +52,23 @@ def epoch_pairs(own: list, extra: list, max_share: float, rng: random.Random) ->
     return own + rng.sample(extra, min(cap, len(extra)))
 
 
+def prefetched(items, make, ahead: int):
+    """`make(item)` for each item in order, computed up to `ahead` items early on threads. Audio reading,
+    speed perturbation, log-mel features and tokenizing (numpy/Rust, mostly GIL-free) then overlap the
+    GPU step instead of leaving the GPU idle."""
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=ahead) as pool:
+        pending = deque()
+        for item in items:
+            pending.append(pool.submit(make, item))
+            if len(pending) > ahead:
+                yield pending.popleft().result()
+        while pending:
+            yield pending.popleft().result()
+
+
 def speed_perturb(samples, factor: float):
     """Resample a float waveform to `factor` x speed (pitch shifts too, as in Kaldi speed perturbation)."""
     import numpy as np
@@ -81,6 +98,7 @@ def main(argv=None) -> int:
     parser.add_argument("--extra-pairs", type=Path, help="A2: external corpus pairs.jsonl (A1)")
     parser.add_argument("--extra-max-share", type=float, default=0.4, help="A2: cap of extra pairs per epoch")
     parser.add_argument("--save-every-epoch", action="store_true", help="A2: fp16 checkpoint_epoch<N> after each epoch")
+    parser.add_argument("--prefetch", type=int, default=3, help="batches prepared ahead on CPU threads")
     args = parser.parse_args(argv)
     factors = [float(f) for f in args.speed_perturb.split(",") if f]
 
@@ -115,16 +133,18 @@ def main(argv=None) -> int:
         model.model.encoder.requires_grad_(False)
     start_id = model.config.decoder_start_token_id
 
-    def batch(chunk):
+    def batch(job):  # CPU only, runs on a prefetch thread; its own RNG keeps runs deterministic
+        epoch, index, chunk = job
+        local = random.Random(f"{args.seed}-{epoch}-{index}")
         audio = [np.frombuffer(read_wav(folder / p), dtype="<i2").astype(np.float32) / 32768.0 for p, _ in chunk]
         if factors:
-            audio = [speed_perturb(a, rng.choice(factors)) if rng.random() < 0.5 else a for a in audio]
+            audio = [speed_perturb(a, local.choice(factors)) if local.random() < 0.5 else a for a in audio]
         features = processor.feature_extractor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt").input_features
         ids = [processor.tokenizer(t).input_ids for _, t in chunk]
         ids = [x[1:] if x[0] == start_id else x for x in ids]  # the model prepends decoder_start itself
         width = max(map(len, ids))
         labels = torch.tensor([x + [-100] * (width - len(x)) for x in ids])
-        return features.cuda(), labels.cuda()
+        return features.pin_memory(), labels.pin_memory()
 
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
@@ -150,8 +170,9 @@ def main(argv=None) -> int:
         order = epoch_pairs(pairs, extra, args.extra_max_share, rng)
         rng.shuffle(order)
         chunks = [order[i:i + args.batch_size] for i in range(0, len(order), args.batch_size)]
-        for index, chunk in enumerate(chunks):
-            features, labels = batch(chunk)
+        jobs = [(epoch, index, chunk) for index, chunk in enumerate(chunks)]
+        for index, (features, labels) in enumerate(prefetched(jobs, batch, args.prefetch)):
+            features, labels = features.cuda(non_blocking=True), labels.cuda(non_blocking=True)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 loss = model(input_features=features, labels=labels).loss / args.grad_accum
             loss.backward()
