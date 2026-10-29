@@ -14,10 +14,10 @@
 
 | Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
 |---|---|---|
-| ASR | PhoWhisper-medium fine-tune toàn bộ (job 6462), beam 5 | `runs/asr_ft_6462` |
+| ASR | **PhoWhisper-large** fine-tune toàn bộ, 6 epoch + SpecAugment + speed perturb (job 7244, A2 #73), beam 5. Thay 6462 ngày 29/10: public 50.93 vs 49.22 | `runs/asr_ft_7244` |
 | LLM | Qwen3-4B-Instruct-2507 + LoRA **6769** (công thức v3, lr 2e-4), đã merge, prompt v1 | `runs/planner_6769/merged` |
 
-Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
+Tổng khoảng 5.57B tham số với ASR large (giới hạn: <6B, LLM <5B); đếm lại từ safetensors trước khi build ảnh. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
 
 ## 3. Số đo mới nhất (proxy, không phải scorer BTC)
 
@@ -27,6 +27,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | **Điểm public thật** — LLM 6769, còn lại như B0 | **48.44** (−0.78 so với B0, trong mức nhiễu) | job 6970, #16 |
 | **Điểm public thật** — A1 (6769 + augmentation, job 7007), code R1–R6 + R5 | **48.55** (−0.67 so với B0, +0.11 so với 6769) | job 7039, #16 |
 | **Điểm public thật** — B0 + ASR A2 medium 7121 | **49.11** (−0.11 so B0; 265/634 mẫu đổi đầu ra) | job 7288, #16 |
+| **Điểm public thật** — B0 + **ASR A2 large 7244** | **50.93** (+1.71 so B0): cao nhất; p50/max 7.1/18.1s/mẫu trên MIG | job 7346, #16 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
@@ -96,3 +97,4 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 6. Public (49.22) thấp hơn proxy dev291 (57.86) 8.6 điểm. Lý do chính có lẽ là tool lạ: 282/634 dự đoán public gọi tool không có trong train. Dev291 không đo được phần này; dùng dev-unseen (app-holdout) để đo.
 7. **dev291 không dự đoán public**: 6769 hơn B0 5.66 trên dev291 nhưng public 48.44 so với 49.22. Chọn model theo dev291 có thể sai; từ giờ mọi ứng viên cần đo cả dev-unseen hoặc public trước khi chốt.
 8. **Public ~49 không nhúc nhích** qua 4 bài nộp (lr, augmentation, ASR tốt hơn): 48.44–49.22. Trần planner với tool lạ khi ASR hoàn hảo (oracle fold lớn 7241) ≈ 51 → nút thắt public là planner trên tool lạ, không phải ASR.
+9. **Quy luật đo (29/10):** e2e trên 291 mẫu dao động ±2–3 điểm vì planner đổi đáp án ở nhiều mẫu; public 634 mẫu dao động ±1.5. Chọn ASR theo **entity-error/WER** (hàng nghìn token, phương sai thấp), không theo e2e dev291: e2e large −2.74 nhưng public +1.82 so với medium. Thời gian max 18.1s trên MIG với ASR large: còn dư so với 30s nhưng phải đo lại trong Docker.
