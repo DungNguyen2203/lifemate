@@ -39,6 +39,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 ## 4. Những thứ đã chốt (đổi phải mở issue `decision` trước)
 
 - Dev split `outputs/dev_split/20261027/split.json` (SHA `e0c40d1b…`), dev30 `outputs/dev_split/20261027/dev30.json`.
+- **Thước đo chọn model (#45, 29/10):** chính là e2e dev-unseen (154 mẫu `data/app_holdout/split.json`, planner train chỉ trên `train` 896 của split đó); xác nhận bằng public (không tune trên public); dev291 chỉ để bắt tụt trên tool quen. Model persona-split không đo trên dev-unseen được (120/154 mẫu nằm trong train của nó).
 - Prompt hệ thống và output contract của planner (P12, P13).
 - `src/lifemate/contracts.py` và evaluator proxy `src/lifemate/evaluation.py`.
 - Cấu hình chấm: LLM bf16 greedy, context ≤16,384, budget 30s/mẫu.
@@ -68,6 +69,6 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất.
 3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.
-5. Mọi so sánh từ giờ dùng dev291 (57.86); dev30 quá nhỏ và lạc quan.
+5. ~~Mọi so sánh dùng dev291~~ → thay bằng dev-unseen (#45). dev30 quá nhỏ và lạc quan. dev-unseen 154 mẫu: sai số chuẩn khoảng ±4 điểm mỗi số.
 6. Public (49.22) thấp hơn proxy dev291 (57.86) 8.6 điểm. Lý do chính có lẽ là tool lạ: 282/634 dự đoán public gọi tool không có trong train. Dev291 không đo được phần này; dùng dev-unseen (app-holdout) để đo.
 7. **dev291 không dự đoán public**: 6769 hơn B0 5.66 trên dev291 nhưng public 48.44 so với 49.22. Chọn model theo dev291 có thể sai; từ giờ mọi ứng viên cần đo cả dev-unseen hoặc public trước khi chốt.

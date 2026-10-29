@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 09:10**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 09:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -67,6 +67,8 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | **H1: prompt v2 + augmentation** | dev-unseen | **45.82** | **+4.12 so với H0**: augmentation giúp với tool lạ | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | ASR Qwen3-ASR-0.6B zero-shot | WER dev | 32.92% (beam 5: 31.21%) | kém PhoWhisper fine-tune (10.34%) → **bỏ**, không fine-tune | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
 
+**Thước đo chọn model đổi sang dev-unseen + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45)), vì dev291 không dự đoán public.
+
 **Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc)
 
 | Hướng | Việc | Trạng thái | Issue |
@@ -76,6 +78,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Dữ liệu tổng hợp (Qwen3-8B) → P2 | sinh 3000 bản ghi (đã có 2475) → train P2 (công thức 6769 + synth) → e2e | đang sinh | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
 | A1: 6769 + augmentation | train → e2e dev291 + **public** (job 7039, tự chạy sau train; vì dev291 không dự đoán public) | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | F1: 6769 trên toàn bộ train | train → public | **tạm giữ**: công thức 6769 không tăng public, chưa đáng chiếm slot | [#4](https://github.com/DungNguyen2203/lifemate/issues/4) |
+| Đo lại mốc trên app-holdout | HB (công thức B0), H2 (6769), H3 (A1) → e2e dev-unseen | chờ slot | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 | Qwen3.5-4B (text 4.21B tham số) | probe xong; code xong (tool call XML, LoRA linear-attn, tắt prefix cache); train Q1 (công thức 6769) → e2e dev291 | đang train | [#33](https://github.com/DungNguyen2203/lifemate/issues/33) |
 
 ## 1. Cài đặt và chạy thử
