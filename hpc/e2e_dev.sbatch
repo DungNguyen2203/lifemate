@@ -53,3 +53,7 @@ echo "infer exit=$?"
 set -e
 python -m lifemate.evaluation --data-root ../data --predictions "$out/run/predictions.jsonl" --out "$out/eval.json"
 python training/analyze_errors.py --data-root ../data --predictions "$out/run/predictions.jsonl" --out "$out/errors.json"
+if [[ -s $out/run/journal.jsonl ]]; then  # Baseline v2 timing: p50/p95/max per sample, ASR vs LLM split
+  python -m lifemate.benchmark "$out/run/journal.jsonl" --hardware "H200 MIG ${SLURM_JOB_PARTITION} (not the BTC A30)" \
+    > "$out/timing.json" || echo "timing summary failed" >&2
+fi
