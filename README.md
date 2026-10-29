@@ -36,6 +36,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 |---|---|---|
 | B0 (29/10) | ASR fine-tune + beam 5, LoRA v3 | **49.22** |
 | 6769 (29/10) | như B0, LLM đổi sang 6769 | 48.44 |
+| A1 (29/10) | 6769 + augmentation (đổi tên tool, xáo tool, bỏ app, bước sửa lỗi), code R1–R6 + R5 | 48.55 |
 
 **Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
 
@@ -51,7 +52,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 17:38**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 17:48**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -69,7 +70,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | H2: công thức 6769 (lr 2e-4), split app-holdout | dev-unseen | 38.58 (48/154) | −3.65 so với HB, CI90 [−8.2, 0.7], P(Δ>0) 0.08; lệch R5, chờ 7133 để so sạch | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 | **H3: 6769 + augmentation A1**, split app-holdout | dev-unseen | **42.30** (48/154) | **+3.72 so với H2** (cùng code), CI90 [−1.3, 8.8], P(Δ>0) 0.89: augmentation giúp tool lạ | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 | A1: 6769 + augmentation, persona split (code R1–R6 + R5) | dev291 | 57.27 (146/291) | −6.25 so với 6769 (6852, code P30): khác code, chờ mốc 7101 | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
-| A1 public (7039) | public (chờ nộp) | file `outputs/public/submission_A1.jsonl` | 633 ok / 1 lỗi giới hạn bước, max 15.2s | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
+| A1 public (7039) | public | **48.55** | B0 49.22, 6769 48.44: cả ba trong ~0.8 điểm; augmentation (+3.7 dev-unseen) không chuyển sang public | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
 | Mốc mới: 6769 trên code R1–R6 + R5 | dev291 | **63.95** (163/291) | +0.43 so với code cũ (6852): runtime mới không gây tụt; A1 kém 6769 −6.68 cùng code | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
 | **ASR A2 medium** (6 epoch, SpecAugment, speed perturb, dữ liệu thi) | dev291 WER / entity-error | **9.15% / 14.78%** | so 6462 10.34% / 17.53%: **qua gate A2**; chờ e2e | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
 | Đếm tham số từ safetensors | — | 4,786,326,016 | < 6B, LLM 4.02B < 5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
