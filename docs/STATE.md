@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 29/10/2026, chọn LLM 6769 (job 6852).
+> Cập nhật: 29/10/2026, fold lớn E1 (#64).
 
 ## 1. Mục tiêu và hạn
 
@@ -40,7 +40,8 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 ## 4. Những thứ đã chốt (đổi phải mở issue `decision` trước)
 
 - Dev split `outputs/dev_split/20261027/split.json` (SHA `e0c40d1b…`), dev30 `outputs/dev_split/20261027/dev30.json`.
-- **Thước đo chọn model (#45, 29/10):** chính là e2e dev-unseen (154 mẫu `data/app_holdout/split.json`, planner train chỉ trên `train` 896 của split đó); xác nhận bằng public (không tune trên public); dev291 chỉ để bắt tụt trên tool quen. Model persona-split không đo trên dev-unseen được (120/154 mẫu nằm trong train của nó).
+- **Thước đo chọn model (#45, E1 #64, 29/10):** chính là e2e trên **fold lớn** `data/app_holdout10/split.json` (SHA `03ac855e…`): hold-out 10 app chỉ có ở train (learning, video_meeting, bike_rental, loyalty, library, podcast_radio, home_energy, package_tracking, household_chores, subscriptions), base toàn bộ 1545 mẫu → **train 801 / dev 291**; planner chỉ train trên `train` 801. Xác nhận bằng public (không tune trên public). Gate: Δ ghép cặp ≥ +2 và P(Δ>0) ≥ 0.8 (`training/compare_runs.py`). Fold 5 app cũ (`data/app_holdout/split.json`, 154 mẫu, nằm trọn trong dev fold lớn) chỉ còn cho HB/H2/H3 (#45).
+  - Lưu ý fold lớn: 150/291 mẫu dev291 nằm trong train fold lớn, nên dev291 của model fold lớn chỉ bắt tụt trên tool quen, nên báo thêm trên 141 mẫu dev291 ngoài train fold lớn. ASR 6462 train trên persona train, đã thấy 225/291 clip dev fold lớn: điểm tuyệt đối và oracle trên fold lớn lạc quan về ASR; Δ planner ghép cặp vẫn dùng được. 66 mẫu (dev fold lớn ∩ dev291) sạch cả ASR lẫn planner.
 - Prompt hệ thống và output contract của planner (P12, P13).
 - `src/lifemate/contracts.py` và evaluator proxy `src/lifemate/evaluation.py`.
 - Cấu hình chấm: LLM bf16 greedy, context ≤16,384, budget 30s/mẫu.
@@ -49,7 +50,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 ## 5. Quyết định gần đây
 
 - 29/10: operator đồng ý:
-  - **E1**: fold lớn hold-out 10 app (#64). Đề xuất base 1545 cho train 801 / dev 291. Split chưa tạo; khi tạo xong sẽ thay dev-unseen 5 app làm thước đo chính.
+  - **E1**: fold lớn hold-out 10 app (#64), base 1545, train 801 / dev 291. **Đã tạo** (`python -m lifemate.dev_split --holdout-apps <10 app> --name app_holdout10`), thay dev-unseen 5 app làm thước đo chính (§4).
   - **D1**: taxonomy synth trung lập thay `DOMAINS`, hủy P2 (#65). `runs/synth_6845` không dùng để train.
   - **A1**: thêm Common Voice vi / FLEURS vi + ledger (#66).
   - **Dừng Q1** (Qwen3.5 trên persona split); Qwen3.5 thử lại ở bake-off trên fold lớn.

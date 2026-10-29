@@ -69,8 +69,9 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | RL (GRPO, SDK train, từ 6769) | dev291 | 63.84 | +0.32 so với 6769 (cùng 143 khớp): không tăng, dừng hướng này | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
 | Trần ASR: transcript gold thay ASR (LLM 6769, chẩn đoán) | dev291 | 71.56 (161 khớp) | ASR hoàn hảo chỉ +8.0; 28 điểm còn lại là lỗi planner | [#48](https://github.com/DungNguyen2203/lifemate/issues/48) |
 | Tăng tốc train (ghép chuỗi) | smoke 400 ví dụ | 11.7 s/bước so với 29.4 (2.7×), token 3.9× ít hơn | áp cho mọi bản train mới | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
+| E1: fold lớn hold-out 10 app | — | train 801 / dev 291 (`data/app_holdout10/split.json`) | thay dev-unseen 154 mẫu làm thước đo chính | [#64](https://github.com/DungNguyen2203/lifemate/issues/64) |
 
-**Thước đo chọn model đổi sang dev-unseen + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45)), vì dev291 không dự đoán public.
+**Thước đo chọn model: fold lớn + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45), [#64](https://github.com/DungNguyen2203/lifemate/issues/64)), vì dev291 không dự đoán public.
 
 **Baseline v2 Phase 0** ([2910_baseline-v2.md](docs/architecture/2910_baseline-v2.md)) — đã code và merge, đang đo trên HPC:
 
