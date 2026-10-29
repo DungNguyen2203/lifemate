@@ -3,7 +3,7 @@ import os
 import unittest
 from pathlib import Path
 
-from lifemate.llm_backend import LocalLLM, reusable_prefix
+from lifemate.llm_backend import LocalLLM, TokenRunGuard, reusable_prefix
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "llm-model.example.json"
 
@@ -74,6 +74,23 @@ class RealModelSmoke(unittest.TestCase):
         self.assertEqual(first, llm.generate(messages, tools))
         decision = decode_decision(first)
         self.assertEqual(decision.name, "alarm.create")
+
+
+
+
+class TokenRunGuardTests(unittest.TestCase):
+    def test_run_guard_bans_a_token_repeated_too_long_in_the_completion_only(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed")
+        guard = TokenRunGuard(prompt_len=4, max_run=3)
+        scores = lambda: torch.zeros(1, 10)
+        out = guard(torch.tensor([[0, 0, 0, 0, 5, 5]]), scores())  # prompt run ignored, completion run 2 < 3
+        self.assertTrue(torch.isfinite(out).all())
+        out = guard(torch.tensor([[1, 2, 3, 4, 5, 5, 5]]), scores())
+        self.assertEqual(out[0, 5].item(), float("-inf"))
+        self.assertTrue(torch.isfinite(out[0, :5]).all())
 
 
 if __name__ == "__main__":

@@ -18,6 +18,21 @@ def reusable_prefix(new_ids: list[int], old_ids: list[int], *, cached: int) -> i
     return max(0, min(common, cached, len(new_ids) - 1))
 
 
+
+class TokenRunGuard:
+    """Greedy decoding can loop on one token (job 7082, train_1117: a number of endless zeros until
+    max_new_tokens, then an undecodable turn). Once the completion has repeated the same token
+    `max_run` times in a row, that token is banned for the next step; normal output is unchanged."""
+
+    def __init__(self, prompt_len: int, max_run: int = 32):
+        self.prompt_len, self.max_run = prompt_len, max_run
+
+    def __call__(self, input_ids, scores):
+        tail = input_ids[0, self.prompt_len:][-self.max_run:]
+        if len(tail) == self.max_run and bool((tail == tail[-1]).all()):
+            scores[0, tail[-1]] = float("-inf")
+        return scores
+
 class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
@@ -90,6 +105,7 @@ class LocalLLM:
                                 template_kwargs=self.chat_template_kwargs)
         self.load()
         import torch
+        from transformers import LogitsProcessorList
 
         inputs = self.tokenizer(text, return_tensors="pt", add_special_tokens=False).to(self._model.device)
         torch.manual_seed(self.seed)
@@ -110,7 +126,8 @@ class LocalLLM:
             output = self._model.generate(**inputs, do_sample=False, num_beams=1,
                                           max_new_tokens=self.max_new_tokens,
                                           temperature=None, top_p=None, top_k=None,
-                                          pad_token_id=self.tokenizer.eos_token_id, **extra)
+                                          pad_token_id=self.tokenizer.eos_token_id,
+                                          logits_processor=LogitsProcessorList([TokenRunGuard(inputs["input_ids"].shape[1])]), **extra)
         if self.prefix_cache:
             self._cached_ids = output[0].tolist()
         new_tokens = output[0, inputs["input_ids"].shape[1]:]
