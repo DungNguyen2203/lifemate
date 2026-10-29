@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 13:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 14:51**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -71,7 +71,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Trần ASR: transcript gold thay ASR (LLM 6769, chẩn đoán) | dev291 | 71.56 (161 khớp) | ASR hoàn hảo chỉ +8.0; 28 điểm còn lại là lỗi planner | [#48](https://github.com/DungNguyen2203/lifemate/issues/48) |
 | Tăng tốc train (ghép chuỗi) | smoke 400 ví dụ | 11.7 s/bước so với 29.4 (2.7×), token 3.9× ít hơn | áp cho mọi bản train mới | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 | E1: fold lớn hold-out 10 app | — | train 801 / dev 291 (`data/app_holdout10/split.json`) | thay dev-unseen 154 mẫu làm thước đo chính | [#64](https://github.com/DungNguyen2203/lifemate/issues/64) |
-| A3: entity-error ASR 6462 beam 5 (mẫu sai token quyết định: giá trị chuỗi không fuzzy hoặc động từ) | dev291 | **17.18%** (50/291), CER 5.92%, WER 10.34% | mốc cho A2: cần ≤ 14.6% (−15% tương đối) | [#71](https://github.com/DungNguyen2203/lifemate/issues/71) |
+| A3: entity-error ASR 6462 beam 5 (mẫu sai token quyết định: giá trị chuỗi không fuzzy hoặc động từ) | dev291 | **17.53%** (51/291; tính cả số/giờ qua R5), CER 5.92%, WER 10.34% | mốc cho A2: cần ≤ 14.9% (−15% tương đối) | [#71](https://github.com/DungNguyen2203/lifemate/issues/71) |
 
 **Thước đo chọn model: fold lớn + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45), [#64](https://github.com/DungNguyen2203/lifemate/issues/64)), vì dev291 không dự đoán public.
 

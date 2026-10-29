@@ -33,7 +33,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | + ASR gợi ý tên (`ASR_PROMPT=1`) | 57.48: không giúp, giữ tắt | job 6843 |
 | dev30 trước P30 (mẫu nhỏ, chỉ để tham khảo) | 72.22 | job 6823 |
 | WER ASR dev (291 clip) | 10.34% | [P22d](handoff/reports/P22d.md) |
-| Entity-error ASR 6462 beam 5 (dev291, `evaluate_asr --entity`) | 17.18% (50/291), CER 5.92% | #71 |
+| Entity-error ASR 6462 beam 5 (dev291, `evaluate_asr --entity`, có số/giờ qua R5) | 17.53% (51/291), CER 5.92% | #71 |
 | Next-call dev, input ASR thật (`match`) | v2 78.50%, v3 78.25% | [P22d](handoff/reports/P22d.md) |
 
 Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21, missing_args 15, acted_when_gold_empty 7, no_call 6, extra_args 6.

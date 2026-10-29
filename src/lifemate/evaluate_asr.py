@@ -74,8 +74,7 @@ def _verbs(words: list[str]) -> Counter:
 
 
 def _spoken_values(ref_w: list[str], calls: list[dict], fuzzy: dict[str, set[str]]) -> list[list[str]]:
-    """Non-fuzzy string slots of the gold calls that are said in the reference.
-    ponytail: numbers are said in words, so they need the R5 verbalizer before they count."""
+    """Non-fuzzy string slots of the gold calls that are said in the reference."""
     found = []
     for call in calls:
         for name, value in call["arguments"].items():
@@ -87,21 +86,41 @@ def _spoken_values(ref_w: list[str], calls: list[dict], fuzzy: dict[str, set[str
     return found
 
 
-def entity_error(ref: str, hyp: str, calls: list[dict], fuzzy: dict[str, set[str]]) -> bool:
-    """A3: a spoken non-fuzzy slot value missing from `hyp`, or a changed action verb."""
+def _spoken_l1(text: str, calls: list[dict], now) -> set:
+    """Gold numbers (money: "hai trăm" = 200,000) and, given `now`, date/times that R5 reads in `text`."""
+    from .vi_itn import find_vi_numbers, find_vi_times
+
+    numbers = find_vi_numbers(text)
+    numbers += [n * 1000 for n in numbers if n < 1000]
+    times = {t.isoformat(timespec="seconds") for t in find_vi_times(text, now) if t is not None} if now else set()
+    found = set()
+    for call in calls:
+        for value in call["arguments"].values():
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value in numbers:
+                found.add(value)
+            elif isinstance(value, str) and value in times:
+                found.add(value)
+    return found
+
+
+def entity_error(ref: str, hyp: str, calls: list[dict], fuzzy: dict[str, set[str]], now=None) -> bool:
+    """A3: a spoken non-fuzzy slot value missing from `hyp` (strings verbatim; numbers and times as R5
+    reads them, times only with the sample's `now`), or a changed action verb."""
     ref_w, hyp_w = normalize(ref), normalize(hyp)
     return (any(not _spoken(hyp_w, v) for v in _spoken_values(ref_w, calls, fuzzy))
+            or bool(_spoken_l1(ref, calls, now) - _spoken_l1(hyp, calls, now))
             or _verbs(ref_w) != _verbs(hyp_w))
 
 
 def entity_report(rows, fuzzy: dict[str, set[str]]) -> dict:
-    """rows: (ref, hyp, gold calls). Share of samples with a decisive-token error, plus pooled CER."""
+    """rows: (ref, hyp, gold calls[, now]). Share of samples with a decisive-token error, plus pooled CER."""
     rows = list(rows)
     errors = with_entities = chars = char_errors = 0
-    for ref, hyp, calls in rows:
-        errors += entity_error(ref, hyp, calls, fuzzy)
+    for ref, hyp, calls, *now in rows:
+        now = now[0] if now else None
+        errors += entity_error(ref, hyp, calls, fuzzy, now)
         ref_w = normalize(ref)
-        with_entities += bool(_spoken_values(ref_w, calls, fuzzy) or _verbs(ref_w))
+        with_entities += bool(_spoken_values(ref_w, calls, fuzzy) or _spoken_l1(ref, calls, now) or _verbs(ref_w))
         ref_c, hyp_c = " ".join(ref_w), " ".join(normalize(hyp))
         char_errors += edit_distance(list(ref_c), list(hyp_c))
         chars += len(ref_c)
@@ -121,10 +140,14 @@ def _write(args, rows: list[dict], summary: dict) -> None:
         from .evaluation import fuzzy_fields
 
         fuzzy = fuzzy_fields(Dataset(args.data_root, "train").load_catalog())
+        from datetime import datetime
+
         calls = {k: v["label"]["tool_calls"] for k, v in records.items()}
-        summary["entity"] = entity_report(((gold[r["id"]], r["hyp"], calls[r["id"]]) for r in rows), fuzzy)
+        now = {k: datetime.fromisoformat(v["context"]["current_time"]) for k, v in records.items()}
+        summary["entity"] = entity_report(((gold[r["id"]], r["hyp"], calls[r["id"]], now[r["id"]]) for r in rows),
+                                          fuzzy)
         for row in per_sample:
-            row["entity_error"] = entity_error(row["ref"], row["hyp"], calls[row["id"]], fuzzy)
+            row["entity_error"] = entity_error(row["ref"], row["hyp"], calls[row["id"]], fuzzy, now[row["id"]])
     (args.out / "per_sample.json").write_text(json.dumps(per_sample, ensure_ascii=False, indent=1), encoding="utf-8")
     (args.out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     print(json.dumps(summary, indent=1))

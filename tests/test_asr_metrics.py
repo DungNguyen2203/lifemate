@@ -70,6 +70,18 @@ class EntityTests(unittest.TestCase):  # A3 (#71)
         self.assertFalse(entity_error("bật đèn bếp", "bật đèn bết", [], {}))
         self.assertFalse(entity_error("huỷ hẹn, xoá lịch", "hủy hẹn xóa lịch", [], {}))  # old/new tone placement
 
+    def test_spoken_numbers_and_times_count_once_r5_reads_them(self):
+        from datetime import datetime
+        calls = [{"name": "pay.send", "arguments": {"amount": 200000, "at": "2026-10-02T20:00:00+07:00"}}]
+        now = datetime.fromisoformat("2026-10-01T10:00:00+07:00")
+        ref = "chuyển hai trăm nghìn lúc tám giờ tối mai"
+        self.assertFalse(entity_error(ref, "chuyển 200 nghìn lúc tám giờ tối mai", calls, {}, now))
+        self.assertTrue(entity_error(ref, "chuyển hai trăm nghìn lúc tám giờ sáng mai", calls, {}, now))
+        self.assertTrue(entity_error(ref, "chuyển hai năm nghìn lúc tám giờ tối mai", calls, {}, now))
+        self.assertFalse(entity_error(ref, "chuyển hai trăm nghìn lúc tám giờ sáng mai", calls, {}))  # no time
+        money = [{"name": "pay.send", "arguments": {"amount": 300000}}]
+        self.assertTrue(entity_error("chuyển ba trăm nhé", "chuyển ba chăm nhé", money, {}))  # "ba trăm" = 300k
+
     def test_report_rates_and_cer(self):
         rows = [("Nhắn cho Sếp Dũng là trễ", "nhắn cho xếp dũng là trễ", self.CALLS),
                 ("bật đèn", "bật đèn", [])]
