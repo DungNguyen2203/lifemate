@@ -29,6 +29,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
+| Fold lớn, P0-b + **transcript gold** (trần planner với tool lạ) | 50.98 (+3.55; 66 clip ASR chưa nghe: +14.4) | job 7241, #70 |
 | **dev291 end-to-end, LLM 6769** (cấu hình như dưới) | **63.52** (143/291 khớp, 0 timeout, max 11.6s) | job 6852, #2 |
 | dev291, LLM 6769 + **transcript gold** thay ASR (chẩn đoán trần ASR) | 71.56 (161 khớp): ASR hoàn hảo +8.0 | job 7082, #48 |
 | dev291, P1 (prompt v2 + digits + augmentation) | 55.60: kém v3 | job 6850, #13 |
