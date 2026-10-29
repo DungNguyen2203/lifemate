@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 09:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 11:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -66,6 +66,8 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | H0: prompt v2, không augmentation, split app-holdout | dev-unseen | 41.70 | đối chứng cho H1 | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | **H1: prompt v2 + augmentation** | dev-unseen | **45.82** | **+4.12 so với H0**: augmentation giúp với tool lạ | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | ASR Qwen3-ASR-0.6B zero-shot | WER dev | 32.92% (beam 5: 31.21%) | kém PhoWhisper fine-tune (10.34%) → **bỏ**, không fine-tune | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
+| RL (GRPO, SDK train, từ 6769) | dev291 | 63.84 | +0.32 so với 6769 (cùng 143 khớp): không tăng, dừng hướng này | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
+| Tăng tốc train (ghép chuỗi) | smoke 400 ví dụ | 11.7 s/bước so với 29.4 (2.7×), token 3.9× ít hơn | áp cho mọi bản train mới | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 
 **Thước đo chọn model đổi sang dev-unseen + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45)), vì dev291 không dự đoán public.
 
@@ -74,11 +76,11 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Hướng | Việc | Trạng thái | Issue |
 |---|---|---|---|
 | N-best ASR cho planner | beam N-best gần như không khác nhau (3/600 clip) → tạm dừng, probe cách tạo N-best khác | probe chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
-| RL nhiều bước với SDK train | job chính 221/300 mẫu, 39 lần cập nhật (nhiều nhóm rollout cùng điểm nên không có gradient), KL rất nhỏ → e2e dev291 | đang chạy | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
 | Dữ liệu tổng hợp (Qwen3-8B) → P2 | sinh 3000 bản ghi (đã có 2475) → train P2 (công thức 6769 + synth) → e2e | đang sinh | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
 | A1: 6769 + augmentation | train → e2e dev291 + **public** (job 7039, tự chạy sau train; vì dev291 không dự đoán public) | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | F1: 6769 trên toàn bộ train | train → public | **tạm giữ**: công thức 6769 không tăng public, chưa đáng chiếm slot | [#4](https://github.com/DungNguyen2203/lifemate/issues/4) |
 | Đo lại mốc trên app-holdout | HB (công thức B0), H2 (6769), H3 (A1) → e2e dev-unseen | chờ slot | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
+| Trần ASR (transcript gold, LLM 6769) | e2e dev291, so với 63.52 → biết ASR còn đáng bao nhiêu điểm | đang chạy | [#48](https://github.com/DungNguyen2203/lifemate/issues/48) |
 | Qwen3.5-4B (text 4.21B tham số) | probe xong; code xong (tool call XML, LoRA linear-attn, tắt prefix cache); train Q1 (công thức 6769) → e2e dev291 | đang train | [#33](https://github.com/DungNguyen2203/lifemate/issues/33) |
 
 ## 1. Cài đặt và chạy thử
