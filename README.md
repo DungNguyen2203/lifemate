@@ -52,7 +52,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 17:48**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 18:07**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -72,6 +72,8 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | A1: 6769 + augmentation, persona split (code R1–R6 + R5) | dev291 | 57.27 (146/291) | −6.25 so với 6769 (6852, code P30): khác code, chờ mốc 7101 | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | A1 public (7039) | public | **48.55** | B0 49.22, 6769 48.44: cả ba trong ~0.8 điểm; augmentation (+3.7 dev-unseen) không chuyển sang public | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
 | Mốc mới: 6769 trên code R1–R6 + R5 | dev291 | **63.95** (163/291) | +0.43 so với code cũ (6852): runtime mới không gây tụt; A1 kém 6769 −6.68 cùng code | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
+| **Tất định** (6769, 2 thứ tự chạy) | dev291 | 291/291 giống từng byte | gate G0 đạt | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
+| **P0-b**: 6769 + augmentation A1 train trên fold lớn | fold lớn (291) | **47.43** (113/291) | mốc cho mọi gate trên fold lớn | [#70](https://github.com/DungNguyen2203/lifemate/issues/70) |
 | **ASR A2 medium** (6 epoch, SpecAugment, speed perturb, dữ liệu thi) | dev291 WER / entity-error | **9.15% / 14.78%** | so 6462 10.34% / 17.53%: **qua gate A2**; chờ e2e | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
 | Đếm tham số từ safetensors | — | 4,786,326,016 | < 6B, LLM 4.02B < 5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
 | Chẩn đoán public A1 không nhãn | public | ask 9.5% so với train 14.1% | model hỏi lại ít hơn train | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
