@@ -2,9 +2,11 @@
 
     python training/generate_synth.py taxonomy --teacher <local model dir> --out synth/
     python training/generate_synth.py apps --teacher <local model dir> --data-root <root> --out synth/
+    python training/generate_synth.py verify --teacher <teacher B dir> --data-root <root> --out synth/
     python training/generate_synth.py records --teacher <local model dir> --data-root <root> --out synth/ --count 3000
 
 `taxonomy` writes synth/taxonomy.json (D1; reviewed copy lives at training/synth_taxonomy.json);
+`verify` (D3) writes synth/verified.jsonl: the records whose every step teacher B reproduces;
 `apps` writes synth/catalog.json (+ rejected.jsonl); `records` writes synth/records.jsonl in the
 train format. Use them with train_planner.py --extra-records synth/records.jsonl --extra-catalog
 synth/catalog.json. Only train inputs are read (format exemplars and context templates).
@@ -19,10 +21,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 
 from synth_data import (STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY, app_errors, app_prompt,  # noqa: E402
                         assemble_record, extract_json, history_errors, load_domains, pick_scenario, record_errors,
-                        record_prompt, taxonomy_prompt)
+                        record_prompt, taxonomy_prompt, verify_prompt)
 
 
 class Teacher:
@@ -169,6 +174,7 @@ def make_records(args, teacher) -> None:
                     bad.write(json.dumps({"scenario": scenario, "errors": errors[:5]}, ensure_ascii=False) + "\n")
                     continue
                 record["scenario"] = scenario
+                record["provenance"] = {"teacher": str(args.teacher), "seed": args.seed}
                 sink.write(json.dumps(record, ensure_ascii=False) + "\n")
                 kept += 1
                 if kept >= args.count:
@@ -176,9 +182,48 @@ def make_records(args, teacher) -> None:
     print(json.dumps({"records": kept, "rejected": rejected}))
 
 
+def verify_records(args, teacher) -> None:
+    """D3: two-teacher agreement. Teacher B answers every step of each record teacher-forced on A's
+    earlier calls/results; a record is kept only if B's call matches A's (`evaluation._matches`,
+    fuzzy fields by token F1) at every step and B stops where A stops."""
+    catalog = json.loads((args.out / "catalog.json").read_text(encoding="utf-8"))
+    tools = {t["name"]: t for a in catalog["apps"] for t in a["tools"]}
+    fuzzy = fuzzy_fields(catalog)
+    with (args.out / "records.jsonl").open(encoding="utf-8") as stream:
+        records = [json.loads(line) for line in stream if line.strip()]
+    jobs = []
+    for record in records:
+        offered = [tools[n] for e in record["context"]["installed_apps"].values() for n in e["tools"]] + \
+            [t for n, t in tools.items() if n.startswith("sys.")]
+        jobs += [(record, step, verify_prompt(record, offered, step))
+                 for step in range(len(record["label"]["tool_calls"]) + 1)]
+    failed: dict[str, dict] = {}
+    for start in range(0, len(jobs), args.batch):
+        chunk = jobs[start:start + args.batch]
+        for (record, step, _), reply in zip(chunk, teacher([j[-1] for j in chunk])):
+            gold = record["label"]["tool_calls"][step] if step < len(record["label"]["tool_calls"]) else None
+            try:
+                answer = extract_json(reply)
+            except ValueError:
+                answer = {}
+            ok = (answer.get("done") is True if gold is None
+                  else isinstance(answer.get("arguments"), dict) and _matches(gold, answer, fuzzy))
+            if not ok and record["id"] not in failed:
+                failed[record["id"]] = {"id": record["id"], "step": step, "gold": gold, "teacher_b": answer}
+    with (args.out / "verified.jsonl").open("x", encoding="utf-8") as sink, \
+            (args.out / "verify_rejected.jsonl").open("x", encoding="utf-8") as bad:
+        for record in records:
+            if record["id"] in failed:
+                bad.write(json.dumps(failed[record["id"]], ensure_ascii=False) + "\n")
+            else:
+                sink.write(json.dumps({**record, "verified_by": {"teacher": str(args.teacher), "seed": args.seed}},
+                                      ensure_ascii=False) + "\n")
+    print(json.dumps({"verified": len(records) - len(failed), "rejected": len(failed), "of": len(records)}))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
-    parser.add_argument("stage", choices=("taxonomy", "apps", "records"))
+    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify"))
     parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -195,7 +240,8 @@ def main(argv=None) -> int:
                         help="records: train apps that may be installed next to synthetic ones")
     args = parser.parse_args(argv)
     teacher = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=args.max_new_tokens, seed=args.seed)
-    {"taxonomy": make_taxonomy, "apps": make_apps, "records": make_records}[args.stage](args, teacher)
+    {"taxonomy": make_taxonomy, "apps": make_apps, "records": make_records,
+     "verify": verify_records}[args.stage](args, teacher)
     return 0
 
 

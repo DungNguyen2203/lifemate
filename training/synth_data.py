@@ -207,6 +207,23 @@ def record_prompt(tools: list[dict], context: dict, scenario: str, history_turns
             "phải xuất hiện trong một tool_results trước đó; kết quả công cụ thực tế, nhất quán; không giải thích thêm.")
 
 
+def verify_prompt(record: dict, tools: list[dict], step: int) -> str:
+    """D3: teacher B sees what an inference planner would: request, context, offered tools and the
+    calls/results already made (teacher A's first `step` ones); it answers the next call or done."""
+    shown = {k: record["context"][k] for k in ("current_time", "timezone", "location", "user_profile")}
+    done = [{"call": c, "result": r} for c, r in zip(record["label"]["tool_calls"][:step],
+                                                     record["label"]["tool_results"][:step])]
+    return ("Bạn là trợ lý giọng nói tiếng Việt điều khiển ứng dụng bằng công cụ.\n"
+            f"Ngữ cảnh: {json.dumps(shown, ensure_ascii=False)}\n"
+            f"Công cụ: {json.dumps(tools, ensure_ascii=False)}\n"
+            f"Hội thoại trước: {json.dumps(record['history'], ensure_ascii=False)}\n"
+            f"Người dùng nói: {record['audio_text']}\n"
+            f"Các lời gọi đã thực hiện và kết quả: {json.dumps(done, ensure_ascii=False)}\n"
+            "Trả về đúng một JSON cho lời gọi tiếp theo {\"name\": ..., \"arguments\": {...}}, hoặc {\"done\": true} "
+            "nếu không cần gọi thêm. Chỉ dùng công cụ được cung cấp; ID phải lấy từ kết quả trước đó; thiếu thông tin "
+            "bắt buộc thì gọi sys.ask_missing_info. Không giải thích thêm.")
+
+
 def assemble_record(index: int, reply: dict, context: dict, installed: dict) -> dict:
     """Teacher reply -> one record in the train.jsonl format (no audio files exist)."""
     sid = f"synth_{index:05d}"

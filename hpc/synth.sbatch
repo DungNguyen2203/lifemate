@@ -2,7 +2,8 @@
 # P34/E3 (AUTHORIZATION §15b): synthetic apps + records from an open-weights teacher, for planner SFT only.
 # The teacher is used during development only and never ships in the submission.
 # Submit: sbatch --chdir=/datastore/$USER/lifemate -J <user>_<issue>_synth src/hpc/synth.sbatch
-# Optional: COUNT (records to keep, default 3000), BATCH (default 8), STAGE=taxonomy (D1 only).
+# Optional: COUNT (records to keep, default 3000), BATCH (default 8), ROUNDS (apps, default 2), STAGE=taxonomy (D1)
+# or STAGE=verify SYNTH_DIR=runs/synth_<id> (D3), TEACHER_REPO + TEACHER_REV (pinned HF revision).
 #SBATCH --job-name=lifemate_synth
 #SBATCH --account=uit
 #SBATCH --partition=normal
@@ -19,15 +20,20 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'BLOCKED: run inside Slurm' >&2; exit 2; }
 source src/hpc/env.sh
 export PYTHONPATH=$PWD/src/src
-repo=Qwen/Qwen3-8B rev=b968826d9c46dd6066d109eabc6255188de91218  # Apache-2.0, 2025-04-27
+repo=${TEACHER_REPO:-Qwen/Qwen3-8B} rev=${TEACHER_REV:-b968826d9c46dd6066d109eabc6255188de91218}  # default: Apache-2.0, 2025-04-27
 teacher=$(python -c "from huggingface_hub import snapshot_download as d; print(d('$repo', revision='$rev'))")
 export HF_HUB_OFFLINE=1
-out=$PWD/runs/synth_$SLURM_JOB_ID
+out=${SYNTH_DIR:+$PWD/$SYNTH_DIR}  # D3: an earlier synth run to verify
+out=${out:-$PWD/runs/synth_$SLURM_JOB_ID}
 cd src
 args=(--teacher "$teacher" --data-root ../data --out "$out" --batch "${BATCH:-8}")
 if [[ ${STAGE:-} == taxonomy ]]; then  # D1 (#65): only the domain taxonomy; review it, then copy to training/
   python training/generate_synth.py taxonomy "${args[@]}"
   exit 0
 fi
-python training/generate_synth.py apps "${args[@]}" --rounds 2
+if [[ ${STAGE:-} == verify ]]; then  # D3 (#65): teacher B (TEACHER_REPO/REV) re-solves SYNTH_DIR/records.jsonl
+  python training/generate_synth.py verify "${args[@]}"
+  exit 0
+fi
+python training/generate_synth.py apps "${args[@]}" --rounds "${ROUNDS:-2}"
 python training/generate_synth.py records "${args[@]}" --count "${COUNT:-3000}"
