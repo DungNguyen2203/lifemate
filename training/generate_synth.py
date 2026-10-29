@@ -39,6 +39,8 @@ class Teacher:
     def __init__(self, path: str, *, temperature: float, max_new_tokens: int, seed: int):
         self.path, self.temperature, self.max_new_tokens, self.seed = path, temperature, max_new_tokens, seed
         try:
+            import os
+            os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")  # #108: fork after CUDA init fails
             from vllm import LLM, SamplingParams
             self._vllm = LLM(model=path, seed=seed, max_model_len=16384)
             self._params = SamplingParams(temperature=temperature, top_p=0.95, max_tokens=max_new_tokens)

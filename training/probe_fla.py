@@ -65,7 +65,7 @@ def main(argv=None) -> int:
     parser.add_argument("files", nargs="*")
     parser.add_argument("--out")
     parser.add_argument("--layers", type=int, default=4)
-    parser.add_argument("--tokens", type=int, default=4096)
+    parser.add_argument("--tokens", type=int, default=1024)  # 4096 x 248k-vocab logits OOM on 1g.18gb (7297)
     parser.add_argument("--tolerance", type=float, default=0.05, help="relative L2 per gradient (bf16)")
     args = parser.parse_args(argv)
     if args.mode == "run":
