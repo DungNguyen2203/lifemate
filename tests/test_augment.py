@@ -4,9 +4,11 @@ import random
 import unittest
 
 from lifemate.catalog import tools_for_sample
-from tests.helpers import catalog_fixture
-from training.augment import (AugmentConfig, augment_record, drop_unused_apps, rejected_variant,
-                              rename_record)
+from tests.helpers import catalog_fixture, record_fixture
+from training.augment import (AugmentConfig, augment_record, drop_unused_apps, empty_read_counterfactual,
+                              rejected_variant, rename_record, two_candidates_counterfactual,
+                              uninstall_counterfactual)
+from training.prepare_planner_data import examples_for_record
 from training.train_planner import build_examples, merge_catalogs
 
 
@@ -111,6 +113,98 @@ class BuildExamplesTests(unittest.TestCase):
         self.assertEqual(merged["apps"][-1]["id"], "novel")
         with self.assertRaisesRegex(ValueError, "reuses"):
             merge_catalogs(catalog(), {"apps": [{"id": "lamp2", "tools": [{"name": "lamp.set"}]}]})
+
+
+
+def cf_tools():
+    return [{"name": "contacts.search", "kind": "read", "parameters": {
+                "type": "object", "properties": {"query": {"type": "string"}}, "required": []}},
+            {"name": "phone.call", "kind": "write", "parameters": {
+                "type": "object", "properties": {"contact_id": {"type": "string", "x-ref": "contacts.contacts"},
+                                                 "phone_number": {"type": "string"}}, "required": []}},
+            {"name": "sys.ask_missing_info", "kind": "meta", "parameters": {"type": "object"}}]
+
+
+def cf_record(calls=None, results=None):
+    calls = calls or [{"name": "contacts.search", "arguments": {"query": "Minh"}},
+                      {"name": "phone.call", "arguments": {"contact_id": "c_05"}}]
+    results = results or [{"ok": True, "contacts": [{"id": "c_05", "name": "Minh", "relation": "bạn"}]}, {"ok": True}]
+    return {"id": "r9", "audio": "audio/r9.wav", "audio_text": "gọi Minh", "history": [],
+            "context": {**record_fixture()["context"],
+                        "installed_apps": {"contacts": {"tools": ["contacts.search"]}, "phone": {"tools": ["phone.call"]}}},
+            "label": {"tool_calls": calls, "tool_results": results}}
+
+
+class CounterfactualTests(unittest.TestCase):  # D4 (#65)
+    def test_uninstall_only_for_single_app_records(self):
+        self.assertIsNone(uninstall_counterfactual(cf_record(), cf_tools()))
+        item = cf_record([{"name": "phone.call", "arguments": {"phone_number": "0912"}}], [{"ok": True}])
+        original = copy.deepcopy(item)
+        new, tools = uninstall_counterfactual(item, cf_tools())
+        self.assertEqual(item, original)
+        self.assertEqual(list(new["context"]["installed_apps"]), ["contacts"])
+        self.assertNotIn("phone.call", [t["name"] for t in tools])
+        self.assertEqual(new["label"]["tool_calls"], [])
+        self.assertEqual(new["label"]["tool_results"], [])
+        self.assertNotEqual(new["id"], item["id"])
+
+    def test_two_candidates_turn_the_write_into_a_final_ask(self):
+        new, tools = two_candidates_counterfactual(cf_record(), cf_tools(), random.Random(0))
+        found = new["label"]["tool_results"][0]["contacts"]
+        self.assertEqual([c["id"] for c in found][0], "c_05")
+        self.assertEqual(len({c["id"] for c in found}), 2)
+        self.assertNotIn(found[1]["id"], json.dumps(cf_record()))  # a fresh ID in the same format
+        self.assertRegex(found[1]["id"], r"^c_\d\d$")
+        self.assertEqual(new["label"]["tool_calls"][-1], {"name": "sys.ask_missing_info", "arguments": {
+            "tool_name": "phone.call", "params": ["contact_id"]}})
+        self.assertEqual(len(new["label"]["tool_calls"]), 2)
+        self.assertEqual(new["label"]["tool_results"][-1], {"ok": True, "waiting_for_user": True})
+
+    def test_two_candidates_needs_exactly_one_found_item_feeding_a_write(self):
+        two = cf_record(results=[{"ok": True, "contacts": [{"id": "c_05", "name": "Minh"}, {"id": "c_06", "name": "Minh"}]},
+                                 {"ok": True}])
+        self.assertIsNone(two_candidates_counterfactual(two, cf_tools(), random.Random(0)))
+        unrelated = cf_record(calls=[{"name": "contacts.search", "arguments": {"query": "Minh"}},
+                                     {"name": "phone.call", "arguments": {"phone_number": "0912"}}])
+        self.assertIsNone(two_candidates_counterfactual(unrelated, cf_tools(), random.Random(0)))
+
+    def test_empty_read_then_list_then_pick(self):
+        new, _ = empty_read_counterfactual(cf_record(), cf_tools(), random.Random(0))
+        calls, results = new["label"]["tool_calls"], new["label"]["tool_results"]
+        self.assertEqual([c["name"] for c in calls], ["contacts.search", "contacts.search", "phone.call"])
+        self.assertEqual(calls[0]["arguments"]["query"], "Ninh")  # misheard initial, shown but never a target
+        self.assertEqual(results[0], {"ok": True, "contacts": []})
+        self.assertEqual(calls[1]["arguments"], {})
+        listed = results[1]["contacts"]
+        self.assertIn({"id": "c_05", "name": "Minh", "relation": "bạn"}, listed)
+        self.assertEqual(len({c["id"] for c in listed}), len(listed))
+        self.assertNotIn("Minh", [c["name"] for c in listed if c["id"] != "c_05"])
+        self.assertEqual(calls[2], cf_record()["label"]["tool_calls"][1])
+        self.assertEqual(new["no_target_steps"], [0])
+
+    def test_mishear_survives_diacritic_insensitive_search(self):
+        from training.augment import _mishear, _plain
+        self.assertEqual(_mishear("Sếp Dũng"), "Sếp Giũng")
+        self.assertEqual(_mishear("chị Trang"), "chị Chang")
+        self.assertEqual(_mishear("Lan ạ"), "Nan ạ")
+        self.assertIsNone(_mishear("Ánh"))
+        self.assertEqual(_mishear("Nam Nhung"), "Lam Nhung")
+        self.assertEqual(_plain("Đặng Ánh"), "dang anh")
+
+    def test_no_target_steps_are_shown_but_not_trained(self):
+        new, tools = empty_read_counterfactual(cf_record(), cf_tools(), random.Random(0))
+        steps = [e["step"] for e in examples_for_record(new, tools=tools)]
+        self.assertEqual(steps, [1, 2, 3])
+
+    def test_build_examples_adds_counterfactual_records_only_when_asked(self):
+        data = {"apps": [{"id": a, "tools": [t for t in cf_tools() if t["name"].startswith(a + ".")]}
+                         for a in ("contacts", "phone", "sys")]}
+        plain = build_examples([cf_record()], data, {"r9"})
+        self.assertEqual({e["id"] for e in plain}, {"r9"})
+        mixed = build_examples([cf_record()], data, {"r9"},
+                               augment=AugmentConfig(ask_cf_prob=1.0, empty_read_prob=1.0, uninstall_prob=1.0))
+        self.assertEqual({e["id"] for e in mixed}, {"r9", "r9#ask_cf", "r9#empty_read"})
+        self.assertEqual(len(mixed), len(plain) + 3 + 3)
 
 
 if __name__ == "__main__":

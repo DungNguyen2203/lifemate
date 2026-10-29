@@ -9,12 +9,19 @@ transforms keep a record's meaning but change the surface the model could memori
 - recovery steps: a gold call shown first as rejected (a required argument missing, with the SDK's
   message format), then the gold call as target.
 Gold values, results and `label.final_state` are never altered or added to prompts.
+
+D4 (#65) counterfactual records are extra copies whose world differs by one fact, with the label the
+dataset's rules give for that world (Baseline v2 §6.4): the only app used is uninstalled -> no call;
+the one found item gets a twin -> ask for its ID and stop; the search comes back empty (misheard
+name) -> list everything and pick. Steps in `no_target_steps` are shown as context, never trained.
 """
 from __future__ import annotations
 
 import copy
+import json
 import random
 import re
+import unicodedata
 from dataclasses import dataclass
 
 SYSTEM_TOOL = "sys.ask_missing_info"
@@ -36,6 +43,9 @@ class AugmentConfig:
     shuffle_tools: bool = False
     drop_app_prob: float = 0.0
     recovery_prob: float = 0.0
+    uninstall_prob: float = 0.0
+    ask_cf_prob: float = 0.0
+    empty_read_prob: float = 0.0
 
     @property
     def active(self) -> bool:
@@ -177,3 +187,130 @@ def rejected_variant(call: dict, tools: list[dict]) -> tuple[dict, dict] | None:
         return None
     bad = {"name": call["name"], "arguments": {k: v for k, v in call["arguments"].items() if k != required[0]}}
     return bad, {"ok": False, "error": f"thiếu tham số bắt buộc: {required[0]}"}
+
+
+ASKED = {"ok": True, "waiting_for_user": True}
+OTHER_NAMES = ("An", "Bình", "Chi", "Dũng", "Giang", "Hà", "Hùng", "Lan", "Long", "Nam", "Phương", "Trang")
+INITIAL_CONFUSIONS = (("tr", "ch"), ("ch", "tr"), ("gi", "d"), ("s", "x"), ("x", "s"), ("r", "d"), ("d", "gi"),
+                      ("l", "n"), ("n", "l"), ("v", "d"), ("m", "n"), ("b", "v"))
+
+
+def _tool(tools: list[dict], name: str) -> dict | None:
+    return next((t for t in tools if t["name"] == name), None)
+
+
+def _counterfactual(item: dict, suffix: str, calls: list, results: list, **extra) -> dict:
+    item = copy.deepcopy(item)
+    item["id"] = f"{item['id']}#{suffix}"
+    item["label"] = {"tool_calls": calls, "tool_results": results}  # final_state belongs to the real world
+    item.update(extra)
+    return item
+
+
+def _single_found(result) -> tuple[str, dict] | None:
+    """(key, item) when a read result holds exactly one list, of exactly one item with an ID."""
+    lists = [(k, v) for k, v in (result.items() if isinstance(result, dict) else []) if isinstance(v, list)]
+    if len(lists) == 1 and len(lists[0][1]) == 1 and isinstance(lists[0][1][0], dict) and "id" in lists[0][1][0]:
+        return lists[0][0], lists[0][1][0]
+    return None
+
+
+def _xref_param(call: dict, tools: list[dict], value) -> str | None:
+    props = ((_tool(tools, call["name"]) or {}).get("parameters") or {}).get("properties") or {}
+    return next((k for k, v in call["arguments"].items() if v == value and "x-ref" in props.get(k, {})), None)
+
+
+def _fresh_ids(old: str, item: dict, count: int) -> list[str]:
+    """IDs in the same format as `old` (prefix + zero-padded number) that the record never mentions."""
+    match = re.fullmatch(r"(.*?)(\d+)", old)
+    if not match:
+        return []
+    text, (prefix, number) = json.dumps(item, ensure_ascii=False), match.groups()
+    fresh = [c for c in (f"{prefix}{int(number) + k:0{len(number)}d}" for k in range(1, 100)) if c not in text]
+    return fresh[:count] if len(fresh) >= count else []
+
+
+def _plain(text: str) -> str:
+    """Lowercase without diacritics: read tools match names this way ("không phân biệt hoa thường và dấu")."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+                   if not unicodedata.combining(c))
+
+
+def _mishear(text: str) -> str | None:
+    """A Vietnamese ASR initial-consonant confusion on the last word that has one (s->x, tr->ch, l->n...).
+    Tone errors would not do: read tools ignore diacritics, so the search would still find the name."""
+    words = text.split(" ")
+    for index in reversed(range(len(words))):  # the name is usually last ("cô giáo Mai")
+        word = words[index]
+        for old, new in INITIAL_CONFUSIONS:
+            if word.lower().startswith(old) and not (old == "n" and word[1:2].lower() in "hg"):  # nh, ng
+                swapped = new + word[len(old):]
+                words[index] = swapped.capitalize() if word[:1].isupper() else swapped
+                return " ".join(words)
+    return None
+
+
+def _look_alike(item: dict, new_id: str, rng: random.Random, **fields) -> dict:
+    """Copy with a new ID; digit strings (phone numbers) get new last digits so copies are distinct."""
+    copy_ = {k: (v[:-3] + f"{rng.randrange(1000):03d}" if isinstance(v, str) and v.isdigit() and len(v) >= 6 else v)
+             for k, v in item.items()}
+    return {**copy_, "id": new_id, **fields}
+
+
+def uninstall_counterfactual(item: dict, tools: list[dict]):
+    """Every call (gold, and none in history) belongs to one app; without it nothing can be done."""
+    used = _used_apps(item) - {"sys"}
+    in_history = _used_apps({"label": {"tool_calls": []}, "history": item["history"]})
+    if not item["label"]["tool_calls"] or len(used) != 1 or used & in_history:
+        return None
+    (app,) = used
+    new = _counterfactual(item, "uninstall", [], [])
+    new["context"]["installed_apps"] = {a: e for a, e in new["context"]["installed_apps"].items() if a != app}
+    return new, [t for t in tools if _app(t["name"]) != app]
+
+
+def two_candidates_counterfactual(item: dict, tools: list[dict], rng: random.Random):
+    """A read finds one item whose ID the next write uses; with a twin found, ask for the ID and stop."""
+    calls, results = item["label"]["tool_calls"], item["label"]["tool_results"]
+    if not _tool(tools, SYSTEM_TOOL):
+        return None
+    for i in range(len(calls) - 1):
+        found = _single_found(results[i]) if (_tool(tools, calls[i]["name"]) or {}).get("kind") == "read" else None
+        param = found and _xref_param(calls[i + 1], tools, found[1]["id"])
+        twin = param and _fresh_ids(found[1]["id"], item, 1)
+        if twin:
+            key, only = found
+            ask = {"name": SYSTEM_TOOL, "arguments": {"tool_name": calls[i + 1]["name"], "params": [param]}}
+            return (_counterfactual(item, "ask_cf", calls[:i + 1] + [ask],
+                                    results[:i] + [{**results[i], key: [only, _look_alike(only, twin[0], rng)]}, ASKED]),
+                    tools)
+    return None
+
+
+def empty_read_counterfactual(item: dict, tools: list[dict], rng: random.Random):
+    """A name search that found one item is shown misheard and empty; targets: the same read without
+    arguments (lists everything), then the original next call on the item among look-alikes."""
+    calls, results = item["label"]["tool_calls"], item["label"]["tool_results"]
+    for i in range(len(calls) - 1):
+        tool = _tool(tools, calls[i]["name"]) or {}
+        found = _single_found(results[i])
+        if tool.get("kind") != "read" or (tool.get("parameters") or {}).get("required") or not found:
+            continue
+        (key, only), args = found, calls[i]["arguments"]
+        name = only.get("name")
+        query = next(iter(args.values())) if len(args) == 1 else None
+        if not (isinstance(name, str) and isinstance(query, str) and query.strip()
+                and query.lower() in name.lower() and _xref_param(calls[i + 1], tools, only["id"])):
+            continue
+        misheard = _mishear(query)
+        ids = _fresh_ids(only["id"], item, 2)
+        if not misheard or _plain(misheard) in _plain(name) or not ids:
+            continue
+        others = rng.sample([n for n in OTHER_NAMES if _plain(n) not in _plain(name)], 2)
+        listed = [only] + [_look_alike(only, new_id, rng, name=other) for new_id, other in zip(ids, others)]
+        rng.shuffle(listed)
+        shown = [{**calls[i], "arguments": {next(iter(args)): misheard}}, {**calls[i], "arguments": {}}]
+        return _counterfactual(item, "empty_read", calls[:i] + shown + calls[i + 1:],
+                               results[:i] + [{**results[i], key: []}, {**results[i], key: listed}] + results[i + 1:],
+                               no_target_steps=[i]), tools
+    return None
