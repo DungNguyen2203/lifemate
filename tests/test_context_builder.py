@@ -3,7 +3,7 @@ import os
 import unittest
 
 from lifemate.context_builder import (ContextBudgetError, build_messages, calendar_facts, render_prompt,
-                                      to_chat_tools)
+                                      to_chat_tools, value_hints)
 from lifemate.contracts import Observation, Request, ToolCall
 
 CONTEXT = {
@@ -74,6 +74,28 @@ class PromptV2Tests(unittest.TestCase):
 
         render_prompt(build_messages(request(), []), [], Spy(), template_kwargs={"enable_thinking": False})
         self.assertEqual(seen, {"enable_thinking": False})
+
+
+class PromptV3Tests(unittest.TestCase):  # L1 step 2 (decision #105)
+    def test_hints_list_parsed_spoken_numbers_and_times(self):
+        self.assertEqual(value_hints("chuyển hai trăm năm mươi nghìn lúc tám giờ tối mai", CONTEXT["current_time"]),
+                         "[gợi ý: số 250000; giờ 2026-10-02T20:00:00+07:00]")
+        self.assertEqual(value_hints("bật đèn bếp", CONTEXT["current_time"]), "")
+        self.assertEqual(value_hints("đặt 26 độ", CONTEXT["current_time"]), "")  # digits already literal
+        self.assertEqual(value_hints("tám giờ nhé", CONTEXT["current_time"]), "")  # ambiguous hour: no hint
+        self.assertEqual(value_hints("không, tắt một đèn tầng hai", CONTEXT["current_time"]), "")  # not slot values
+
+    def test_v3_is_v1_plus_hints_on_user_turns_only(self):
+        history = [{"role": "user", "text": "nhắc tôi lúc sáu giờ sáng mai"},
+                   {"role": "assistant", "text": "ok", "tool_calls": [], "tool_results": []}]
+        req = Request("s1", "chuyển ba trăm nghìn", CONTEXT, history)
+        v1, v3 = build_messages(req, [], "v1"), build_messages(req, [], "v3")
+        self.assertEqual(v1[0], v3[0])  # system byte-identical to v1
+        self.assertEqual(v3[1]["content"], "nhắc tôi lúc sáu giờ sáng mai\n[gợi ý: giờ 2026-10-02T06:00:00+07:00]")
+        self.assertEqual(v3[-1]["content"], "chuyển ba trăm nghìn\n[gợi ý: số 300000]")
+        self.assertEqual(v1[2], v3[2])
+        self.assertEqual(to_chat_tools([UNSEEN], "v3"), to_chat_tools([UNSEEN], "v1"))
+        self.assertEqual(build_messages(request(), [], "v3"), build_messages(request(), [], "v1"))  # nothing to hint
 
 
 class BuildMessagesTests(unittest.TestCase):

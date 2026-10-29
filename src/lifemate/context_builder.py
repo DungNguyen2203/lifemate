@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 
 from .contracts import Observation, Request
+from .vi_itn import NUMBER_WORDS, find_vi_numbers, find_vi_times
 
 MAX_CONTEXT_TOKENS = 16_384  # competition ceiling
 # v1: prompt of LoRA v1-v3 (P22), kept byte-identical so those adapters see their training prompt.
 # v2 (P30): calendar facts, read/write tags, explicit multi-call and no-redundant-read rules.
+# v3 (L1 step 2, decision #105): v1 byte-identical + a value hint ("[gợi ý: số …; giờ …]") computed by
+# vi_itn after every user turn, so spoken numbers/relative times reach the model already resolved.
 # Training data must be rendered with the same version the deployed adapter uses.
-PROMPT_VERSIONS = ("v1", "v2")
+PROMPT_VERSIONS = ("v1", "v2", "v3")
 WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
 KIND_TAGS = {"read": "[đọc] ", "write": "[ghi] ", "meta": ""}
 
@@ -87,6 +91,33 @@ def calendar_facts(current_time: str) -> dict:
             "this_week": week(monday), "next_week": week(monday + timedelta(days=7)), "example_time": example}
 
 
+def value_hints(text: str, current_time: str) -> str:
+    """v3: numbers said in words and every resolvable time in `text`; "" when there is nothing to add.
+    A number already written as digits adds nothing; an ambiguous clock ("tám giờ") is left out.
+    Numbers inside time phrases ("tám giờ", "kém mười lăm", "hôm hai chín") belong to the time hint."""
+    words = "|".join(sorted(NUMBER_WORDS, key=len, reverse=True))
+    number = rf"(?:(?:{words}|\d+)\s*)+"
+    plain = re.sub(rf"(?i)\b{number}(?=giờ|phút|tiếng|rưỡi\s+(?:sáng|trưa|chiều|tối|đêm)\b)"
+                   rf"|\b(?:kém|hôm|ngày|tháng|thứ)\s+{number}", " ", text)
+    # Below 10 a single word is rarely a slot value ("không" = not, "một việc", "tầng hai"); amounts are >= 10.
+    numbers = [n for n in find_vi_numbers(plain) if n >= 10 and str(n) not in re.findall(r"\d+", text)]
+    try:
+        now = datetime.fromisoformat(current_time)
+    except (TypeError, ValueError):
+        now = None
+    # A day without a clock ("mai", "tối nay") comes back at 00:00 and matched 8/304 train gold values: left out
+    # (ponytail: so is a real "12 giờ đêm").
+    times = [t for t in (find_vi_times(text, now) if now else []) if t is not None and (t.hour, t.minute) != (0, 0)]
+    parts = [f"số {n}" for n in dict.fromkeys(numbers)]
+    parts += [f"giờ {t.isoformat(timespec='seconds')}" for t in dict.fromkeys(times)]
+    return f"[gợi ý: {'; '.join(parts)}]" if parts else ""
+
+
+def _user(text: str, current_time: str, prompt_version: str) -> str:
+    hint = value_hints(text, current_time) if prompt_version == "v3" else ""
+    return f"{text}\n{hint}" if hint else text
+
+
 def to_chat_tools(tools: list[dict], prompt_version: str = "v1") -> list[dict]:
     """Catalog schemas -> chat-template tools. Parameters (incl. x-one-of/x-ref) pass through as-is."""
     _check_version(prompt_version)
@@ -117,14 +148,14 @@ def build_messages(request: Request, observations: list[Observation], prompt_ver
     messages: list[dict] = [{"role": "system", "content": system}]
     for turn in request.history:
         if turn["role"] == "user":
-            messages.append({"role": "user", "content": turn["text"]})
+            messages.append({"role": "user", "content": _user(turn["text"], context["current_time"], prompt_version)})
             continue
         message = {"role": "assistant", "content": turn["text"]}
         if turn.get("tool_calls"):
             message["tool_calls"] = [_call(c["name"], c["arguments"]) for c in turn["tool_calls"]]
         messages.append(message)
         messages += [{"role": "tool", "content": _dumps(r)} for r in turn.get("tool_results", [])]
-    messages.append({"role": "user", "content": request.text})
+    messages.append({"role": "user", "content": _user(request.text, context["current_time"], prompt_version)})
     for observation in observations:
         messages.append({"role": "assistant", "content": "",
                          "tool_calls": [_call(observation.call.name, observation.call.arguments)]})
