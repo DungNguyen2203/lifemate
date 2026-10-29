@@ -1,7 +1,9 @@
 import json
 import unittest
 
-from training.train_planner import STOP_TEXT, build_examples, score_next_call, transcript_hits
+from training.train_planner import (STOP_TEXT, build_examples, pack_examples, packed_loss, score_next_call,
+                                    step_flags,
+                                    transcript_hits)
 from tests.helpers import catalog_fixture, record_fixture
 
 
@@ -92,6 +94,38 @@ class PlannerTrainingTests(unittest.TestCase):
         loose = score_next_call(call("Mua sữa tươi nhé"), call("mua sữa tươi"), fuzzy)
         self.assertEqual((loose["exact"], loose["match"]), (False, True))
         self.assertFalse(score_next_call(call("gọi mẹ"), call("mua sữa tươi"), fuzzy)["match"])
+
+    def test_pack_chains_steps_whose_prompt_extends_the_previous_turn(self):
+        data = [("a", [1, 2], [3, 9]), ("a", [1, 2, 3, 9, 4], [5, 9]),  # step 1 extends step 0 + target
+                ("a", [1, 2, 7], [8, 9]),                                # recovery branch: new chain
+                ("b", [1, 2, 3, 9, 4], [6, 9])]                          # other record never joins
+        chains = pack_examples(data)
+        self.assertEqual(chains, [([1, 2, 3, 9, 4, 5, 9], [(2, 2), (5, 2)]),
+                                  ([1, 2, 7, 8, 9], [(3, 2)]), ([1, 2, 3, 9, 4, 6, 9], [(5, 2)])])
+        for (sample, prompt, target) in data:  # every target keeps exactly its own context
+            self.assertTrue(any(seq[:s] == prompt and seq[s:s + n] == target
+                                for seq, spans in chains for s, n in spans))
+
+    def test_step_flags_count_examples_not_chains(self):
+        chains = [([0], [(0, 1)] * 3), ([0], [(0, 1)]), ([0], [(0, 1)] * 5), ([0], [(0, 1)])]
+        self.assertEqual(step_flags(chains, 4), [False, True, True, True])
+
+    def test_packed_loss_equals_unpacked_per_example_loss(self):
+        try:
+            import torch
+            from transformers import Qwen3Config, Qwen3ForCausalLM
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        torch.manual_seed(0)
+        model = Qwen3ForCausalLM(Qwen3Config(vocab_size=50, hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                             num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
+        data = [("a", [1, 2, 3], [4, 5]), ("a", [1, 2, 3, 4, 5, 6, 7], [8, 9, 10]), ("a", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [12])]
+        (seq, spans), = pack_examples(data)
+        with torch.no_grad():
+            packed = packed_loss(model, seq, spans, device="cpu")
+            unpacked = sum(torch.nn.functional.cross_entropy(model(input_ids=torch.tensor([p + t])).logits[0, len(p) - 1:-1],
+                                                             torch.tensor(t)) for _, p, t in data)
+        self.assertAlmostEqual(packed.item(), unpacked.item(), places=4)
 
 
 if __name__ == "__main__":
