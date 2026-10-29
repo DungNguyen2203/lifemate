@@ -43,7 +43,7 @@ def load_extra_pairs(path: Path) -> list[tuple[str, str]]:
     """A2: external corpus pairs (training/external_asr_data.py); audio paths are relative to the jsonl."""
     with path.open(encoding="utf-8") as stream:
         rows = [json.loads(line) for line in stream if line.strip()]
-    return [(str(path.parent / row["audio"]), row["text"].strip()) for row in rows]
+    return [(str(path.parent.resolve() / row["audio"]), row["text"].strip()) for row in rows]  # absolute: never under train/
 
 
 def epoch_pairs(own: list, extra: list, max_share: float, rng: random.Random) -> list:

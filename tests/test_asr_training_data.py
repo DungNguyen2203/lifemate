@@ -51,6 +51,20 @@ class ExtraPairsTests(unittest.TestCase):  # A2 (#73)
             path.write_text(json.dumps({"audio": "train/x.wav", "text": " xin chào "}) + "\n", encoding="utf-8")
             self.assertEqual(load_extra_pairs(path), [(str(Path(tmp) / "train" / "x.wav"), "xin chào")])
 
+    def test_extra_paths_are_absolute_so_the_train_folder_never_prefixes_them(self):  # 7245 failed on this
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "pairs.jsonl").write_text(json.dumps({"audio": "pcm16/x.wav", "text": "a"}) + "\n",
+                                                   encoding="utf-8")
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                path, _ = load_extra_pairs(Path("pairs.jsonl"))[0]
+            finally:
+                os.chdir(cwd)
+            self.assertTrue(Path(path).is_absolute())
+            self.assertEqual(Path("/data/train") / path, Path(path))
+
     def test_extra_share_is_capped_and_resampled_each_epoch(self):
         own = [(f"o{i}", "t") for i in range(60)]
         extra = [(f"e{i}", "t") for i in range(100)]
