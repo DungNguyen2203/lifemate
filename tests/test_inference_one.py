@@ -42,6 +42,10 @@ class InferOneTests(unittest.TestCase):
         self.assertEqual(result["trace"]["decisions"], [{"name": "lamp.set", "arguments": {"id": "k"}}, None])
         self.assertNotIn("TRAIN TRANSCRIPT", repr(result))
 
+    def test_rails_reach_the_agent(self):
+        result = self.infer(SequencePlanner([ToolCall("lamp.set", {"id": "k"}), None]), rails=True)
+        self.assertEqual(result["row"]["tool_calls"], [])  # "k" never appeared in a result
+
     def test_failure_keeps_real_partial_log_not_a_prediction(self):
         planner = SequencePlanner([ToolCall("lamp.set", {"id": "k"}), ToolCall("lamp.set", {"id": "j"})])
         result = self.infer(planner, max_steps=2)

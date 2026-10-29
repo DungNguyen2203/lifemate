@@ -34,6 +34,31 @@ def build_request(sample: Sample, transcriber: Transcriber) -> Request:
     return Request(sample.id, text, copy.deepcopy(sample.context), history)
 
 
+def _id_sources(request: Request, observations: list[Observation]) -> str:
+    """Text an x-ref value may come from: executed results of this sample and the history's
+    assistant calls/results (never rejected observations, whose text the rails write themselves)."""
+    seen = [o.result for o in observations if o.executed]
+    seen += [part for turn in request.history if turn.get("role") == "assistant"
+             for part in (turn.get("tool_calls", []), turn.get("tool_results", []))]
+    return json.dumps(seen, ensure_ascii=False)
+
+
+def _rail_veto(call: ToolCall, tool: dict, key: tuple, request: Request, observations: list[Observation],
+               done_false: set) -> str | None:
+    """Baseline v2 R6: invariant checks before the SDK. Train gold takes 1277/1278 x-ref IDs from a
+    tool result; a write the SDK answered with done=false is never repeated identically."""
+    if key in done_false:
+        return "Lệnh trước giống hệt đã không thực hiện được (done=false); kiểm tra lại ID hoặc dùng công cụ khác"
+    properties = tool.get("parameters", {}).get("properties", {})
+    sources = None
+    for name, value in call.arguments.items():
+        if "x-ref" in properties.get(name, {}) and isinstance(value, str):
+            sources = _id_sources(request, observations) if sources is None else sources
+            if json.dumps(value, ensure_ascii=False) not in sources:
+                return f"ID {value} chưa xuất hiện trong kết quả nào; hãy tra cứu bằng công cụ đọc phù hợp"
+    return None
+
+
 def _key(call: ToolCall) -> tuple:
     return call.name, json.dumps(call.arguments, sort_keys=True, ensure_ascii=False)
 
@@ -41,7 +66,7 @@ def _key(call: ToolCall) -> tuple:
 def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner: Planner,
                env_factory: EnvironmentFactory, *, max_steps: int = 8,
                budget_seconds: float = 30.0, clock: Callable[[], float] = time.monotonic,
-               soft_reserve_seconds: float = 0.0, normalize_args: bool = True,
+               soft_reserve_seconds: float = 0.0, normalize_args: bool = True, rails: bool = False,
                events: list | None = None) -> dict:
     """One environment, ordered observations, SDK-owned output.
 
@@ -56,6 +81,8 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
     - a read call identical to an earlier one, with no write executed since, is answered from the
       earlier observation and not sent to the SDK again (it would only lower precision).
     - an identical call rejected twice, or two wasted steps, stops the sample.
+    - `rails` (Baseline v2 R6): an x-ref ID with no source, or a repeat of a write answered
+      done=false, becomes a rejected observation without any SDK call; the planner chooses again.
     """
     if (not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps <= 0
             or not math.isfinite(budget_seconds) or budget_seconds <= 0
@@ -77,6 +104,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
     observations: list[Observation] = []
     reads: dict[tuple, dict] = {}  # identical read -> earlier result, until a write executes
     rejected: set[tuple] = set()
+    done_false: set[tuple] = set()
     wasted = 0
     for _ in range(max_steps):
         check_deadline()
@@ -109,6 +137,12 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
                 events.append("wasted_steps_stop")
                 break
             continue
+        veto = rails and _rail_veto(call, allowed[call.name], key, request, observations, done_false)
+        if veto:
+            events.append("rail_veto")
+            rejected.add(key)
+            observations.append(Observation(call, {"ok": False, "error": veto}, False))
+            continue
         validation = env.validate(call.name, copy.deepcopy(call.arguments))
         check_deadline()
         if validation.get("ok") is not True:
@@ -121,6 +155,8 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
             reads[key] = copy.deepcopy(result)
         else:
             reads.clear()
+            if result.get("done") is False:
+                done_false.add(key)
         check_deadline()
         if call.name == SYSTEM_TOOL and result.get("ok") is True:
             break
