@@ -1,0 +1,37 @@
+{
+ "component": "asr",
+ "repo": "/datastore/hangdv/lifemate/runs/asr_ft_6462/checkpoint",
+ "revision": "55a7e3eb6c906de891f8f06a107754427dd3be79",
+ "source": "https://huggingface.co/vinai/PhoWhisper-medium",
+ "license": "BSD-3-Clause",
+ "repo_created": "2024-02-18T05:01:39Z",
+ "revision_committed": "2024-11-12T07:47:44Z",
+ "architecture": "WhisperForConditionalGeneration",
+ "parameters": 763857920,
+ "parameters_method": "sum(p.numel()) after local load, 27/10/2026",
+ "weights_sha256": "699b8650035692ceb72db1d24c2879654e1cf9fa2d422a3bb14ac990b5141c59",
+ "weights": "pytorch_model.bin (fp32, 3,055,754,969 bytes)",
+ "dtype": {
+  "cuda": "float16",
+  "cpu": "float32"
+ },
+ "language": "vi",
+ "task": "transcribe",
+ "num_beams": 5,
+ "do_sample": false,
+ "max_new_tokens": 225,
+ "max_audio_seconds": 30,
+ "offline": "local_files_only=True; HF_HOME on E:/AI-Cache/huggingface locally",
+ "note": "fine-tuned from base revision; local dir",
+ "history_num_beams": 1,
+ "normalize_digits": false,
+ "context_prompt": false,
+ "pinned": {
+  "what": "Baseline v2 R0: exact config of B0, the best public submission (49.22, job 6939, #16)",
+  "code_commit": "9d7b4f7d509d951d83548c82eb1e8478879d9dc4",
+  "hpc_job": 6939,
+  "public_score": 49.22,
+  "weights_sha256": "c130aca342ced28e2fd3d1a249775bb8e5f18087b402db761714a1bb7f539299",
+  "weights": "runs/asr_ft_6462/checkpoint/model.safetensors"
+ }
+}
