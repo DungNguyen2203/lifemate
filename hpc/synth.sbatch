@@ -2,7 +2,7 @@
 # P34/E3 (AUTHORIZATION §15b): synthetic apps + records from an open-weights teacher, for planner SFT only.
 # The teacher is used during development only and never ships in the submission.
 # Submit: sbatch --chdir=/datastore/$USER/lifemate -J <user>_<issue>_synth src/hpc/synth.sbatch
-# Optional: COUNT (records to keep, default 3000), BATCH (default 8).
+# Optional: COUNT (records to keep, default 3000), BATCH (default 8), STAGE=taxonomy (D1 only).
 #SBATCH --job-name=lifemate_synth
 #SBATCH --account=uit
 #SBATCH --partition=normal
@@ -25,5 +25,9 @@ export HF_HUB_OFFLINE=1
 out=$PWD/runs/synth_$SLURM_JOB_ID
 cd src
 args=(--teacher "$teacher" --data-root ../data --out "$out" --batch "${BATCH:-8}")
+if [[ ${STAGE:-} == taxonomy ]]; then  # D1 (#65): only the domain taxonomy; review it, then copy to training/
+  python training/generate_synth.py taxonomy "${args[@]}"
+  exit 0
+fi
 python training/generate_synth.py apps "${args[@]}" --rounds 2
 python training/generate_synth.py records "${args[@]}" --count "${COUNT:-3000}"
