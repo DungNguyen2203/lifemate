@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 16:44**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 17:38**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -70,6 +70,10 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | **H3: 6769 + augmentation A1**, split app-holdout | dev-unseen | **42.30** (48/154) | **+3.72 so với H2** (cùng code), CI90 [−1.3, 8.8], P(Δ>0) 0.89: augmentation giúp tool lạ | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 | A1: 6769 + augmentation, persona split (code R1–R6 + R5) | dev291 | 57.27 (146/291) | −6.25 so với 6769 (6852, code P30): khác code, chờ mốc 7101 | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | A1 public (7039) | public (chờ nộp) | file `outputs/public/submission_A1.jsonl` | 633 ok / 1 lỗi giới hạn bước, max 15.2s | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
+| Mốc mới: 6769 trên code R1–R6 + R5 | dev291 | **63.95** (163/291) | +0.43 so với code cũ (6852): runtime mới không gây tụt; A1 kém 6769 −6.68 cùng code | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
+| **ASR A2 medium** (6 epoch, SpecAugment, speed perturb, dữ liệu thi) | dev291 WER / entity-error | **9.15% / 14.78%** | so 6462 10.34% / 17.53%: **qua gate A2**; chờ e2e | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
+| Đếm tham số từ safetensors | — | 4,786,326,016 | < 6B, LLM 4.02B < 5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
+| Chẩn đoán public A1 không nhãn | public | ask 9.5% so với train 14.1% | model hỏi lại ít hơn train | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
 | ASR Qwen3-ASR-0.6B zero-shot | WER dev | 32.92% (beam 5: 31.21%) | kém PhoWhisper fine-tune (10.34%) → **bỏ**, không fine-tune | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
 | RL (GRPO, SDK train, từ 6769) | dev291 | 63.84 | +0.32 so với 6769 (cùng 143 khớp): không tăng, dừng hướng này | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
 | Trần ASR: transcript gold thay ASR (LLM 6769, chẩn đoán) | dev291 | 71.56 (161 khớp) | ASR hoàn hảo chỉ +8.0; 28 điểm còn lại là lỗi planner | [#48](https://github.com/DungNguyen2203/lifemate/issues/48) |
