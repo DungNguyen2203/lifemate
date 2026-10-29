@@ -2,6 +2,7 @@
 # P21: fine-tune PhoWhisper-medium on train-side clips, then dev WER with the P07 evaluator.
 # Submit: sbatch --chdir=/datastore/$USER/lifemate src/hpc/asr_train.sbatch [extra train_asr.py args]
 # Final model: SPLIT=../data/split_all.json (dev empty) trains on all clips and skips the dev eval.
+# FLEURS=1 adds FLEURS vi (data/external/fleurs_vi, see docs/architecture/data-ledger.md) via --extra-pairs.
 #SBATCH --job-name=lifemate_asr_ft
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -26,6 +27,15 @@ import json, sys
 from huggingface_hub import snapshot_download
 c = json.load(open(sys.argv[1])); print(snapshot_download(c["repo"], revision=c["revision"]))
 PY
+if [[ ${FLEURS:-0} == 1 ]]; then  # A1/A2 (#66, #73): FLEURS vi as --extra-pairs, extracted + converted once
+  fl=../data/external/fleurs_vi
+  ( flock 9
+    [[ -s $fl/pairs.jsonl ]] || {
+      for s in train dev test; do [[ -d $fl/$s ]] || tar -xzf "$fl/$s.tar.gz" -C "$fl"; done
+      python training/external_asr_data.py --fleurs-dir "$fl"
+    } ) 9>"$fl/.lock"
+  set -- "$@" --extra-pairs "$fl/pairs.jsonl"
+fi
 python training/train_asr.py --data-root ../data --split-file "${SPLIT:-../data/split.json}" --config "$cfg" --out "$out" "$@"
 # asr-config.json (final) + asr-config_epochN.json (A2 --save-every-epoch); eval/ copies use beam EVAL_BEAMS
 python - "$out" "$cfg" "${EVAL_BEAMS:-5}" <<'EOF'
