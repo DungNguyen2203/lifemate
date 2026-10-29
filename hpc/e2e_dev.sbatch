@@ -6,7 +6,7 @@
 # IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
 # One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
 # ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default 1, as the container),
-# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only), NO_RAILS=1 (rails off, A/B for #56). Job name: <github-user>_<issue>_<task> via sbatch -J.
+# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only), NO_RAILS=1 (rails off, A/B for #56), ASR_CACHE=1 (reuse identical ASR decodes, runs/asr_cache/; planner-only comparisons, no timing.json, #108). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -33,6 +33,8 @@ asr_run, llm_run, out, beams, history_beams, digits, prompt, version, nbest = sy
 a = json.load(open(asr_run + "/asr-config.json"))
 a.update(num_beams=int(beams), history_num_beams=int(history_beams), normalize_digits=digits == "1",
          context_prompt=prompt == "1", nbest=int(nbest))
+if os.environ.get("ASR_CACHE") == "1":  # #108: reuse identical earlier decodes; keyed on every option
+    a["cache"] = os.path.realpath("runs/asr_cache/" + os.path.basename(asr_run) + ".jsonl")
 json.dump(a, open(out + "/asr.json", "w"), indent=1)
 l = json.load(open(os.environ.get("LLM_BASE_CONFIG", "src/configs/container/llm.json")))  # same planner contract the image ships (P30)
 l.update(repo=llm_run + "/merged", prompt_version=version)
@@ -54,7 +56,7 @@ echo "infer exit=$?"
 set -e
 python -m lifemate.evaluation --data-root ../data --predictions "$out/run/predictions.jsonl" --out "$out/eval.json"
 python training/analyze_errors.py --data-root ../data --predictions "$out/run/predictions.jsonl" --out "$out/errors.json"
-if [[ -s $out/run/journal.jsonl ]]; then  # Baseline v2 timing: p50/p95/max per sample, ASR vs LLM split
+if [[ -s $out/run/journal.jsonl && ${ASR_CACHE:-0} != 1 ]]; then  # timing p50/p95/max (not with cached ASR)
   python -m lifemate.benchmark "$out/run/journal.jsonl" --hardware "H200 MIG ${SLURM_JOB_PARTITION} (not the BTC A30)" \
     > "$out/timing.json" || echo "timing summary failed" >&2
 fi

@@ -124,3 +124,31 @@ class RealModelSmoke(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CachedTranscriberTests(unittest.TestCase):  # e2e speed (#108): ASR is deterministic, ~45% of e2e time
+    class Fake:
+        def __init__(self, beams=5):
+            self.calls, self.repo, self.revision, self.num_beams = 0, "/runs/asr_x", "0" * 40, beams
+
+        def transcribe_sample(self, audio, history_audio, history, profile=None):
+            self.calls += 1
+            return [f"h:{p}" for p in history_audio], f"f:{audio}"
+
+    def test_hits_persist_across_instances_and_key_on_settings(self):
+        import tempfile
+        from lifemate.asr import CachedTranscriber
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache.jsonl"
+            first = self.Fake()
+            cached = CachedTranscriber(first, path)
+            out = cached.transcribe_sample(Path("a.wav"), [Path("h.wav")], [], None)
+            self.assertEqual(out, (["h:h.wav"], "f:a.wav"))
+            self.assertEqual(cached.transcribe_sample(Path("a.wav"), [Path("h.wav")], [], None), out)
+            self.assertEqual(first.calls, 1)
+            again = self.Fake()
+            self.assertEqual(CachedTranscriber(again, path).transcribe_sample(Path("a.wav"), [Path("h.wav")], []), out)
+            self.assertEqual(again.calls, 0)
+            other = self.Fake(beams=1)  # different decoding settings: never served from this entry
+            CachedTranscriber(other, path).transcribe_sample(Path("a.wav"), [Path("h.wav")], [])
+            self.assertEqual(other.calls, 1)

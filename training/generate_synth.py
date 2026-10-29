@@ -245,7 +245,18 @@ def reskin_records(args, teacher) -> None:
     print(json.dumps({"reskinned": kept, "rejected": len(chosen) - kept}))
 
 
+def vllm_python(script: Path) -> Path | None:
+    """#108: <lifemate>/venv/vllm/bin/python (hpc/setup_vllm.sbatch) when this run is not already in it."""
+    candidate = Path(script).resolve().parents[2] / "venv" / "vllm" / "bin" / "python"
+    if not candidate.is_file() or Path(sys.prefix).resolve() == candidate.parents[1].resolve():
+        return None
+    return candidate
+
+
 def main(argv=None) -> int:
+    if argv is None and (python := vllm_python(Path(__file__))) is not None:  # vLLM teacher: 5-10x faster
+        import os
+        os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
     parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
     parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify", "reskin"))
     parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
