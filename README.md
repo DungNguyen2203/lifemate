@@ -90,7 +90,6 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 |---|---|---|---|
 | N-best ASR cho planner | beam N-best gần như không khác nhau (3/600 clip) → tạm dừng, probe cách tạo N-best khác | probe chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
 | A1: 6769 + augmentation | train → e2e dev291 + **public** (job 7039, tự chạy sau train; vì dev291 không dự đoán public) | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
-| F1: 6769 trên toàn bộ train | train → public | **tạm giữ**: công thức 6769 không tăng public, chưa đáng chiếm slot | [#4](https://github.com/DungNguyen2203/lifemate/issues/4) |
 | Đo lại mốc trên app-holdout | HB (công thức B0), H2 (6769), H3 (A1) → e2e dev-unseen | chờ slot | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 
 ## 1. Cài đặt và chạy thử
