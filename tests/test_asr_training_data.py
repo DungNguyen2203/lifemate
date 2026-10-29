@@ -1,6 +1,10 @@
+import json
+import random
+import tempfile
 import unittest
+from pathlib import Path
 
-from training.train_asr import asr_pairs
+from training.train_asr import asr_pairs, epoch_pairs, load_extra_pairs
 from tests.helpers import record_fixture
 
 
@@ -38,6 +42,25 @@ class AsrTrainingDataTests(unittest.TestCase):
         rows[0]["audio_text"] = " "
         with self.assertRaises(ValueError):
             asr_pairs(rows, train_ids={"a"}, dev_ids=set())
+
+
+class ExtraPairsTests(unittest.TestCase):  # A2 (#73)
+    def test_extra_paths_resolve_next_to_the_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pairs.jsonl"
+            path.write_text(json.dumps({"audio": "train/x.wav", "text": " xin chào "}) + "\n", encoding="utf-8")
+            self.assertEqual(load_extra_pairs(path), [(str(Path(tmp) / "train" / "x.wav"), "xin chào")])
+
+    def test_extra_share_is_capped_and_resampled_each_epoch(self):
+        own = [(f"o{i}", "t") for i in range(60)]
+        extra = [(f"e{i}", "t") for i in range(100)]
+        rng = random.Random(0)
+        first, second = epoch_pairs(own, extra, 0.4, rng), epoch_pairs(own, extra, 0.4, rng)
+        self.assertEqual(len(first), 100)  # 60 own + 40 extra = 40%
+        self.assertEqual(sum(p[0].startswith("o") for p in first), 60)
+        self.assertNotEqual({p for p in first if p[0].startswith("e")}, {p for p in second if p[0].startswith("e")})
+        self.assertEqual(len(epoch_pairs(own, extra[:10], 0.4, rng)), 70)  # fewer extra than the cap: all used
+        self.assertEqual(epoch_pairs(own, [], 0.4, rng), own)
 
 
 if __name__ == "__main__":
