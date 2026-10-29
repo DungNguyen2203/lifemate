@@ -1,0 +1,119 @@
+import json
+import random
+import unittest
+
+from training.reskin import reskin_record, unwrap, wrap
+from tests.helpers import record_fixture
+from training.train_planner import build_examples
+
+
+def tools():
+    return [{"name": "contacts.search", "kind": "read", "description": "Tìm liên hệ theo tên",
+             "parameters": {"type": "object", "properties": {"query": {"type": "string", "description": "Tên"}}}},
+            {"name": "phone.call", "kind": "write", "description": "Gọi điện",
+             "parameters": {"type": "object", "properties": {
+                 "contact_id": {"type": "string", "description": "ID liên hệ", "x-ref": "contacts.contacts"}},
+                 "required": ["contact_id"]}},
+            {"name": "sys.ask_missing_info", "kind": "meta", "description": "Hỏi lại",
+             "parameters": {"type": "object", "properties": {"tool_name": {"type": "string"},
+                                                             "params": {"type": "array"}}}}]
+
+
+def item():
+    return {"id": "train_0007", "audio": "audio/x.wav", "audio_text": "Gọi cho Minh nhé",
+            "context": {"current_time": "2026-11-01T09:00:00+07:00", "timezone": "Asia/Ho_Chi_Minh",
+                        "location": {"lat": 10, "lng": 106}, "user_profile": record_fixture()["context"]["user_profile"],
+                        "installed_apps": {"contacts": {"tools": ["contacts.search"]}, "phone": {"tools": ["phone.call"]}}},
+            "history": [{"role": "user", "audio": "audio/h.wav", "audio_text": "Chào em"},
+                        {"role": "assistant", "text": "Dạ em đây"}],
+            "label": {"tool_calls": [{"name": "contacts.search", "arguments": {"query": "Minh"}},
+                                     {"name": "phone.call", "arguments": {"contact_id": "c_05"}}],
+                      "tool_results": [{"ok": True, "contacts": [{"id": "c_05", "name": "Minh"}]}, {"ok": True}],
+                      "final_state": {"secret": 1}}}
+
+
+class Rewriter:
+    """Fake teacher: rewrites every text in the payload, keeping markers unless told to drop one."""
+    def __init__(self, drop=False):
+        self.drop, self.prompts = drop, []
+
+    def __call__(self, prompts):
+        self.prompts += prompts
+        out = []
+        for p in prompts:
+            payload = json.loads(p[p.index("{"):p.rindex("}") + 1])
+            rewrite = (lambda t: t.replace("⟦Minh⟧", "Minh") if self.drop else f"[spa] {t}")
+            out.append(json.dumps(_map(payload, rewrite), ensure_ascii=False))
+        return out
+
+
+def _map(value, fn):
+    if isinstance(value, dict):
+        return {k: _map(v, fn) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_map(v, fn) for v in value]
+    return fn(value)
+
+
+class ReskinTests(unittest.TestCase):  # D2 (#65)
+    def test_wrap_marks_slot_values_once_and_unwrap_restores(self):
+        self.assertEqual(wrap("Gọi Minh, Minh ơi", ["Minh"]), "Gọi ⟦Minh⟧, ⟦Minh⟧ ơi")
+        self.assertEqual(wrap("Gọi Minhh", ["Minh"]), "Gọi Minhh")  # whole words only
+        self.assertEqual(unwrap("Gọi ⟦Minh⟧"), "Gọi Minh")
+
+    def test_label_is_the_original_through_the_renaming_and_texts_are_rewritten(self):
+        teacher = Rewriter()
+        (new, new_tools), = reskin_record([(item(), tools())], "chăm sóc sắc đẹp", teacher, random.Random(1))
+        self.assertIn("chăm sóc sắc đẹp", teacher.prompts[0])
+        self.assertNotIn("secret", teacher.prompts[0])
+        self.assertEqual(new["id"], "train_0007#reskin")
+        self.assertEqual(new["audio_text"], "[spa] Gọi cho Minh nhé")
+        self.assertEqual(new["history"][0]["audio_text"], "[spa] Chào em")
+        self.assertEqual(new["history"][1]["text"], "[spa] Dạ em đây")
+        names = [c["name"] for c in new["label"]["tool_calls"]]
+        self.assertNotIn("phone.call", names)
+        self.assertEqual(list(new["label"]["tool_calls"][0]["arguments"].values()), ["Minh"])
+        self.assertEqual(new["label"]["tool_results"], item()["label"]["tool_results"])
+        self.assertEqual(new["tools"], new_tools)
+        self.assertTrue(all(t["description"].startswith("[spa]") for t in new_tools if not t["name"].startswith("sys.")))
+        self.assertEqual(new_tools[-1], tools()[-1])
+        self.assertEqual(new["audio"], item()["audio"])  # never used: reskinned records always train on text
+
+    def test_record_rejected_when_a_marker_is_lost_or_reply_unparseable(self):
+        self.assertEqual(reskin_record([(item(), tools())], "spa", Rewriter(drop=True), random.Random(1)), [None])
+        self.assertEqual(reskin_record([(item(), tools())], "spa", lambda ps: ["không phải JSON"] * len(ps),
+                                       random.Random(1)), [None])
+
+    def test_build_examples_uses_record_tools(self):
+        (new, _), = reskin_record([(item(), tools())], "spa", Rewriter(), random.Random(1))
+        examples = build_examples([new], {"apps": []}, {new["id"]})
+        self.assertEqual(len(examples), 3)
+        offered = {t["function"]["name"] if "function" in t else t["name"] for t in examples[0]["tools"]}
+        self.assertIn(new["label"]["tool_calls"][1]["name"], offered)
+
+
+class ReskinStageTests(unittest.TestCase):
+    def test_only_train_ids_of_the_split_are_reskinned(self):
+        import argparse
+        import tempfile
+        from pathlib import Path
+
+        from tests.helpers import make_dataset
+        from training.generate_synth import reskin_records
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [dict(record_fixture(), id=f"invented_{i}") for i in range(3)]
+            make_dataset(root / "data", rows=rows)
+            (root / "split.json").write_text(json.dumps({"train": ["invented_0", "invented_2"], "dev": ["invented_1"]}),
+                                             encoding="utf-8")
+            (root / "tax.json").write_text(json.dumps({"domains": [{"name": "spa"}]}), encoding="utf-8")
+            args = argparse.Namespace(data_root=root / "data", split_file=root / "split.json", out=root,
+                                      taxonomy=root / "tax.json", teacher="/m/a", seed=1, count=10, batch=2)
+            reskin_records(args, Rewriter())
+            ids = [json.loads(x)["id"] for x in (root / "reskin_records.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(sorted(ids), ["invented_0#reskin", "invented_2#reskin"])
+
+
+if __name__ == "__main__":
+    unittest.main()

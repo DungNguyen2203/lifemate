@@ -43,7 +43,7 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
     for item in records:
         if item["id"] not in ids:
             continue
-        raw_tools = tools_for_sample(catalog, item["context"])
+        raw_tools = item.get("tools") or tools_for_sample(catalog, item["context"])  # D2 re-skins carry their own
         noisy = transcripts if transcripts and rng.random() < noisy_fraction else None
         if augment.active:
             item, raw_tools = augment_record(item, raw_tools, rng, augment)

@@ -3,10 +3,13 @@
     python training/generate_synth.py taxonomy --teacher <local model dir> --out synth/
     python training/generate_synth.py apps --teacher <local model dir> --data-root <root> --out synth/
     python training/generate_synth.py verify --teacher <teacher B dir> --data-root <root> --out synth/
+    python training/generate_synth.py reskin --teacher <dir> --data-root <root> --split-file <split> --out synth/ --count 2000
     python training/generate_synth.py records --teacher <local model dir> --data-root <root> --out synth/ --count 3000
 
 `taxonomy` writes synth/taxonomy.json (D1; reviewed copy lives at training/synth_taxonomy.json);
 `verify` (D3) writes synth/verified.jsonl: the records whose every step teacher B reproduces;
+`reskin` (D2) writes synth/reskin_records.jsonl (+ an empty reskin_catalog.json for --extra-catalog):
+train-split records only, each carrying its own renamed tools;
 `apps` writes synth/catalog.json (+ rejected.jsonl); `records` writes synth/records.jsonl in the
 train format. Use them with train_planner.py --extra-records synth/records.jsonl --extra-catalog
 synth/catalog.json. Only train inputs are read (format exemplars and context templates).
@@ -221,9 +224,30 @@ def verify_records(args, teacher) -> None:
     print(json.dumps({"verified": len(records) - len(failed), "rejected": len(failed), "of": len(records)}))
 
 
+def reskin_records(args, teacher) -> None:
+    from lifemate.catalog import tools_for_sample
+    from reskin import reskin_record
+
+    catalog, records = _train(args.data_root)
+    train_ids = set(json.loads(args.split_file.read_text(encoding="utf-8"))["train"])  # never a dev record
+    rng = random.Random(args.seed)
+    chosen = rng.sample([r for r in records if r["id"] in train_ids], min(args.count, len(train_ids)))
+    domains = load_domains(args.taxonomy)
+    kept = 0
+    with (args.out / "reskin_records.jsonl").open("x", encoding="utf-8") as sink:
+        for start in range(0, len(chosen), args.batch):
+            pairs = [(r, tools_for_sample(catalog, r["context"])) for r in chosen[start:start + args.batch]]
+            for done in filter(None, reskin_record(pairs, rng.choice(domains), teacher, rng)):
+                done[0]["provenance"] = {"teacher": str(args.teacher), "seed": args.seed}
+                sink.write(json.dumps(done[0], ensure_ascii=False) + "\n")
+                kept += 1
+    (args.out / "reskin_catalog.json").write_text(json.dumps({"apps": []}), encoding="utf-8")
+    print(json.dumps({"reskinned": kept, "rejected": len(chosen) - kept}))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
-    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify"))
+    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify", "reskin"))
     parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -235,13 +259,14 @@ def main(argv=None) -> int:
     parser.add_argument("--apps-per-domain", type=int, default=2)
     parser.add_argument("--taxonomy", type=Path, default=TAXONOMY, help="apps: domain list (D1)")
     parser.add_argument("--per-category", type=int, default=5, help="taxonomy: app types per store category")
+    parser.add_argument("--split-file", type=Path, help="reskin: only this split's train IDs are re-skinned")
     parser.add_argument("--count", type=int, default=3000, help="records: number to keep")
     parser.add_argument("--mix-train-apps", default="contacts,calendar,reminders,notes",
                         help="records: train apps that may be installed next to synthetic ones")
     args = parser.parse_args(argv)
     teacher = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=args.max_new_tokens, seed=args.seed)
     {"taxonomy": make_taxonomy, "apps": make_apps, "records": make_records,
-     "verify": verify_records}[args.stage](args, teacher)
+     "verify": verify_records, "reskin": reskin_records}[args.stage](args, teacher)
     return 0
 
 
