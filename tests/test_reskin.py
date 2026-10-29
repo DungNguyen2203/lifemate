@@ -77,7 +77,12 @@ class ReskinTests(unittest.TestCase):  # D2 (#65)
         self.assertEqual(new["tools"], new_tools)
         self.assertTrue(all(t["description"].startswith("[spa]") for t in new_tools if not t["name"].startswith("sys.")))
         self.assertEqual(new_tools[-1], tools()[-1])
-        self.assertEqual(new["audio"], item()["audio"])  # never used: reskinned records always train on text
+        # Audio paths change: --noisy-fraction looks transcripts up by audio path and would otherwise put the
+        # ORIGINAL utterance's ASR text back over the rewritten one.
+        transcripts = {item()["audio"]: "asr gốc", item()["history"][0]["audio"]: "asr gốc"}
+        self.assertNotIn(new["audio"], transcripts)
+        self.assertNotIn(new["history"][0]["audio"], transcripts)
+        self.assertTrue(new["audio"].startswith("synthetic/"))
 
     def test_unchanged_texts_always_pass(self):  # empty descriptions in the catalog stay empty
         echo = lambda ps: [p_[p_.index("\n{") + 1:] for p_ in ps]  # noqa: E731
