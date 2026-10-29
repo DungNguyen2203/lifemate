@@ -2,7 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lifemate.evaluate_asr import corpus_wer, edit_distance, load_train_gold, normalize
+import json
+
+from lifemate.evaluate_asr import (corpus_wer, edit_distance, entity_error, entity_report, load_train_gold, main,
+                                   normalize)
 from tests.helpers import make_dataset, record_fixture
 
 
@@ -51,6 +54,44 @@ class TrainGoldTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             load_train_gold(self.root, ["invented_1"])
         self.assertNotIn("split", load_train_gold.__code__.co_varnames)
+
+
+class EntityTests(unittest.TestCase):  # A3 (#71)
+    CALLS = [{"name": "msg.send", "arguments": {"to": "Sếp Dũng", "body": "trễ", "id": "contact_7"}}]
+    FUZZY = {"msg.send": {"body"}}
+
+    def test_missing_exact_value_is_an_error_fuzzy_and_unspoken_values_are_not(self):
+        ref = "Nhắn cho Sếp Dũng là trễ"
+        self.assertTrue(entity_error(ref, "nhắn cho xếp dũng là trễ", self.CALLS, self.FUZZY))
+        self.assertFalse(entity_error(ref, "nhắn cho sếp dũng, là chậm", self.CALLS, self.FUZZY))
+
+    def test_changed_action_verb_is_an_error(self):
+        self.assertTrue(entity_error("bật đèn bếp", "tắt đèn bếp", [], {}))
+        self.assertFalse(entity_error("bật đèn bếp", "bật đèn bết", [], {}))
+        self.assertFalse(entity_error("huỷ hẹn, xoá lịch", "hủy hẹn xóa lịch", [], {}))  # old/new tone placement
+
+    def test_report_rates_and_cer(self):
+        rows = [("Nhắn cho Sếp Dũng là trễ", "nhắn cho xếp dũng là trễ", self.CALLS),
+                ("bật đèn", "bật đèn", [])]
+        report = entity_report(rows, self.FUZZY)
+        self.assertEqual(report["entity_errors"], 1)
+        self.assertEqual(report["entity_error_rate"], 0.5)
+        self.assertEqual(report["samples_with_entities"], 2)
+        self.assertEqual(report["cer"], round(1 / (len("nhắn cho sếp dũng là trễ") + len("bật đèn")), 4))
+
+    def test_cli_rescores_existing_hypotheses_without_asr(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_dataset(root / "data")
+            (root / "split.json").write_text(json.dumps({"dev": ["invented_1"]}), encoding="utf-8")
+            (root / "hyp.jsonl").write_text(json.dumps({"id": "invented_1", "hyp": "train transcript must leak"})
+                                            + "\n", encoding="utf-8")
+            self.assertEqual(main(["--data-root", str(root / "data"), "--split-file", str(root / "split.json"),
+                                   "--hypotheses", str(root / "hyp.jsonl"), "--entity", "--out",
+                                   str(root / "out")]), 0)
+            summary = json.loads((root / "out" / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["errors"], 1)
+            self.assertEqual(summary["entity"]["entity_error_rate"], 0.0)
 
 
 if __name__ == "__main__":
