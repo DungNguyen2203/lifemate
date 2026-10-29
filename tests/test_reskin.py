@@ -79,10 +79,30 @@ class ReskinTests(unittest.TestCase):  # D2 (#65)
         self.assertEqual(new_tools[-1], tools()[-1])
         self.assertEqual(new["audio"], item()["audio"])  # never used: reskinned records always train on text
 
+    def test_unchanged_texts_always_pass(self):  # empty descriptions in the catalog stay empty
+        echo = lambda ps: [p_[p_.index("
+{") + 1:] for p_ in ps]  # noqa: E731
+        bare = tools()
+        bare[0]["parameters"]["properties"]["query"]["description"] = ""
+        self.assertIsNotNone(reskin_record([(item(), bare)], "spa", echo, random.Random(1))[0])
+
     def test_record_rejected_when_a_marker_is_lost_or_reply_unparseable(self):
         self.assertEqual(reskin_record([(item(), tools())], "spa", Rewriter(drop=True), random.Random(1)), [None])
         self.assertEqual(reskin_record([(item(), tools())], "spa", lambda ps: ["không phải JSON"] * len(ps),
                                        random.Random(1)), [None])
+
+    def test_spoken_numbers_and_times_must_survive_the_rewrite(self):  # L1 check
+        spoken = item()
+        spoken["audio_text"] = "Gọi cho Minh lúc tám giờ tối mai, nhắc hai trăm nghìn"
+        keep = Rewriter()
+        self.assertIsNotNone(reskin_record([(spoken, tools())], "spa", keep, random.Random(1))[0])
+        changed = lambda ps: [p_.replace("tám giờ", "chín giờ") for p_ in keep(ps)]  # noqa: E731
+        self.assertEqual(reskin_record([(spoken, tools())], "spa", changed, random.Random(1)), [None])
+
+    def test_schema_and_xref_errors_reject(self):
+        broken = item()
+        broken["label"]["tool_calls"][1]["arguments"]["contact_id"] = "c_99"  # never returned by a read
+        self.assertEqual(reskin_record([(broken, tools())], "spa", Rewriter(), random.Random(1)), [None])
 
     def test_build_examples_uses_record_tools(self):
         (new, _), = reskin_record([(item(), tools())], "spa", Rewriter(), random.Random(1))
@@ -103,7 +123,8 @@ class ReskinStageTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            rows = [dict(record_fixture(), id=f"invented_{i}") for i in range(3)]
+            label = {"tool_calls": [{"name": "lamp.list", "arguments": {}}], "tool_results": [{"ok": True}]}
+            rows = [dict(record_fixture(), id=f"invented_{i}", label=label) for i in range(3)]
             make_dataset(root / "data", rows=rows)
             (root / "split.json").write_text(json.dumps({"train": ["invented_0", "invented_2"], "dev": ["invented_1"]}),
                                              encoding="utf-8")
