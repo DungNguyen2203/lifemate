@@ -52,7 +52,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 18:23**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 20:03**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -75,6 +75,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | **Tất định** (6769, 2 thứ tự chạy) | dev291 | 291/291 giống từng byte | gate G0 đạt | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
 | **P0-b**: 6769 + augmentation A1 train trên fold lớn | fold lớn (291) | **47.43** (113/291) | mốc cho mọi gate trên fold lớn | [#70](https://github.com/DungNguyen2203/lifemate/issues/70) |
 | Oracle fold lớn (transcript gold, P0-b) | fold lớn | **50.98** | +3.55 so với ASR thật: trần planner với tool lạ ≈ 51 → planner là nút thắt chính; trên 66 clip ASR chưa nghe Δ +14.4 | [#70](https://github.com/DungNguyen2203/lifemate/issues/70) |
+| P2a: P0-b + phản ví dụ D4 (gỡ app / 2 ứng viên → ask / read rỗng → list) | fold lớn | 48.71 (116/291) | +1.28 so P0-b, CI90 [−2.6, 5.3], P 0.71: chưa qua gate; ask 10.3% → 4.8% (gold 7.9%) | [#80](https://github.com/DungNguyen2203/lifemate/issues/80) |
 | **ASR A2 medium** (6 epoch, SpecAugment, speed perturb, dữ liệu thi) | dev291 WER / entity-error | **9.15% / 14.78%** | so 6462 10.34% / 17.53%: **qua gate A2**; chờ e2e | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
 | Đếm tham số từ safetensors | — | 4,786,326,016 | < 6B, LLM 4.02B < 5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
 | Chẩn đoán public A1 không nhãn | public | ask 9.5% so với train 14.1% | model hỏi lại ít hơn train | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
