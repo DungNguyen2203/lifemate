@@ -1,0 +1,62 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import torch
+from safetensors.torch import save_file
+
+from training.wise_ft import combine, lora_deltas, merge_into
+
+
+def adapter(folder: Path, a: torch.Tensor, b: torch.Tensor, r=2, alpha=4, **extra):
+    folder.mkdir(parents=True)
+    save_file({"base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": a,
+               "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": b}, str(folder / "adapter_model.safetensors"))
+    (folder / "adapter_config.json").write_text(json.dumps({"r": r, "lora_alpha": alpha, "use_rslora": False,
+                                                            "rank_pattern": {}, "alpha_pattern": {}, **extra}))
+    return folder
+
+
+class WiseFtTests(unittest.TestCase):  # P3 (#87)
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        torch.manual_seed(0)
+        self.a1, self.b1 = torch.randn(2, 3), torch.randn(4, 2)
+        self.a2, self.b2 = torch.randn(2, 3), torch.randn(4, 2)
+
+    def test_delta_is_scaled_b_times_a_under_the_base_key(self):
+        deltas = lora_deltas(adapter(self.root / "e1", self.a1, self.b1))
+        self.assertEqual(list(deltas), ["model.layers.0.self_attn.q_proj.weight"])
+        torch.testing.assert_close(deltas["model.layers.0.self_attn.q_proj.weight"], 2.0 * self.b1 @ self.a1)
+
+    def test_combine_averages_adapters_and_scales_by_alpha(self):
+        d1 = lora_deltas(adapter(self.root / "e1", self.a1, self.b1))
+        d2 = lora_deltas(adapter(self.root / "e2", self.a2, self.b2))
+        key = "model.layers.0.self_attn.q_proj.weight"
+        torch.testing.assert_close(combine([d1, d2], 0.6)[key], 0.6 * (d1[key] + d2[key]) / 2)
+        with self.assertRaises(ValueError):
+            combine([d1, {}], 1.0)  # adapters must cover the same modules
+
+    def test_merge_adds_in_float32_and_keeps_dtype(self):
+        key = "model.layers.0.self_attn.q_proj.weight"
+        weights = {key: torch.zeros(4, 3, dtype=torch.bfloat16), "other.weight": torch.ones(2, dtype=torch.bfloat16)}
+        delta = {key: torch.full((4, 3), 0.5)}
+        merge_into(weights, delta)
+        self.assertEqual(weights[key].dtype, torch.bfloat16)
+        self.assertTrue(torch.all(weights[key] == 0.5))
+        self.assertTrue(torch.all(weights["other.weight"] == 1))
+        with self.assertRaises(KeyError):
+            merge_into(weights, {"missing.weight": torch.zeros(1)})
+
+    def test_unsupported_lora_variants_rejected(self):
+        with self.assertRaises(ValueError):
+            lora_deltas(adapter(self.root / "rs", self.a1, self.b1, use_rslora=True))
+        with self.assertRaises(ValueError):
+            lora_deltas(adapter(self.root / "rp", self.a1, self.b1, rank_pattern={"q_proj": 4}))
+
+
+if __name__ == "__main__":
+    unittest.main()
