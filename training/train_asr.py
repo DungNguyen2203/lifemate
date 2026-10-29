@@ -98,6 +98,8 @@ def main(argv=None) -> int:
     parser.add_argument("--extra-pairs", type=Path, help="A2: external corpus pairs.jsonl (A1)")
     parser.add_argument("--extra-max-share", type=float, default=0.4, help="A2: cap of extra pairs per epoch")
     parser.add_argument("--save-every-epoch", action="store_true", help="A2: fp16 checkpoint_epoch<N> after each epoch")
+    parser.add_argument("--save-from-epoch", type=int, default=3,
+                        help="with --save-every-epoch: skip earlier epochs (never selected; large = 3 GB each, Datastore quota)")
     parser.add_argument("--prefetch", type=int, default=3, help="batches prepared ahead on CPU threads")
     args = parser.parse_args(argv)
     factors = [float(f) for f in args.speed_perturb.split(",") if f]
@@ -187,7 +189,7 @@ def main(argv=None) -> int:
                                           "seconds": round(time.time() - started, 1),
                                           "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
                     log.flush()
-        if args.save_every_epoch and epoch + 1 < args.epochs:
+        if args.save_every_epoch and args.save_from_epoch <= epoch + 1 < args.epochs:
             save(args.out / f"checkpoint_epoch{epoch + 1}")
     save(args.out / "checkpoint")  # the final epoch
     log.write(json.dumps({"done": True, "steps": step, "seconds": round(time.time() - started, 1)}) + "\n")
