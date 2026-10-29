@@ -26,6 +26,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | **Điểm public thật (portal BTC)** — B0: v3 + ASR 6462 beam 5, code P30 | **49.22** (634 mẫu, 0 timeout, max 12.7s/mẫu) | job 6939, #16 |
 | **Điểm public thật** — LLM 6769, còn lại như B0 | **48.44** (−0.78 so với B0, trong mức nhiễu) | job 6970, #16 |
 | **Điểm public thật** — A1 (6769 + augmentation, job 7007), code R1–R6 + R5 | **48.55** (−0.67 so với B0, +0.11 so với 6769) | job 7039, #16 |
+| **Điểm public thật** — B0 + ASR A2 medium 7121 | **49.11** (−0.11 so B0; 265/634 mẫu đổi đầu ra) | job 7288, #16 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
@@ -93,3 +94,4 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 5. ~~Mọi so sánh dùng dev291~~ → thay bằng dev-unseen (#45). dev30 quá nhỏ và lạc quan. dev-unseen 154 mẫu: sai số chuẩn khoảng ±4 điểm mỗi số.
 6. Public (49.22) thấp hơn proxy dev291 (57.86) 8.6 điểm. Lý do chính có lẽ là tool lạ: 282/634 dự đoán public gọi tool không có trong train. Dev291 không đo được phần này; dùng dev-unseen (app-holdout) để đo.
 7. **dev291 không dự đoán public**: 6769 hơn B0 5.66 trên dev291 nhưng public 48.44 so với 49.22. Chọn model theo dev291 có thể sai; từ giờ mọi ứng viên cần đo cả dev-unseen hoặc public trước khi chốt.
+8. **Public ~49 không nhúc nhích** qua 4 bài nộp (lr, augmentation, ASR tốt hơn): 48.44–49.22. Trần planner với tool lạ khi ASR hoàn hảo (oracle fold lớn 7241) ≈ 51 → nút thắt public là planner trên tool lạ, không phải ASR.

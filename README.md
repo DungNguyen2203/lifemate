@@ -37,6 +37,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | B0 (29/10) | ASR fine-tune + beam 5, LoRA v3 | **49.22** |
 | 6769 (29/10) | như B0, LLM đổi sang 6769 | 48.44 |
 | A1 (29/10) | 6769 + augmentation (đổi tên tool, xáo tool, bỏ app, bước sửa lỗi), code R1–R6 + R5 | 48.55 |
+| B0 + ASR 7121 (29/10) | B0, chỉ đổi ASR sang A2 medium (dev291 +2.38) | 49.11 |
 
 **Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
 
@@ -52,7 +53,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 20:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 21:48**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
