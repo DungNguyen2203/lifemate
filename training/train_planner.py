@@ -56,6 +56,48 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
     return examples
 
 
+def pack_examples(data) -> list[tuple[list[int], list[tuple[int, int]]]]:
+    """Training speed (#45): the steps of one record repeat the same long prompt. An example whose
+    prompt tokens start with an open chain of its record (earlier prompt + target + later turns) is
+    appended to that chain, so one forward pass trains several targets. Each target still sees exactly
+    its own prompt (causal attention); any other example opens a new chain, e.g. a recovery branch or a
+    chat template that re-renders earlier turns differently. Returns (token ids, [(target start, length)])."""
+    chains, open_by_record = [], {}
+    for record, prompt, target in data:
+        for chain in open_by_record.setdefault(record, []):
+            if prompt[:len(chain[0])] == chain[0]:
+                chain[1].append((len(prompt), len(target)))
+                chain[0][:] = prompt + target
+                break
+        else:
+            chain = (prompt + target, [(len(prompt), len(target))])
+            open_by_record[record].append(chain)
+            chains.append(chain)
+    return chains
+
+
+def packed_loss(model, seq: list[int], spans, device: str = "cuda"):
+    """Sum over the chain's targets of each target's mean token cross-entropy, i.e. the loss the
+    unpacked loop computed per example. Logits only at target positions (logit i predicts token i+1)."""
+    import torch
+    positions = [i for s, n in spans for i in range(s - 1, s + n - 1)]
+    labels = torch.tensor([seq[i + 1] for i in positions], device=device)
+    logits = model(input_ids=torch.tensor([seq], device=device),
+                   logits_to_keep=torch.tensor(positions, device=device)).logits[0].float()
+    per_token = torch.nn.functional.cross_entropy(logits, labels, reduction="none")
+    return sum(part.mean() for part in per_token.split([n for _, n in spans]))
+
+
+def step_flags(chains, grad_accum: int) -> list[bool]:
+    """Optimizer step after the chain that brings the pending example count to `grad_accum` (and after the last)."""
+    flags, pending = [], 0
+    for index, (_, spans) in enumerate(chains):
+        pending += len(spans)
+        flags.append(pending >= grad_accum or index + 1 == len(chains))
+        pending = 0 if flags[-1] else pending
+    return flags
+
+
 def merge_catalogs(base: dict, extra: dict) -> dict:
     """Train catalog plus a synthetic one (P34); tool names must stay unique."""
     names = {t["name"] for a in base["apps"] for t in a["tools"]}
@@ -159,15 +201,18 @@ def train(args) -> None:
             skipped += 1
             continue
         target = tokenizer(example["target"], add_special_tokens=False).input_ids + [end]
-        data.append((tokenizer(text, add_special_tokens=False).input_ids, target))
+        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target))
     print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
     data = data[:args.limit]  # smoke runs only
+    chains = pack_examples(data)
+    print(json.dumps({"packed_sequences": len(chains), "tokens_before": sum(len(p) + len(t) for _, p, t in data),
+                      "tokens_after": sum(len(ids) for ids, _ in chains)}))
 
     args.out.mkdir(parents=True, exist_ok=False)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs).cuda()
-    model.gradient_checkpointing_enable()
+    checkpointing = None  # toggled per sequence, see --ckpt-min-tokens
     model.enable_input_require_grads()
     model.config.use_cache = False
     model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=args.lora_alpha or 2 * args.rank,
@@ -175,37 +220,38 @@ def train(args) -> None:
                                              target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
-    total = -(-len(data) // args.grad_accum) * args.epochs
+    rng = random.Random(args.seed)
+    orders = [rng.sample(chains, len(chains)) for _ in range(args.epochs)]
+    total = sum(sum(step_flags(order, args.grad_accum)) for order in orders)
     scheduler = get_linear_schedule_with_warmup(optimizer, args.warmup_steps, total)
     log = (args.out / "train_log.jsonl").open("x", encoding="utf-8")
     log.write(json.dumps({"examples": len(data), "skipped_over_budget": skipped,
                           "trainable_params": sum(p.numel() for p in params),
                           "base": f"{config['repo']}@{config['revision']}",
                           **{k: str(v) for k, v in vars(args).items()}}) + "\n")
-    rng = random.Random(args.seed)
     model.train()
-    step, running, started = 0, 0.0, time.time()
-    for epoch in range(args.epochs):
-        order = data[:]
-        rng.shuffle(order)
-        for index, (prompt, target) in enumerate(order):
-            ids = torch.tensor([prompt + target], device="cuda")
-            logits = model(input_ids=ids, logits_to_keep=len(target) + 1).logits[0, :-1].float()
-            loss = torch.nn.functional.cross_entropy(logits, torch.tensor(target, device="cuda"))
+    step, running, counted, started = 0, 0.0, 0, time.time()
+    for epoch, order in enumerate(orders):
+        for (seq, spans), do_step in zip(order, step_flags(order, args.grad_accum)):
+            wanted = len(seq) > args.ckpt_min_tokens
+            if wanted != checkpointing:
+                model.gradient_checkpointing_enable() if wanted else model.gradient_checkpointing_disable()
+                checkpointing = wanted
+            loss = packed_loss(model, seq, spans)
             (loss / args.grad_accum).backward()
-            running += loss.item()
-            if (index + 1) % args.grad_accum == 0 or index + 1 == len(order):
+            running, counted = running + loss.item(), counted + len(spans)
+            if do_step:
                 torch.nn.utils.clip_grad_norm_(params, 1.0)
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
                 step += 1
                 if step % 10 == 0:
-                    log.write(json.dumps({"epoch": epoch, "step": step, "loss": round(running / (10 * args.grad_accum), 4),
+                    log.write(json.dumps({"epoch": epoch, "step": step, "loss": round(running / counted, 4),
                                           "seconds": round(time.time() - started, 1),
                                           "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
                     log.flush()
-                    running = 0.0
+                    running, counted = 0.0, 0
     model.save_pretrained(args.out / "adapter")
     merged = model.merge_and_unload()
     merged.config.use_cache = True
@@ -297,6 +343,8 @@ def main(argv=None) -> int:
     parser.add_argument("--recovery-prob", type=float, default=0.0, help="P33: add rejected-then-correct steps")
     parser.add_argument("--extra-records", type=Path, help="P34: synthetic records (train format), train mode only")
     parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
+    parser.add_argument("--ckpt-min-tokens", type=int, default=0,
+                        help="train: gradient checkpointing only for sequences longer than this (0 = always)")
     parser.add_argument("--lora-alpha", type=int, help="default 2 x rank")
     args = parser.parse_args(argv)
     if bool(args.extra_records) != bool(args.extra_catalog):
