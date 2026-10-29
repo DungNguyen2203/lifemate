@@ -51,6 +51,7 @@ class BatchTests(unittest.TestCase):
         samples = [s for s in self.samples if s.id != "boom"]
         report = self.run_batch(samples)
         self.assertTrue(report["complete"])
+        self.assertEqual(report["soft_stops"], 0)  # Baseline v2 R3: reported, must stay 0
         rows = [json.loads(x) for x in (self.out / "predictions.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual([r["id"] for r in rows], ["s1", "s3"])
         self.assertEqual(self.created, ["s1", "s3"])

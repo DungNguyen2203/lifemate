@@ -19,7 +19,22 @@ class WorkerError(RuntimeError):
     """The model raised inside the worker; message carries the original type and text."""
 
 
+def deterministic_runtime() -> None:
+    """Baseline v2 R2: same output on every run. The cuBLAS workspace must be set before CUDA starts;
+    TF32 off; deterministic kernels where torch has them (warn, not fail, where it does not)."""
+    import os
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    try:
+        import torch
+    except ImportError:  # CPU-only test environments without torch
+        return
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.use_deterministic_algorithms(True, warn_only=True)
+
+
 def _serve(conn, build) -> None:
+    deterministic_runtime()
     components = build()  # e.g. {"transcriber": OfflineTranscriber, "planner": OfflinePlanner}
     conn.send(("ready", None))
     while True:

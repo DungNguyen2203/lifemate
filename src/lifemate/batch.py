@@ -69,6 +69,8 @@ def run_batch(samples, catalog, pipeline: Pipeline, out_dir: Path, config: Infer
         rows = [journal.done[sid]["row"] if sid not in partial else {"id": sid, **partial_log(sid)} for sid in ids]
         write_submission(predictions, rows, forbidden_root=forbidden_root)
     counts = {k: sum(v == k for v in statuses.values()) for k in ("ok", "timeout", "error")}
+    soft_stops = sum("soft_stop" in journal.done[sid].get("trace", {}).get("events", []) for sid in statuses)
     return {"samples": len(ids), **counts, "lost": lost, "complete": complete, "partial_rows": partial,
+            "soft_stops": soft_stops,
             "predictions": str(predictions) if complete else None,
             "seconds_this_invocation": round(time.perf_counter() - start, 3)}

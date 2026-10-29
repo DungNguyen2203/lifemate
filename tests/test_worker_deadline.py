@@ -32,6 +32,18 @@ def build_broken():
     raise OSError("weights missing")
 
 
+class _RuntimeProbe:
+    def transcribe(self, audio):
+        import os
+        import torch
+        return {"cublas": os.environ.get("CUBLAS_WORKSPACE_CONFIG"), "tf32": torch.backends.cuda.matmul.allow_tf32,
+                "cudnn_tf32": torch.backends.cudnn.allow_tf32,
+                "deterministic": torch.are_deterministic_algorithms_enabled()}
+
+
+def build_runtime_probe():
+    return {"transcriber": _RuntimeProbe(), "planner": _RuntimeProbe()}
+
 class WorkerDeadlineTests(unittest.TestCase):
     def setUp(self):
         self.worker = ModelWorker(build_stub)
@@ -97,6 +109,19 @@ class WorkerWarmUpTests(unittest.TestCase):
         self.addCleanup(worker.close)
         with self.assertRaisesRegex(WorkerError, "died while loading"):
             worker.warm(timeout=60)
+
+
+
+class DeterministicRuntimeTests(unittest.TestCase):
+    def test_worker_sets_deterministic_flags_before_models_load(self):
+        try:
+            import torch  # noqa: F401
+        except ImportError:
+            self.skipTest("torch not installed")
+        worker = ModelWorker(build_runtime_probe)
+        self.addCleanup(worker.close)
+        self.assertEqual(RemoteTranscriber(worker).transcribe(Path("x.wav")),
+                         {"cublas": ":4096:8", "tf32": False, "cudnn_tf32": False, "deterministic": True})
 
 
 if __name__ == "__main__":
