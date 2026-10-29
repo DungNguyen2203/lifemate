@@ -54,7 +54,15 @@ class ArgNormalizerTests(unittest.TestCase):
         self.assertEqual(norm(count="3", amount="1,5", loud="True"), {"count": 3, "amount": 1.5, "loud": True})
         self.assertEqual(norm(amount="200000")["amount"], 200000)
         self.assertEqual(norm(count=2.0)["count"], 2)
-        self.assertEqual(norm(count="ba")["count"], "ba")  # left for validate to reject
+        self.assertEqual(norm(count="bật")["count"], "bật")  # left for validate to reject
+
+    def test_spoken_numbers_and_times_parsed_by_l1(self):  # R5 (#82)
+        self.assertEqual(norm(count="ba", amount="hai trăm năm mươi nghìn"), {"count": 3, "amount": 250000})
+        self.assertEqual(norm(amount="một triệu rưỡi")["amount"], 1500000)
+        self.assertEqual(norm(start="tám giờ tối mai")["start"], "2026-10-02T20:00:00+07:00")
+        self.assertEqual(norm(day="ngày mai")["day"], "2026-10-02")
+        self.assertEqual(norm(at="bảy giờ rưỡi tối")["at"], "19:30")
+        self.assertEqual(norm(start="tám giờ")["start"], "tám giờ")  # ambiguous: unchanged
 
     def test_enum_case_and_array_wrapping(self):
         self.assertEqual(norm(mode="ON")["mode"], "on")
