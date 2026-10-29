@@ -4,7 +4,12 @@ import sys
 import unittest
 from pathlib import Path
 
-from lifemate.dev_split import app_holdout_split, make_dev_split, profile_group
+import json
+import tempfile
+
+from lifemate.dev_split import (DEFAULT_HOLDOUT_APPS, HOLDOUT10_APPS, app_holdout_split, main,
+                                 make_dev_split, profile_group)
+from tests.helpers import make_dataset, record_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -107,6 +112,24 @@ class AppHoldoutTests(unittest.TestCase):
             app_holdout_split(self.RECORDS, ["a"], [])
         with self.assertRaises(ValueError):
             app_holdout_split(self.RECORDS, ["a"], ["radio"])
+
+    def test_holdout10_extends_the_five_app_fold(self):  # E1 (#64)
+        self.assertEqual(len(set(HOLDOUT10_APPS)), 10)
+        self.assertLessEqual(set(DEFAULT_HOLDOUT_APPS), set(HOLDOUT10_APPS))
+        self.assertLessEqual({"podcast_radio", "home_energy", "package_tracking", "household_chores",
+                              "subscriptions"}, set(HOLDOUT10_APPS))
+
+    def test_name_sets_output_folder_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_dataset(root / "data", rows=[record_fixture()])
+            argv = ["--data-root", str(root / "data"), "--out", str(root / "out"),
+                    "--holdout-apps", "lamp", "--name", "app_holdout10"]
+            self.assertEqual(main(argv), 0)
+            split = json.loads((root / "out" / "app_holdout10" / "split.json").read_text(encoding="utf-8"))
+            self.assertEqual(split["dev"], ["invented_1"])
+            with self.assertRaises(FileExistsError):
+                main(argv)
 
 
 if __name__ == "__main__":

@@ -42,6 +42,9 @@ def make_dev_split(train_ids, groups: dict[str, str], seed: int,
 # P31: 65% of public samples install apps that train never shows. These train-only apps are held
 # out entirely to measure that generalisation on train data (they do not exist in public either).
 DEFAULT_HOLDOUT_APPS = ("learning", "video_meeting", "bike_rental", "loyalty", "library")
+# E1 (#64): the large fold, 10 train-only apps, for ~300 dev samples (out/app_holdout10).
+HOLDOUT10_APPS = DEFAULT_HOLDOUT_APPS + ("podcast_radio", "home_energy", "package_tracking",
+                                         "household_chores", "subscriptions")
 
 
 def app_holdout_split(records: list[dict], train_ids, holdout_apps) -> dict[str, list[str]]:
@@ -69,7 +72,7 @@ def _holdout_main(args) -> int:
     train_ids = base["train"] if base else [r["id"] for r in records]
     apps = [a for a in args.holdout_apps.split(",") if a]
     split = app_holdout_split(records, train_ids, apps)
-    path = args.out / "app_holdout" / "split.json"
+    path = args.out / args.name / "split.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", encoding="utf-8") as stream:  # never overwrite a locked split
         json.dump({"kind": "app_holdout", "holdout_apps": sorted(apps),
@@ -91,6 +94,7 @@ def main(argv=None) -> int:
     parser.add_argument("--holdout-apps", nargs="?", const=",".join(DEFAULT_HOLDOUT_APPS),
                         help="P31 app hold-out split instead of the persona split (default list if no value)")
     parser.add_argument("--base-split", type=Path, help="with --holdout-apps: keep only this split's train IDs")
+    parser.add_argument("--name", default="app_holdout", help="with --holdout-apps: output folder under --out")
     args = parser.parse_args(argv)
     if args.holdout_apps:
         return _holdout_main(args)
