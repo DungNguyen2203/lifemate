@@ -6,7 +6,7 @@
 # IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
 # One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
 # ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default 1, as the container),
-# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data). Job name: <github-user>_<issue>_<task> via sbatch -J.
+# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -23,7 +23,7 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" && -f "${ASR_RUN:-}/asr-config.json" && -d "${LLM_RUN:-}/merged" && -f "${IDS:-}" ]] \
   || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/), IDS (JSON list or split.json)' >&2; exit 2; }
 source src/hpc/env.sh
-export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
+export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}
 out=$PWD/runs/e2e_$SLURM_JOB_ID
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
