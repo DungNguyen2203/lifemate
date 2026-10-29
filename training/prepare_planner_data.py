@@ -64,8 +64,10 @@ def examples_for_record(item: dict, transcripts: dict | None = None, *, prompt_v
     calls, results = item["label"]["tool_calls"], item["label"]["tool_results"]
     if len(calls) != len(results):
         raise ValueError(f"{item['id']}: calls/results length mismatch")
-    examples = []
+    examples, shown_only = [], set(item.get("no_target_steps", ()))  # D4: context, never a target
     for step in range(len(calls) + 1):
+        if step in shown_only:
+            continue
         observations = [Observation(ToolCall(c["name"], c["arguments"]), r, True)
                         for c, r in zip(calls[:step], results[:step])]
         examples.append({"id": item["id"], "step": step,

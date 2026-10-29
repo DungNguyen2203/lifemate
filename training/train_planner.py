@@ -20,7 +20,8 @@ from lifemate.catalog import tools_for_sample  # noqa: E402
 from lifemate.context_builder import ContextBudgetError, render_prompt, to_chat_tools  # noqa: E402
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
-from augment import AugmentConfig, augment_record  # noqa: E402
+from augment import (AugmentConfig, augment_record, empty_read_counterfactual,  # noqa: E402
+                     two_candidates_counterfactual, uninstall_counterfactual)
 from prepare_planner_data import examples_for_record  # noqa: E402
 
 STOP_TEXT = "Đã xong."
@@ -46,13 +47,20 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
         noisy = transcripts if transcripts and rng.random() < noisy_fraction else None
         if augment.active:
             item, raw_tools = augment_record(item, raw_tools, rng, augment)
-        tools = to_chat_tools(raw_tools, prompt_version)
-        for example in examples_for_record(item, noisy, prompt_version=prompt_version,
-                                           normalize_digits=normalize_digits, tools=raw_tools,
-                                           recovery_prob=augment.recovery_prob, rng=rng,
-                                           target_format=target_format):
-            examples.append({**example, "tools": tools, "target": example["target"] or STOP_TEXT,
-                             "noisy": noisy is not None})
+        variants = [(item, raw_tools)]
+        for prob, make in ((augment.uninstall_prob, uninstall_counterfactual),  # D4: extra records
+                           (augment.ask_cf_prob, lambda i, t: two_candidates_counterfactual(i, t, rng)),
+                           (augment.empty_read_prob, lambda i, t: empty_read_counterfactual(i, t, rng))):
+            if prob and rng.random() < prob:
+                variants.append(make(item, raw_tools))
+        for variant in filter(None, variants):
+            tools = to_chat_tools(variant[1], prompt_version)
+            for example in examples_for_record(variant[0], noisy, prompt_version=prompt_version,
+                                               normalize_digits=normalize_digits, tools=variant[1],
+                                               recovery_prob=augment.recovery_prob, rng=rng,
+                                               target_format=target_format):
+                examples.append({**example, "tools": tools, "target": example["target"] or STOP_TEXT,
+                                 "noisy": noisy is not None})
     return examples
 
 
@@ -189,7 +197,9 @@ def train(args) -> None:
     transcripts = _transcripts(args, records, set(split["train"]))
     data, skipped, noisy = [], 0, 0
     augment = AugmentConfig(rename_prob=args.rename_prob, shuffle_tools=args.shuffle_tools,
-                            drop_app_prob=args.drop_app_prob, recovery_prob=args.recovery_prob)
+                            drop_app_prob=args.drop_app_prob, recovery_prob=args.recovery_prob,
+                            uninstall_prob=args.uninstall_prob, ask_cf_prob=args.ask_cf_prob,
+                            empty_read_prob=args.empty_read_prob)
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
                                   noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
                                   **_options(args)):
@@ -341,6 +351,9 @@ def main(argv=None) -> int:
     parser.add_argument("--shuffle-tools", action="store_true", help="P33: shuffle offered tool order")
     parser.add_argument("--drop-app-prob", type=float, default=0.0, help="P33: drop each unused installed app")
     parser.add_argument("--recovery-prob", type=float, default=0.0, help="P33: add rejected-then-correct steps")
+    parser.add_argument("--uninstall-prob", type=float, default=0.0, help="D4: + copy with the only used app removed")
+    parser.add_argument("--ask-cf-prob", type=float, default=0.0, help="D4: + copy with a twin found item -> ask")
+    parser.add_argument("--empty-read-prob", type=float, default=0.0, help="D4: + copy with empty search -> list")
     parser.add_argument("--extra-records", type=Path, help="P34: synthetic records (train format), train mode only")
     parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
     parser.add_argument("--ckpt-min-tokens", type=int, default=0,
