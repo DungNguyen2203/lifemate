@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 14:51**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 14:58**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -66,6 +66,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | H0: prompt v2, không augmentation, split app-holdout | dev-unseen | 41.70 | đối chứng cho H1 | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | **H1: prompt v2 + augmentation** | dev-unseen | **45.82** | **+4.12 so với H0**: augmentation giúp với tool lạ | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
 | HB: công thức B0 (prompt v1, không augmentation), split app-holdout | dev-unseen | 42.23 (49/154) | mốc để so H2 (6769) / H3 (A1) | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
+| H2: công thức 6769 (lr 2e-4), split app-holdout | dev-unseen | 38.58 (48/154) | −3.65 so với HB, CI90 [−8.2, 0.7], P(Δ>0) 0.08; lệch R5, chờ 7133 để so sạch | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 | ASR Qwen3-ASR-0.6B zero-shot | WER dev | 32.92% (beam 5: 31.21%) | kém PhoWhisper fine-tune (10.34%) → **bỏ**, không fine-tune | [#28](https://github.com/DungNguyen2203/lifemate/issues/28) |
 | RL (GRPO, SDK train, từ 6769) | dev291 | 63.84 | +0.32 so với 6769 (cùng 143 khớp): không tăng, dừng hướng này | [#25](https://github.com/DungNguyen2203/lifemate/issues/25) |
 | Trần ASR: transcript gold thay ASR (LLM 6769, chẩn đoán) | dev291 | 71.56 (161 khớp) | ASR hoàn hảo chỉ +8.0; 28 điểm còn lại là lỗi planner | [#48](https://github.com/DungNguyen2203/lifemate/issues/48) |
