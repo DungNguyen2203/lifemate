@@ -51,7 +51,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 11:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **29/10/2026 12:35**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -71,6 +71,18 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Tăng tốc train (ghép chuỗi) | smoke 400 ví dụ | 11.7 s/bước so với 29.4 (2.7×), token 3.9× ít hơn | áp cho mọi bản train mới | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
 
 **Thước đo chọn model đổi sang dev-unseen + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45)), vì dev291 không dự đoán public.
+
+**Baseline v2 Phase 0** ([2910_baseline-v2.md](docs/architecture/2910_baseline-v2.md)) — đã code và merge, đang đo trên HPC:
+
+| Mục | Thay đổi | Issue / PR | Đo |
+|---|---|---|---|
+| R1–R3 | Reset KV cache mỗi mẫu, cờ tất định trong worker, soft reserve 3s + đếm soft_stop | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) / #60 | 7101 + 7102: dev291 hai thứ tự, phải giống từng byte |
+| R6 | Rail nguồn x-ref + chặn lặp write `done:false`, veto trước SDK (validate không bị log, đã kiểm trên SDK train) | [#56](https://github.com/DungNguyen2203/lifemate/issues/56) / #61 | 7101 (bật) so với 7105 (tắt) |
+| R4 | Clip > 30s chia đoạn ở khoảng lặng | [#58](https://github.com/DungNguyen2203/lifemate/issues/58) / #62 | test |
+| E2 | `training/compare_runs.py` bootstrap ghép cặp | [#57](https://github.com/DungNguyen2203/lifemate/issues/57) / #59 | B0→6769 +5.67 [2.0, 9.3]; 6769→RL +0.32; 6769→oracle +8.04 |
+| — | Chặn lặp token vô hạn khi decode | [#53](https://github.com/DungNguyen2203/lifemate/issues/53) / #54 | 7098 |
+
+P2 (synth theo `DOMAINS` cũ) **tạm hold** theo §2.5 của Baseline v2 (vùng xám tuân thủ).
 
 **Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc)
 
