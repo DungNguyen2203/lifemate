@@ -41,7 +41,7 @@ Mỗi việc phải có issue `task` riêng (hoặc gom theo cụm), branch `<lo
 | 7098 | Kiểm TokenRunGuard trên train_1117 (ORACLE) | chờ | #53 |
 | 7101, 7102 | Kiểm tất định: dev291 hai thứ tự (6769, R1–R3 + R6) | chờ | Sắp theo ID rồi so từng byte `predictions.jsonl` (#55). 7101 cũng là mốc dev291 mới. |
 | 7105 | A/B rails: dev291 `NO_RAILS=1` | chờ | So với 7101 (#56) |
-| 7009 | F1 (6769 trên toàn bộ dữ liệu) | **hold** | Đề xuất hủy, vì công thức cũ (2910 §8.2). Hỏi operator. |
+| 7009 | F1 (6769 trên toàn bộ dữ liệu) | **đã hủy** (operator đồng ý 29/10) | Train cuối là P4/A4 của Baseline v2 |
 
 Cả nhóm chỉ được chạy **3 job cùng lúc** (AssocGrpJobsLimit). Không chen job ngoài plan.
 
