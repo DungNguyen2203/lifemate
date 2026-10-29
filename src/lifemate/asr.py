@@ -27,10 +27,29 @@ def read_wav(path: Path) -> bytes:
         raise ValueError(f"not a readable PCM WAV: {exc}") from None
     if not frames:
         raise ValueError("audio is empty")
-    # ponytail: one Whisper window; dataset max is 22.3s. Chunk if longer audio ever appears.
-    if len(frames) > 2 * SAMPLE_RATE * MAX_SECONDS:
-        raise ValueError(f"audio longer than {MAX_SECONDS}s would be truncated")
     return frames
+
+
+def split_frames(frames: bytes, piece_seconds: float = 28.0, search_seconds: float = 2.0) -> list[bytes]:
+    """Baseline v2 R4: a clip longer than one Whisper window (30s) is cut into pieces, each cut at the
+    quietest 100 ms within +-`search_seconds` of `piece_seconds`, so no piece exceeds 30s and no
+    audio is dropped. Shorter clips come back unchanged."""
+    import array
+
+    samples = array.array("h")
+    samples.frombytes(frames)
+    window, step = SAMPLE_RATE // 10, SAMPLE_RATE // 100
+    limit = MAX_SECONDS * SAMPLE_RATE
+    cuts, start = [], 0
+    while len(samples) - start > limit:
+        target = start + int(piece_seconds * SAMPLE_RATE)
+        lo = target - int(search_seconds * SAMPLE_RATE)
+        hi = min(target + int(search_seconds * SAMPLE_RATE), start + limit) - window
+        quietest = min(range(lo, hi + 1, step), key=lambda a: sum(abs(x) for x in samples[a:a + window]))
+        start = quietest + window // 2
+        cuts.append(start)
+    bounds = [0] + cuts + [len(samples)]
+    return [frames[2 * a:2 * b] for a, b in zip(bounds, bounds[1:])]
 
 
 def _pcm(frames: bytes):
@@ -125,9 +144,15 @@ class OfflineTranscriber:
             return texts
         return [texts[i:i + num_return] for i in range(0, len(texts), num_return)]
 
+    def _transcribe(self, clips: list[bytes], num_beams: int, prompt: str | None = None) -> list[str]:
+        """One text per clip; clips over 30s are transcribed piece by piece (R4) and joined."""
+        pieces = [split_frames(c) for c in clips]
+        texts = iter(self._generate([p for group in pieces for p in group], num_beams, prompt))
+        return [" ".join(next(texts) for _ in group).strip() for group in pieces]
+
     def transcribe(self, audio: Path) -> str:
         frames = read_wav(audio)  # validate before paying for model load
-        return self._generate([frames], self.num_beams)[0]
+        return self._transcribe([frames], self.num_beams)[0]
 
     def transcribe_sample(self, audio: Path, history_audio: list[Path], history: list[dict],
                           profile: dict | None = None) -> tuple[list[str], str]:
@@ -135,10 +160,10 @@ class OfflineTranscriber:
         (optionally with the context prompt). Returns (history texts in order, final text)."""
         final = read_wav(audio)
         clips = [read_wav(path) for path in history_audio]
-        earlier = self._generate(clips, self.history_num_beams) if clips else []
+        earlier = self._transcribe(clips, self.history_num_beams) if clips else []
         prompt = build_prompt(history, profile) if self.context_prompt else None
-        if self.nbest == 1:
-            return earlier, self._generate([final], self.num_beams, prompt)[0]
+        if self.nbest == 1 or len(split_frames(final)) > 1:  # ponytail: no N-best for a chunked final clip
+            return earlier, self._transcribe([final], self.num_beams, prompt)[0]
         return earlier, format_nbest(self._generate([final], self.num_beams, prompt, self.nbest)[0], self.nbest)
 
     def warm_up(self) -> None:
