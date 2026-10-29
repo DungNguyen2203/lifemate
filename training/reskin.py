@@ -111,6 +111,11 @@ def reskin_record(pairs, domain: str, teacher, rng) -> list:
                     spec["description"] = unwrap(text["tools"][tool["name"]]["params"][name])
         item = copy.deepcopy(item)
         item["id"] = f"{item['id']}#reskin"
+        # No audio of the rewritten text exists; fresh paths keep --noisy-fraction from swapping the
+        # ORIGINAL utterance's ASR transcript back in (transcripts are looked up by audio path).
+        item["audio"] = f"synthetic/{item['id']}.wav"
+        for n, turn in enumerate(t for t in item["history"] if t["role"] == "user"):
+            turn["audio"] = f"synthetic/{item['id']}_u{n}.wav"
         item["audio_text"] = unwrap(text["audio_text"])
         for turn, new in zip(item["history"], text["history"]):
             turn["audio_text" if turn["role"] == "user" else "text"] = unwrap(new)
