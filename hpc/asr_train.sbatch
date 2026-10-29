@@ -27,12 +27,20 @@ from huggingface_hub import snapshot_download
 c = json.load(open(sys.argv[1])); print(snapshot_download(c["repo"], revision=c["revision"]))
 PY
 python training/train_asr.py --data-root ../data --split-file "${SPLIT:-../data/split.json}" --config "$cfg" --out "$out" "$@"
-python - "$out" "$cfg" <<'EOF'
-import json, sys
-base = json.load(open(sys.argv[2]))
-base.update(repo=sys.argv[1] + "/checkpoint", note="fine-tuned from base revision; local dir")
-json.dump(base, open(sys.argv[1] + "/asr-config.json", "w"), indent=1)
+# asr-config.json (final) + asr-config_epochN.json (A2 --save-every-epoch); eval/ copies use beam EVAL_BEAMS
+python - "$out" "$cfg" "${EVAL_BEAMS:-5}" <<'EOF'
+import json, pathlib, sys
+out = pathlib.Path(sys.argv[1]); (out / "eval").mkdir()
+for ckpt in sorted(out.glob("checkpoint*")):
+    base = json.load(open(sys.argv[2]))
+    base.update(repo=str(ckpt), note="fine-tuned from base revision; local dir")
+    name = "asr-config" + ckpt.name[len("checkpoint"):] + ".json"
+    json.dump(base, open(out / name, "w"), indent=1)
+    json.dump({**base, "num_beams": int(sys.argv[3])}, open(out / "eval" / name, "w"), indent=1)
 EOF
 [[ -z ${SPLIT:-} ]] || exit 0
-python -m lifemate.evaluate_asr --data-root ../data --split-file ../data/split.json \
-  --config "$out/asr-config.json" --out "$out/dev_eval"
+for c in "$out"/eval/asr-config*.json; do  # A3 entity-error; 6462 baseline at beam 5: 17.18%
+  name=$(basename "$c" .json)
+  python -m lifemate.evaluate_asr --data-root ../data --split-file ../data/split.json \
+    --config "$c" --out "$out/dev_eval${name#asr-config}" --entity
+done

@@ -39,6 +39,19 @@ def asr_pairs(records, train_ids: set, dev_ids: set) -> list[tuple[str, str]]:
     return pairs
 
 
+def load_extra_pairs(path: Path) -> list[tuple[str, str]]:
+    """A2: external corpus pairs (training/external_asr_data.py); audio paths are relative to the jsonl."""
+    with path.open(encoding="utf-8") as stream:
+        rows = [json.loads(line) for line in stream if line.strip()]
+    return [(str(path.parent / row["audio"]), row["text"].strip()) for row in rows]
+
+
+def epoch_pairs(own: list, extra: list, max_share: float, rng: random.Random) -> list:
+    """All competition pairs plus a fresh random draw of extra pairs, at most `max_share` of the epoch."""
+    cap = int(max_share * len(own) / (1 - max_share) + 1e-9)
+    return own + rng.sample(extra, min(cap, len(extra)))
+
+
 def speed_perturb(samples, factor: float):
     """Resample a float waveform to `factor` x speed (pitch shifts too, as in Kaldi speed perturbation)."""
     import numpy as np
@@ -65,6 +78,9 @@ def main(argv=None) -> int:
                         help="P32: Whisper SpecAugment during training (time/feature masks 0.05)")
     parser.add_argument("--speed-perturb", default="",
                         help="P32: comma list of speed factors, e.g. 0.9,1.1; each clip uses one at random half the time")
+    parser.add_argument("--extra-pairs", type=Path, help="A2: external corpus pairs.jsonl (A1)")
+    parser.add_argument("--extra-max-share", type=float, default=0.4, help="A2: cap of extra pairs per epoch")
+    parser.add_argument("--save-every-epoch", action="store_true", help="A2: fp16 checkpoint_epoch<N> after each epoch")
     args = parser.parse_args(argv)
     factors = [float(f) for f in args.speed_perturb.split(",") if f]
 
@@ -79,6 +95,7 @@ def main(argv=None) -> int:
     with (folder / "train.jsonl").open(encoding="utf-8") as stream:
         records = [json.loads(line) for line in stream if line.strip()]
     pairs = asr_pairs(records, set(split["train"]), set(split["dev"]))[:args.limit]
+    extra = load_extra_pairs(args.extra_pairs) if args.extra_pairs else []
     config = json.loads(args.config.read_text(encoding="utf-8"))
 
     args.out.mkdir(parents=True, exist_ok=False)
@@ -111,17 +128,26 @@ def main(argv=None) -> int:
 
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
-    per_epoch = -(-len(pairs) // (args.batch_size * args.grad_accum))
-    scheduler = get_linear_schedule_with_warmup(optimizer, args.warmup_steps, per_epoch * args.epochs)
     rng = random.Random(args.seed)
+    epoch_size = len(epoch_pairs(pairs, extra, args.extra_max_share, random.Random(0)))
+    per_epoch = -(-epoch_size // (args.batch_size * args.grad_accum))
+    scheduler = get_linear_schedule_with_warmup(optimizer, args.warmup_steps, per_epoch * args.epochs)
     log = (args.out / "train_log.jsonl").open("x", encoding="utf-8")
-    meta = {"pairs": len(pairs), "trainable_params": sum(p.numel() for p in params),
+
+    def save(path: Path):  # fp16 copy; training weights stay fp32 and inference flags never leak into training
+        model.config.use_cache, model.config.apply_spec_augment = True, False
+        model.save_pretrained(path, state_dict={k: v.half() for k, v in model.state_dict().items()})
+        processor.save_pretrained(path)
+        model.config.use_cache, model.config.apply_spec_augment = False, args.spec_augment
+
+    meta = {"pairs": len(pairs), "extra_pairs": len(extra), "epoch_pairs": epoch_size,
+            "trainable_params": sum(p.numel() for p in params),
             "base": f"{config['repo']}@{config['revision']}", **{k: str(v) for k, v in vars(args).items()}}
     log.write(json.dumps(meta) + "\n")
     model.train()
     step, started = 0, time.time()
     for epoch in range(args.epochs):
-        order = pairs[:]
+        order = epoch_pairs(pairs, extra, args.extra_max_share, rng)
         rng.shuffle(order)
         chunks = [order[i:i + args.batch_size] for i in range(0, len(order), args.batch_size)]
         for index, chunk in enumerate(chunks):
@@ -140,10 +166,9 @@ def main(argv=None) -> int:
                                           "seconds": round(time.time() - started, 1),
                                           "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
                     log.flush()
-    model.config.use_cache = True
-    model.config.apply_spec_augment = False  # inference config stays as the base model's
-    model.half().save_pretrained(args.out / "checkpoint")  # retention 1: final weights only
-    processor.save_pretrained(args.out / "checkpoint")
+        if args.save_every_epoch and epoch + 1 < args.epochs:
+            save(args.out / f"checkpoint_epoch{epoch + 1}")
+    save(args.out / "checkpoint")  # the final epoch
     log.write(json.dumps({"done": True, "steps": step, "seconds": round(time.time() - started, 1)}) + "\n")
     log.close()
     return 0
