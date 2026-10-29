@@ -5,7 +5,7 @@ import unittest
 import wave
 from pathlib import Path
 
-from lifemate.asr import OfflineTranscriber, read_wav
+from lifemate.asr import SAMPLE_RATE, OfflineTranscriber, read_wav, split_frames
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs" / "asr-model.example.json"
@@ -49,12 +49,46 @@ class ReadWavTests(unittest.TestCase):
             read_wav(junk)
         long = self.dir / "long.wav"
         write_wav(long, frames=16000 * 31)
-        with self.assertRaisesRegex(ValueError, "truncated"):
-            read_wav(long)
+        self.assertEqual(len(read_wav(long)), 2 * 16000 * 31)  # Baseline v2 R4: chunked later, not rejected
         empty = self.dir / "empty.wav"
         write_wav(empty, frames=0)
         with self.assertRaisesRegex(ValueError, "empty"):
             read_wav(empty)
+
+
+
+def tone_with_gaps(seconds: float, gaps: list[float]) -> bytes:
+    """Loud alternating samples, with 0.3s of silence starting at each gap (seconds)."""
+    import array
+    samples = array.array("h", [8000, -8000] * int(seconds * SAMPLE_RATE / 2))
+    for start in gaps:
+        a = int(start * SAMPLE_RATE)
+        samples[a:a + int(0.3 * SAMPLE_RATE)] = array.array("h", [0] * int(0.3 * SAMPLE_RATE))
+    return samples.tobytes()
+
+
+class LongClipTests(unittest.TestCase):
+    def test_65s_clip_is_cut_in_silence_into_three_pieces_of_at_most_30s(self):
+        frames = tone_with_gaps(65, [27.0, 55.0])
+        chunks = split_frames(frames)
+        self.assertEqual(len(chunks), 3)
+        self.assertEqual(b"".join(chunks), frames)  # nothing lost or reordered
+        self.assertTrue(all(len(c) <= 2 * SAMPLE_RATE * 30 for c in chunks))
+        first = len(chunks[0]) / 2 / SAMPLE_RATE
+        self.assertTrue(27.0 <= first <= 27.3, first)
+
+    def test_short_clip_unchanged(self):
+        frames = tone_with_gaps(12, [])
+        self.assertEqual(split_frames(frames), [frames])
+
+    def test_transcripts_of_pieces_are_joined_in_order(self):
+        class Fake(OfflineTranscriber):
+            def _generate(self, clips, num_beams, prompt=None, num_return=1):
+                return [f"p{round(len(c) / 2 / SAMPLE_RATE)}" for c in clips]
+
+        fake = Fake("repo", "0" * 40)
+        self.assertEqual(fake._transcribe([tone_with_gaps(65, [27.0, 55.0]), tone_with_gaps(5, [])], 1),
+                         ["p27 p28 p10", "p5"])
 
 
 class TranscriberConfigTests(unittest.TestCase):
