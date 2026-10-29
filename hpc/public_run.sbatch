@@ -20,7 +20,7 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" && -f "${ASR_RUN:-}/asr-config.json" && -d "${LLM_RUN:-}/merged" ]] \
   || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/)' >&2; exit 2; }
 source src/hpc/env.sh
-export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
+export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}
 out=$PWD/runs/public_$SLURM_JOB_ID
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
