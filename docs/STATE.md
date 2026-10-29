@@ -24,6 +24,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | Đo | Giá trị | Nguồn |
 |---|---|---|
 | **Điểm public thật (portal BTC)** — B0: v3 + ASR 6462 beam 5, code P30 | **49.22** (634 mẫu, 0 timeout, max 12.7s/mẫu) | job 6939, #16 |
+| **Điểm public thật** — LLM 6769, còn lại như B0 | **48.44** (−0.78 so với B0, trong mức nhiễu) | job 6970, #16 |
 | **dev291 end-to-end, LLM 6769** (cấu hình như dưới) | **63.52** (143/291 khớp, 0 timeout, max 11.6s) | job 6852, #2 |
 | dev291, P1 (prompt v2 + digits + augmentation) | 55.60: kém v3 | job 6850, #13 |
 | dev291 end-to-end, code P30, cấu hình container (v3 + ASR beam 5, MIG 1g.18gb bf16, budget 30s) | **57.86** (129/291 khớp, 0 timeout) | job 6842, #8/#13 |
@@ -69,3 +70,4 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.
 5. Mọi so sánh từ giờ dùng dev291 (57.86); dev30 quá nhỏ và lạc quan.
 6. Public (49.22) thấp hơn proxy dev291 (57.86) 8.6 điểm. Lý do chính có lẽ là tool lạ: 282/634 dự đoán public gọi tool không có trong train. Dev291 không đo được phần này; dùng dev-unseen (app-holdout) để đo.
+7. **dev291 không dự đoán public**: 6769 hơn B0 5.66 trên dev291 nhưng public 48.44 so với 49.22. Chọn model theo dev291 có thể sai; từ giờ mọi ứng viên cần đo cả dev-unseen hoặc public trước khi chốt.
