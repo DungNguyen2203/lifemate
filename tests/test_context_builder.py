@@ -4,6 +4,7 @@ import unittest
 
 from lifemate.context_builder import (ContextBudgetError, build_messages, calendar_facts, render_prompt,
                                       to_chat_tools, value_hints)
+from lifemate.context_builder import V4_RULE
 from lifemate.contracts import Observation, Request, ToolCall
 
 CONTEXT = {
@@ -96,6 +97,18 @@ class PromptV3Tests(unittest.TestCase):  # L1 step 2 (decision #105)
         self.assertEqual(v1[2], v3[2])
         self.assertEqual(to_chat_tools([UNSEEN], "v3"), to_chat_tools([UNSEEN], "v1"))
         self.assertEqual(build_messages(request(), [], "v3"), build_messages(request(), [], "v1"))  # nothing to hint
+
+
+class PromptV4Tests(unittest.TestCase):  # decision #124
+    def test_v4_is_v3_plus_one_search_rule(self):
+        req = Request("s1", "chuyển ba trăm nghìn cho Sếp Dũng", CONTEXT, [])
+        v1, v3, v4 = (build_messages(req, [], v) for v in ("v1", "v3", "v4"))
+        self.assertEqual(v4[1:], v3[1:])  # same user turns and hints
+        self.assertIn("nguyên văn", v4[0]["content"])
+        self.assertNotIn("nguyên văn", v1[0]["content"])
+        rule_free = v4[0]["content"].replace(V4_RULE + "\n", "")
+        self.assertEqual(rule_free, v1[0]["content"])  # nothing else in the system prompt changes
+        self.assertEqual(to_chat_tools([UNSEEN], "v4"), to_chat_tools([UNSEEN], "v1"))
 
 
 class BuildMessagesTests(unittest.TestCase):
