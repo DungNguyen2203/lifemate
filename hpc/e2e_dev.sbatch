@@ -6,7 +6,7 @@
 # IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
 # One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
 # ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default 1, as the container),
-# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only). Job name: <github-user>_<issue>_<task> via sbatch -J.
+# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only), NO_RAILS=1 (rails off, A/B for #56). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -47,7 +47,7 @@ if [[ ${ORACLE:-0} == 1 ]]; then  # diagnostic: gold transcripts instead of ASR 
 else
 python -m lifemate infer --data-root ../data --split train --ids-file "$ids_file" --ids-key "${IDS_KEY:-dev}" \
   --asr-config "$out/asr.json" \
-  --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}" --partial-rows
+  --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}" --partial-rows \n  ${NO_RAILS:+--no-rails}
 fi
 echo "infer exit=$?"
 set -e

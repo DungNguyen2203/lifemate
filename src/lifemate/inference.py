@@ -19,6 +19,8 @@ class InferenceConfig:
     # P30: stop planning (keep what the SDK logged) when less than this is left, rather than being
     # killed at the hard deadline; 0 disables. One LLM turn measured p50 1.5s / max 5.3s (P20.a).
     soft_reserve_seconds: float = 0.0
+    # Baseline v2 R6: x-ref source and done=false rails (agent.run_sample); `lifemate infer` turns them on.
+    rails: bool = False
 
     def __post_init__(self):
         if (not isinstance(self.max_steps, int) or isinstance(self.max_steps, bool) or self.max_steps <= 0
@@ -82,7 +84,8 @@ def infer_one(sample, catalog, transcriber, planner, factory, config: InferenceC
     try:
         result["row"] = run_sample(sample, catalog, recorder, recorder, holding_factory,
                                    max_steps=config.max_steps, budget_seconds=config.budget_seconds,
-                                   soft_reserve_seconds=config.soft_reserve_seconds, events=events)
+                                   soft_reserve_seconds=config.soft_reserve_seconds, rails=config.rails,
+                                   events=events)
         result["status"] = "ok"
     except TimeoutError as exc:
         result.update(status="timeout", error=str(exc))

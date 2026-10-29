@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from lifemate.contracts import ToolCall
 from tests.helpers import MemoryEnvironment, catalog_fixture, make_dataset
 
 
@@ -184,6 +185,46 @@ class AgentTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.run_agent(SequencePlanner([None]), **kwargs)
         self.assertEqual(self.creations, [])
+
+
+
+class RailTests(unittest.TestCase):
+    """Baseline v2 R6 (#56): vetoed calls never reach the SDK (validate is not logged either)."""
+    setUp, factory, run_agent = AgentTests.setUp, AgentTests.factory, AgentTests.run_agent
+
+    def rails(self, decisions):
+        events = []
+        planner = SequencePlanner(decisions)
+        result = self.run_agent(planner, rails=True, events=events)
+        return result, planner, events
+
+    def test_invented_id_is_vetoed_before_the_sdk(self):
+        result, planner, events = self.rails([ToolCall("lamp.set", {"id": "ghost"}), None])
+        self.assertEqual(result["tool_calls"], [])
+        vetoed = planner.observations[-1][-1]
+        self.assertFalse(vetoed.executed)
+        self.assertIn("ghost", vetoed.result["error"])
+        self.assertIn("rail_veto", events)
+
+    def test_id_from_an_earlier_result_is_accepted(self):
+        result, _, events = self.rails([ToolCall("lamp.list", {}), ToolCall("lamp.set", {"id": "invented_lamp"}), None])
+        self.assertEqual([c["name"] for c in result["tool_calls"]], ["lamp.list", "lamp.set"])
+        self.assertNotIn("rail_veto", events)
+
+    def test_id_from_the_history_is_accepted(self):
+        result, _, events = self.rails([ToolCall("lamp.set", {"id": "old"}), None])  # "old" is in the history
+        self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "old"}}])
+        self.assertNotIn("rail_veto", events)
+
+    def test_identical_write_after_done_false_is_vetoed(self):
+        result, planner, events = self.rails([ToolCall("lamp.set", {"id": "old"}), ToolCall("lamp.set", {"id": "old"}), None])
+        self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "old"}}])
+        self.assertFalse(planner.observations[-1][-1].executed)
+        self.assertIn("rail_veto", events)
+
+    def test_rails_off_by_default(self):
+        result = self.run_agent(SequencePlanner([ToolCall("lamp.set", {"id": "ghost"}), None]))
+        self.assertEqual(len(result["tool_calls"]), 1)
 
 
 if __name__ == "__main__":

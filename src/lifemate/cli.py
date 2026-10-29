@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="per-sample hard deadline; official limit is 30 on the BTC A30")
     infer.add_argument("--soft-reserve-seconds", type=float, default=3.0,  # Baseline v2 R3: safety net only
                        help="stop planning when less than this is left (0 disables); avoids hard kills")
+    infer.add_argument("--no-rails", action="store_true", help="turn off the x-ref/done=false rails (A/B only)")
     infer.add_argument("--resume", action="store_true")
     infer.add_argument("--partial-rows", action="store_true",
                        help="container mode: write timed-out/failed samples with their real partial SDK log")
@@ -87,7 +88,7 @@ def _infer(args) -> dict:
 
     soft = min(args.soft_reserve_seconds, args.budget_seconds / 2)
     config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds,
-                             soft_reserve_seconds=soft)
+                             soft_reserve_seconds=soft, rails=not args.no_rails)
     for path in (args.asr_config, args.llm_config):
         json.loads(Path(path).read_text(encoding="utf-8"))
     dataset = Dataset(args.data_root, args.split)
