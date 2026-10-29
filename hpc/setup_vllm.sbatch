@@ -21,19 +21,15 @@ source src/hpc/env.sh
 deactivate 2>/dev/null || true
 L=/datastore/$USER/lifemate
 V=$L/venv/vllm.tmp
-rm -rf "$V"
-python3 -m venv "$V"
-"$V/bin/pip" install --cache-dir "$PIP_CACHE_DIR" "vllm==0.31.0"
+export VLLM_WORKER_MULTIPROC_METHOD=spawn  # vLLM forks after CUDA init otherwise (7296)
+if ! "$V/bin/python" -c "import vllm" 2>/dev/null; then  # a previous attempt may already have installed it
+  rm -rf "$V"
+  python3 -m venv "$V"
+  "$V/bin/pip" install --cache-dir "$PIP_CACHE_DIR" "vllm==0.31.0"
+fi
 "$V/bin/pip" freeze > "$L/logs/vllm_setup_${SLURM_JOB_ID}.freeze"
 # Smoke on this MIG slice with a model already on Datastore: load + greedy generate.
-HF_HUB_OFFLINE=1 "$V/bin/python" - <<'PY'
-from huggingface_hub import snapshot_download
-from vllm import LLM, SamplingParams
-path = snapshot_download("Qwen/Qwen3-4B-Instruct-2507", revision="cdbee75f17c01a7cc42f958dc650907174af0554")
-llm = LLM(model=path, max_model_len=4096, gpu_memory_utilization=0.85, seed=0)
-out = llm.chat([[{"role": "user", "content": "Trả lời đúng một từ: thủ đô Việt Nam?"}]],
-               SamplingParams(temperature=0, max_tokens=8), use_tqdm=False)
-print("smoke:", out[0].outputs[0].text.strip())
-PY
+model=$("$V/bin/python" -c "from huggingface_hub import snapshot_download as d; print(d('Qwen/Qwen3-4B-Instruct-2507', revision='cdbee75f17c01a7cc42f958dc650907174af0554'))")
+HF_HUB_OFFLINE=1 "$V/bin/python" src/training/vllm_smoke.py "$model"
 rm -rf "$L/venv/vllm"; mv "$V" "$L/venv/vllm"  # only a venv that passed the smoke becomes visible to generate_synth.py
 echo "vllm ready: $L/venv/vllm"
