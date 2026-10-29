@@ -146,6 +146,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
         validation = env.validate(call.name, copy.deepcopy(call.arguments))
         check_deadline()
         if validation.get("ok") is not True:
+            events.append("validate_rejected")
             rejected.add(key)
             observations.append(Observation(call, copy.deepcopy(validation), False))
             continue
@@ -156,6 +157,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
         else:
             reads.clear()
             if result.get("done") is False:
+                events.append("done_false")
                 done_false.add(key)
         check_deadline()
         if call.name == SYSTEM_TOOL and result.get("ok") is True:
