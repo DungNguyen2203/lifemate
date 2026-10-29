@@ -41,6 +41,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | Entity-error ASR 6462 beam 5 (dev291, `evaluate_asr --entity`, có số/giờ qua R5) | 17.53% (51/291), CER 5.92% | #71 |
 | ASR A2 medium, dữ liệu thi, 6 epoch + SpecAugment + speed perturb (dev291, beam 5) | WER **9.15%**, entity-error **14.78%**: qua gate A2, chưa đo e2e | job 7121, #73 |
 | ASR A2 **large** (PhoWhisper-large, cùng công thức), dev291 beam 5 | WER **8.80%**, entity-error **12.71%**: tốt nhất, chưa đo e2e | job 7244, #73 |
+| **e2e dev291, ASR A2 medium 7121 + LLM 6769** | **66.33** (+2.38 so 7101, P(Δ>0) 0.93: qua gate) | job 7252, #73 |
 | Tham số đếm từ safetensors (6769 merged + ASR 6462) | 4,786,326,016 (LLM 4,022,468,096) | job 7199, #92 |
 | Next-call dev, input ASR thật (`match`) | v2 78.50%, v3 78.25% | [P22d](handoff/reports/P22d.md) |
 
