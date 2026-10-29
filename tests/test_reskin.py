@@ -80,8 +80,7 @@ class ReskinTests(unittest.TestCase):  # D2 (#65)
         self.assertEqual(new["audio"], item()["audio"])  # never used: reskinned records always train on text
 
     def test_unchanged_texts_always_pass(self):  # empty descriptions in the catalog stay empty
-        echo = lambda ps: [p_[p_.index("
-{") + 1:] for p_ in ps]  # noqa: E731
+        echo = lambda ps: [p_[p_.index("\n{") + 1:] for p_ in ps]  # noqa: E731
         bare = tools()
         bare[0]["parameters"]["properties"]["query"]["description"] = ""
         self.assertIsNotNone(reskin_record([(item(), bare)], "spa", echo, random.Random(1))[0])
