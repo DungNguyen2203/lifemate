@@ -189,7 +189,9 @@ def verify_records(args, teacher) -> None:
     """D3: two-teacher agreement. Teacher B answers every step of each record teacher-forced on A's
     earlier calls/results; a record is kept only if B's call matches A's (`evaluation._matches`,
     fuzzy fields by token F1) at every step and B stops where A stops."""
-    catalog = json.loads((args.out / "catalog.json").read_text(encoding="utf-8"))
+    synth = json.loads((args.out / "catalog.json").read_text(encoding="utf-8"))
+    train_catalog, _ = _train(args.data_root)  # records also install train apps (--mix-train-apps)
+    catalog = {"apps": [a for a in train_catalog["apps"] if a["id"] != "sys"] + synth["apps"]}
     tools = {t["name"]: t for a in catalog["apps"] for t in a["tools"]}
     fuzzy = fuzzy_fields(catalog)
     with (args.out / "records.jsonl").open(encoding="utf-8") as stream:

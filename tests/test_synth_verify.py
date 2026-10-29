@@ -63,7 +63,12 @@ class VerifyTests(unittest.TestCase):  # D3 (#65)
             out = Path(tmp)
             (out / "catalog.json").write_text(json.dumps(CATALOG), encoding="utf-8")
             (out / "records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in (GOOD, BAD)), encoding="utf-8")
-            args = argparse.Namespace(out=out, teacher="/models/b", seed=3, batch=4)
+            from tests.helpers import make_dataset
+            make_dataset(out / "data")  # train catalog: records may also install train apps (lamp)
+            good = json.loads(json.dumps(GOOD))
+            good["context"]["installed_apps"]["lamp"] = {"tools": ["lamp.list"]}
+            (out / "records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in (good, BAD)), encoding="utf-8")
+            args = argparse.Namespace(out=out, teacher="/models/b", seed=3, batch=4, data_root=out / "data")
             teacher = FakeB()
             verify_records(args, teacher)
             self.assertEqual(len(teacher.prompts), 3 + 2)
