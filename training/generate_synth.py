@@ -41,6 +41,7 @@ class Teacher:
         try:
             import os
             os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")  # #108: fork after CUDA init fails
+            os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")  # its JIT needs nvcc, absent on HPC (7287)
             from vllm import LLM, SamplingParams
             self._vllm = LLM(model=path, seed=seed, max_model_len=16384)
             self._params = SamplingParams(temperature=temperature, top_p=0.95, max_tokens=max_new_tokens)
