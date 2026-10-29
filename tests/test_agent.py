@@ -117,7 +117,9 @@ class AgentTests(unittest.TestCase):
     def test_done_false_passed_to_planner_not_claimed_success(self):
         from lifemate.contracts import ToolCall
         planner = SequencePlanner([ToolCall("lamp.set", {"id": "missing"}), None])
-        self.run_agent(planner)
+        events = []
+        self.run_agent(planner, events=events)
+        self.assertEqual(events, ["done_false"])  # #92: counted by training/diagnose_outputs.py
         self.assertEqual(planner.observations[1][0].result["done"], False)
         self.assertFalse(self.env.power)
 
@@ -150,7 +152,7 @@ class AgentTests(unittest.TestCase):
         events = []
         result = self.run_agent(SequencePlanner([ToolCall("lamp.set", {})] * 3), events=events)
         self.assertEqual(result["tool_calls"], [])
-        self.assertEqual(events, ["repeated_rejection_stop"])
+        self.assertEqual(events, ["validate_rejected", "repeated_rejection_stop"])
 
     def test_arguments_normalized_before_validate(self):
         from lifemate.contracts import ToolCall
