@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 29/10/2026, fold lớn E1 (#64).
+> Cập nhật: 29/10/2026 tối, mốc dev291 7101, ASR A2 7121.
 
 ## 1. Mục tiêu và hạn
 
@@ -25,6 +25,7 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 |---|---|---|
 | **Điểm public thật (portal BTC)** — B0: v3 + ASR 6462 beam 5, code P30 | **49.22** (634 mẫu, 0 timeout, max 12.7s/mẫu) | job 6939, #16 |
 | **Điểm public thật** — LLM 6769, còn lại như B0 | **48.44** (−0.78 so với B0, trong mức nhiễu) | job 6970, #16 |
+| **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | **dev291 end-to-end, LLM 6769** (cấu hình như dưới) | **63.52** (143/291 khớp, 0 timeout, max 11.6s) | job 6852, #2 |
 | dev291, LLM 6769 + **transcript gold** thay ASR (chẩn đoán trần ASR) | 71.56 (161 khớp): ASR hoàn hảo +8.0 | job 7082, #48 |
 | dev291, P1 (prompt v2 + digits + augmentation) | 55.60: kém v3 | job 6850, #13 |
@@ -34,6 +35,8 @@ Tổng khoảng 4.79B tham số (giới hạn: <6B, LLM <5B). Image Docker `life
 | dev30 trước P30 (mẫu nhỏ, chỉ để tham khảo) | 72.22 | job 6823 |
 | WER ASR dev (291 clip) | 10.34% | [P22d](handoff/reports/P22d.md) |
 | Entity-error ASR 6462 beam 5 (dev291, `evaluate_asr --entity`, có số/giờ qua R5) | 17.53% (51/291), CER 5.92% | #71 |
+| ASR A2 medium, dữ liệu thi, 6 epoch + SpecAugment + speed perturb (dev291, beam 5) | WER **9.15%**, entity-error **14.78%**: qua gate A2, chưa đo e2e | job 7121, #73 |
+| Tham số đếm từ safetensors (6769 merged + ASR 6462) | 4,786,326,016 (LLM 4,022,468,096) | job 7199, #92 |
 | Next-call dev, input ASR thật (`match`) | v2 78.50%, v3 78.25% | [P22d](handoff/reports/P22d.md) |
 
 Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21, missing_args 15, acted_when_gold_empty 7, no_call 6, extra_args 6.
