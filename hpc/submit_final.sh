@@ -15,7 +15,7 @@ extra=()
 [[ -n ${BASE:-} ]] && extra+=(--config "${BASE#src/}")
 [[ ${XML:-0} == 1 ]] && extra+=(--target-format xml)
 # shellcheck disable=SC2086  # RECIPE is a flag list
-T=$(SPLIT=../data/split_all.json sbatch --parsable --chdir="$PWD" --export=ALL -J "DungNguyen2203_${ISSUE}_final-train" \
+T=$(env ${BASE:+LIFEMATE_FLA=1 LIFEMATE_FLA_TRAIN=1} SPLIT=../data/split_all.json sbatch --parsable --chdir="$PWD" --export=ALL -J "DungNguyen2203_${ISSUE}_final-train" \
   -p normal --qos=mig2-35 --gres=gpu:2g.35gb:1 --cpus-per-task=8 --mem=64G --time=24:00:00 \
   src/hpc/planner_train.sbatch $RECIPE "${extra[@]}")
 envs=(PROMPT="${PROMPT:-v1}" ASR_RUN="$asr" LLM_RUN="runs/planner_$T")
