@@ -43,7 +43,10 @@ class Teacher:
             os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")  # #108: fork after CUDA init fails
             os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")  # its JIT needs nvcc, absent on HPC (7287)
             from vllm import LLM, SamplingParams
-            self._vllm = LLM(model=path, seed=seed, max_model_len=16384)
+            # 7469 OOM at engine start: sampler warm-up over 16k tokens x 248k vocab needs ~10 GB on top of a 24.5 GB
+            # teacher on a 32.5 GB slice. Prompts here stay well under 8k tokens.
+            self._vllm = LLM(model=path, seed=seed, max_model_len=8192, max_num_seqs=16, max_num_batched_tokens=8192,
+                             gpu_memory_utilization=0.92)
             self._params = SamplingParams(temperature=temperature, top_p=0.95, max_tokens=max_new_tokens)
         except ImportError:
             import torch

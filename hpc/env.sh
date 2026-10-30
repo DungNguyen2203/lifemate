@@ -14,4 +14,10 @@ fi
 if [[ -n ${SLURM_JOB_ID:-} && ${LIFEMATE_FLA:-0} == 1 ]]; then
   [[ -d $L/pylib/fla/fla ]] || pip install -q --no-index --no-deps --target $L/pylib/fla $L/wheels/einops-0.8.2-py3-none-any.whl     $L/wheels/fla_core-0.6.0-py3-none-any.whl $L/wheels/flash_linear_attention-0.6.0-py3-none-any.whl
   export PYTHONPATH=$L/pylib/fla${PYTHONPATH:+:$PYTHONPATH} PYTHONPATH_FLA_SET=1
+  # #104/#108: probe 7465 (Triton 3.7.1 + fla vs torch fallback) passed: gradients within 4.6% (bf16),
+  # 1.57x faster per step. LIFEMATE_FLA_TRAIN=1 adds that Triton so Qwen3.5 training can use the kernels.
+  if [[ ${LIFEMATE_FLA_TRAIN:-0} == 1 ]]; then
+    [[ -d $L/pylib/triton371/triton ]] || pip install -q --no-deps --target $L/pylib/triton371 "triton==3.7.1"
+    export PYTHONPATH=$L/pylib/triton371:$PYTHONPATH
+  fi
 fi
