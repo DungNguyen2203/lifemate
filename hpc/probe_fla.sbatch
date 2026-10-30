@@ -25,6 +25,10 @@ export HF_HUB_OFFLINE=1
 out=$L/runs/fla_probe_$SLURM_JOB_ID
 mkdir -p "$out"
 cd src
+if [[ -n ${REUSE:-} ]]; then  # only redo the comparison of an earlier probe's saved gradients
+  PYTHONPATH=$PWD/src python training/probe_fla.py compare "$L/$REUSE/fla.pt" "$L/$REUSE/fallback.pt" | tee "$out/compare.json"
+  exit 0
+fi
 # fallback: shared venv only (Triton 3.6.0, no fla)
 PYTHONPATH=$PWD/src python training/probe_fla.py run --out "$out/fallback.pt"
 # fla kernels with Triton 3.7.1 (same layout env.sh uses for LIFEMATE_FLA=1)
