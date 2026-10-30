@@ -45,54 +45,37 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 - dev291 chỉ để tham khảo.
 - Thời gian ≤ 30s; lề an toàn max ≤ 25s đo trên MIG.
 
-## 2. Job HPC đang chờ (30/10 22:00; vẫn `Priority`, chưa job nào chạy)
+## 2. Job HPC (cập nhật 30/10 22:20) và việc phải làm khi từng job xong
 
-Node ở trạng thái `MIXED+PLANNED`: Slurm giữ chỗ cho job ưu tiên cao hơn ở partition khác dù còn lát GPU trống. Đã hạ TimeLimit để được backfill:
+Đang chạy trên normal từ 22:11: 7727, 7729, 7731. Còn lại xếp hàng; nhóm tối đa 3 job cùng lúc.
 
-| Job | TimeLimit mới |
-|---|---|
-| 7727 | 8h |
-| 7729, 7731 | 4h30 |
-| 7733 | 3h |
-| e2e | 1h30 |
-| 7728 | 2h30 |
-
-Nếu vẫn kẹt lâu: kiểm `scontrol show node`, `squeue --start`.
-
-**Cập nhật 22:15:** 7727, 7729, 7731 đã chạy trên normal từ 22:11. Đã nộp thêm job nhẹ trên small:
-
-| Job | Việc |
-|---|---|
-| 7774 | Đếm tham số Qwen3.5 + ASR large |
-| 7775 | Kiểm tất định Qwen3.5: dev291 thứ tự ngược, so với 7464 |
-| 7776 | ASR large + context prompt |
-| 7777 | Public Qwen3.5 bản fold lớn (7274) |
-| 7098, 7234 | Đã release |
-
-**Chọn partition (operator 30/10):** agent tự xếp job lớn/nhỏ.
-- **small:** e2e/eval/public, ASR eval, audit, probe, LoRA Qwen3-4B.
-- **normal:** train Qwen3.5, train PhoWhisper-large, teacher vLLM ~24GB.
-- **large:** chỉ job cần hơn 32GB.
-- Trước khi nộp: dùng `sbatch --test-only` để chọn nơi chạy sớm hơn, đặt TimeLimit sát thực tế, và chạy `check_plan.py` trước `sbatch`.
-
-| Job | Việc | Khi xong |
+| Job | Việc | Khi xong thì làm |
 |---|---|---|
-| **7727 → 7728** | **Final v2**: Qwen3.5 + v3 + augmentation, toàn bộ dữ liệu (fla + Triton 3.7.1) → public ASR large | Tải `runs/public_7728/submission.jsonl` → `outputs/public/submission_final_v2.jsonl`, validate, đưa operator nộp |
-| 7729 → 7730 | Fold lớn: Qwen3.5 + v3 | So với 7463 (55.79) và 7302 bằng `compare_runs.py` |
-| 7731 → 7732 | Fold lớn: Qwen3.5 + v3 + D4 0.15 | Nếu thắng 7730 thì làm final v3 = v2 + `--uninstall-prob 0.15 --ask-cf-prob 0.15 --empty-read-prob 0.15` |
-| 7733 → 7734 | D5 pilot distillation: teacher A Qwen3.5-35B-A3B-GPTQ-Int4 sinh 200 bản ghi → teacher B Gemma-4-31B-w4a16 kiểm chéo | Gate G0: tỉ lệ qua lọc ≥ 60%, đọc tay ≥ 27/30. Đạt thì nộp re-skin 2K bằng cùng teacher A rồi P2b (xem #65). Gemma dùng xong thì xoá khỏi cache |
-| 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên **large** | **Hold theo operator** (dung lượng); chỉ release khi operator cho phép |
-| 7098, 7234 | A/B phụ (kiểm chặn token lặp, NO_RAILS) | Hold; thả khi có slot trống |
+| **7727 → 7728** | **Final v2**: Qwen3.5-4B + prompt v3 + augmentation, train trên toàn bộ 1545 (fla + Triton 3.7.1) → public với ASR large 7244 | Kiểm `runs/public_7728/submission.jsonl` đủ 634 dòng → tải về `outputs/public/submission_final_v2.jsonl` → `lifemate validate` → `python -m lifemate.benchmark` trên journal (max ≤ 25s, 0 timeout) → đưa operator nộp. So với final v1 = **53.66** |
+| 7729 → 7730 | Fold lớn: Qwen3.5 + v3 | `compare_runs.py --a runs/e2e_7463/eval.json --b runs/e2e_7730/eval.json` (Qwen3.5 v1 = 55.79); kiểm v3 vẫn thắng trên Qwen3.5 |
+| 7731 → 7732 | Fold lớn: Qwen3.5 + v3 + D4 0.15 | So với 7730. Nếu thắng (Δ > 0, P ≥ 0.8; quy tắc #128) thì nộp **final v3** bằng `submit_final.sh`, RECIPE thêm `--uninstall-prob 0.15 --ask-cf-prob 0.15 --empty-read-prob 0.15` |
+| 7774 | Đếm tham số Qwen3.5 7274 + ASR 7244 (`runs/audit_7774/audit.json`) | Phải < 6B, LLM < 5B (dự kiến 4.21B + 1.54B ≈ 5.75B); ghi vào STATE |
+| 7775 | Kiểm tất định Qwen3.5: dev291 thứ tự ngược | Sắp `predictions.jsonl` theo ID rồi so từng byte với 7464 (cùng model, cùng ASR) |
+| 7776 | ASR large + context prompt (`asr_sweep_7776/rank.json`) | Entity-error < 12.71% thì bật `context_prompt` cho ASR (#120) |
+| 7777 | Public: Qwen3.5 bản fold lớn (7274, chỉ train 801) + ASR large | Không phải bản nộp chính; dùng để kiểm tham khảo Qwen3.5 trên public nếu operator muốn |
+| 7098, 7234 | A/B phụ: chặn token lặp (#53), NO_RAILS (#56) | Ghi kết quả vào issue |
+| 7733 → 7734 | D5 pilot distillation: Qwen3.5-35B-A3B-GPTQ-Int4 sinh 200 bản ghi → Gemma-4-31B-w4a16 kiểm chéo | Gate G0: lọc qua ≥ 60%, đọc tay 30 bản ghi ≥ 27 đúng. Đạt thì nộp re-skin 2K (`STAGE=reskin`, cùng teacher A) → P2b (Qwen3.5 + v3 + `--extra-records`) → e2e fold lớn. Dùng xong Gemma thì xoá khỏi cache (nhớ dọn `blobs/`) |
+| 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên large | **Hold theo operator** (dung lượng); không release khi chưa được phép |
 
-Lệnh làm bản gộp cuối:
+**Lệnh bản gộp cuối** (chạy từ `/datastore/hangdv/lifemate`, chỉ sbatch nên chạy trên login được):
 
 ```
-ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1 \
-  RECIPE="--prompt-version v3 --epochs 2 --lr 2e-4 --noisy-fraction 0.7 --rename-prob 0.3 --shuffle-tools --drop-app-prob 0.3 --recovery-prob 0.15 --transcripts ../data/crossfit_transcripts.json" \
-  bash src/hpc/submit_final.sh
+ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt-version v3 --epochs 2 --lr 2e-4 --noisy-fraction 0.7 --rename-prob 0.3 --shuffle-tools --drop-app-prob 0.3 --recovery-prob 0.15 --transcripts ../data/crossfit_transcripts.json"   bash src/hpc/submit_final.sh
 ```
 
-(chạy từ `/datastore/hangdv/lifemate`)
+**Chọn partition:** agent tự quyết (memory `hpc-normal-minimum`).
+- **small:** e2e, eval, public, audit, probe, LoRA Qwen3.
+- **normal:** train Qwen3.5, PhoWhisper-large, teacher ~24GB.
+- **large:** job cần hơn 32GB.
+- Trước khi nộp: `sbatch --test-only` để so giờ bắt đầu, đặt TimeLimit sát thực tế, chạy `check_plan.py` **trước** `sbatch`.
+- Ước tính của `--test-only` có thể rất bi quan: ngày 30/10 nó báo 13/11 nhưng job chạy ngay trong đêm.
+
+**Theo dõi:** watcher mẫu ở handoff 29/10 §4. Mỗi lần có job xong in `sacct`, kèm `du -sh runs cache`.
 
 ## 3. Datastore: bắt buộc theo dõi
 
@@ -137,8 +120,10 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1 \
 ## 6. Prompt cho session sau
 
 ```
-Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md, rồi issue #123 (sổ quy luật).
-Theo dõi các job ở mục 2. Khi final v2 (7728) xong thì tải file về cho tôi nộp. Theo dõi Datastore liên tục và dọn theo mục 3.
-Tiếp tục distillation (pilot D5 → re-skin → P2b) và chọn model theo quy tắc #128.
-Trả lời tiếng Việt, ngắn. Tự merge PR khi test qua. Cập nhật README "Tiến độ thí nghiệm" mỗi khi có kết quả.
+Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md (mục 2 là bảng job và việc phải làm khi từng job xong), rồi issue #123 (sổ quy luật L1–L9) và #128 (quy tắc chọn model).
+Kiểm hàng đợi HPC (sacct/squeue cho hangdv). Với mỗi job đã xong, làm đúng cột "Khi xong thì làm" ở mục 2: so ghép cặp bằng training/compare_runs.py, ghi kết quả vào issue, cập nhật README "Tiến độ thí nghiệm", STATE và file handoff trong cùng một PR, rồi tự merge khi test qua.
+Khi final v2 (7728) xong: tải file public về outputs/public/submission_final_v2.jsonl, validate, kiểm thời gian, báo tôi nộp (so với final v1 = 53.66). Nếu Qwen3.5 + v3 + D4 0.15 (7732) thắng thì nộp final v3 bằng src/hpc/submit_final.sh.
+Tiếp tục distillation theo mục 2 (pilot D5 → re-skin → P2b). Không release job 7385 khi tôi chưa cho phép.
+Tự chọn small/normal/large theo kích thước job; chạy check_plan trước sbatch. Theo dõi Datastore (~300GB cho cả tài khoản, đo bằng du) và tự dọn theo mục 3; không đụng thư mục của người khác.
+Trả lời tiếng Việt, ngắn.
 ```
