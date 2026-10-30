@@ -28,6 +28,7 @@ Tổng khoảng 5.75B tham số (Qwen3.5 4.21B + PhoWhisper-large 1.54B) (giới
 | **Điểm public thật** — A1 (6769 + augmentation, job 7007), code R1–R6 + R5 | **48.55** (−0.67 so với B0, +0.11 so với 6769) | job 7039, #16 |
 | **Điểm public thật** — B0 + ASR A2 medium 7121 | **49.11** (−0.11 so B0; 265/634 mẫu đổi đầu ra) | job 7288, #16 |
 | **Điểm public thật** — B0 + **ASR A2 large 7244** | **50.93** (+1.71 so B0): cao nhất; p50/max 7.1/18.1s/mẫu trên MIG | job 7346, #16 |
+| **Điểm public thật** — **final v1**: Qwen3 + prompt v3 + augmentation, toàn bộ 1545 bản ghi, ASR large | **53.66** (+2.73 so B0 + ASR large): cao nhất | job 7449→7450, #126 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
