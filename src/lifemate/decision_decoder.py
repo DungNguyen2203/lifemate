@@ -93,9 +93,14 @@ def _unclosed_tail(text: str) -> tuple[str, list[ToolCall]]:
             raise DecisionDecodeError("unbalanced <tool_call> tags") from None
         return head, []
 
+THINK_CLOSE = "</think>"
+
 
 def decode_decisions(text: str) -> list[ToolCall]:
-    """Ordered calls of one model turn; [] means the model chose to stop."""
+    """Ordered calls of one model turn; [] means the model chose to stop. With thinking on (#148) the
+    prompt ends with <think>, so the turn starts with a rationale; everything up to </think> is dropped."""
+    if isinstance(text, str) and THINK_CLOSE in text:
+        text = text.rsplit(THINK_CLOSE, 1)[1]
     if not isinstance(text, str) or not text.strip():
         raise DecisionDecodeError("empty model response")
     if text.count(OPEN) != text.count(CLOSE):

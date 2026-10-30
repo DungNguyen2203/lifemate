@@ -85,5 +85,16 @@ class DecodeDecisionTests(unittest.TestCase):
         self.assertTrue(issubclass(DecisionDecodeError, ValueError))
 
 
+
+class ThinkingTests(unittest.TestCase):  # #148: Qwen3.5 thinks briefly, then calls
+    def test_reasoning_before_the_turn_is_ignored(self):
+        from lifemate.decision_decoder import decode_decisions
+        call = '<tool_call>\n{"name": "lamp.set", "arguments": {"id": "l1"}}\n</tool_call>'
+        calls = decode_decisions("Người dùng muốn bật đèn, đã có ID l1 nên gọi lệnh bật.\n</think>\n\n" + call)
+        self.assertEqual([(c.name, c.arguments) for c in calls], [("lamp.set", {"id": "l1"})])
+        self.assertEqual(decode_decisions("Đã đủ, dừng.\n</think>\n\nĐã xong."), [])
+        self.assertEqual(decode_decisions("\n</think>\n\n" + call)[0].name, "lamp.set")
+
+
 if __name__ == "__main__":
     unittest.main()

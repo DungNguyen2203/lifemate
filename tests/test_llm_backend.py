@@ -3,7 +3,7 @@ import os
 import unittest
 from pathlib import Path
 
-from lifemate.llm_backend import LocalLLM, TokenRunGuard, reusable_prefix, stop_token_ids
+from lifemate.llm_backend import LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, stop_token_ids
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "llm-model.example.json"
 
@@ -89,6 +89,22 @@ class StopTokenTests(unittest.TestCase):  # #104: Qwen3.5 merged generation_conf
         self.assertEqual(stop_token_ids(self.Tok(), 248044), [248044, 248046])
         self.assertEqual(stop_token_ids(self.Tok(), [248046, 248044]), [248044, 248046])
         self.assertEqual(stop_token_ids(self.Tok(), None), [248046])
+
+
+class ThinkBudgetTests(unittest.TestCase):  # #148
+    def test_close_think_is_forced_after_the_budget_only_while_still_thinking(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed")
+        guard = ThinkBudget(prompt_len=2, budget=3, close_id=9)
+        scores = torch.zeros(1, 10)
+        self.assertTrue(torch.all(guard(torch.tensor([[1, 1, 5, 5]]), scores.clone()) == 0))  # 2 thought tokens
+        forced = guard(torch.tensor([[1, 1, 5, 5, 5]]), scores.clone())
+        self.assertEqual(int(forced.argmax()), 9)
+        self.assertEqual(float(forced[0, 0]), float("-inf"))
+        done = guard(torch.tensor([[1, 1, 5, 9, 5, 5, 5]]), scores.clone())  # already closed: untouched
+        self.assertTrue(torch.all(done == 0))
 
 
 class TokenRunGuardTests(unittest.TestCase):

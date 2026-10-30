@@ -4,6 +4,7 @@
     python training/generate_synth.py apps --teacher <local model dir> --data-root <root> --out synth/
     python training/generate_synth.py verify --teacher <teacher B dir> --data-root <root> --out synth/
     python training/generate_synth.py reskin --teacher <dir> --data-root <root> --split-file <split> --out synth/ --count 2000
+    python training/generate_synth.py rationales --teacher <dir> --data-root <root> --out synth/ --temperature 0.3
     python training/generate_synth.py records --teacher <local model dir> --data-root <root> --out synth/ --count 3000
 
 `taxonomy` writes synth/taxonomy.json (D1; reviewed copy lives at training/synth_taxonomy.json);
@@ -29,8 +30,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 
 from synth_data import (STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY, app_errors, app_prompt,  # noqa: E402
-                        assemble_record, extract_json, history_errors, load_domains, pick_scenario, record_errors,
-                        record_prompt, taxonomy_prompt, verify_prompt)
+                        assemble_record, extract_json, history_errors, load_domains, pick_scenario, rationale_errors,
+                        rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
 
 
 class Teacher:
@@ -232,6 +233,37 @@ def verify_records(args, teacher) -> None:
     print(json.dumps({"verified": len(records) - len(failed), "rejected": len(failed), "of": len(records)}))
 
 
+def make_rationales(args, teacher) -> None:
+    """#148: one short rationale per step of every real train record, written by the teacher while it sees
+    the gold next action (it explains, never decides; targets stay gold). Rejected ones train an empty think."""
+    from lifemate.catalog import tools_for_sample
+
+    catalog, records = _train(args.data_root)
+    jobs = []
+    for record in records:
+        offered = tools_for_sample(catalog, record["context"])
+        jobs += [(record, step, offered, rationale_prompt(record, offered, step))
+                 for step in range(len(record["label"]["tool_calls"]) + 1)]
+    kept = {}
+    with (args.out / "rationale_rejected.jsonl").open("x", encoding="utf-8") as bad:
+        for start in range(0, len(jobs), args.batch):
+            chunk = jobs[start:start + args.batch]
+            for (record, step, offered, _), reply in zip(chunk, teacher([j[-1] for j in chunk])):
+                calls = record["label"]["tool_calls"]
+                try:
+                    text = extract_json(reply).get("rationale")
+                except (ValueError, AttributeError):
+                    text = None
+                errors = rationale_errors(text, offered, calls[step] if step < len(calls) else None)
+                if errors:
+                    bad.write(json.dumps({"key": f"{record['id']}#{step}", "errors": errors, "reply": reply[:500]},
+                                         ensure_ascii=False) + "\n")
+                else:
+                    kept[f"{record['id']}#{step}"] = " ".join(text.split())
+    (args.out / "rationales.json").write_text(json.dumps(kept, ensure_ascii=False, indent=0), encoding="utf-8")
+    print(json.dumps({"rationales": len(kept), "rejected": len(jobs) - len(kept), "of": len(jobs)}))
+
+
 def reskin_records(args, teacher) -> None:
     from lifemate.catalog import tools_for_sample
     from reskin import reskin_record
@@ -266,7 +298,7 @@ def main(argv=None) -> int:
         import os
         os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
     parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
-    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify", "reskin"))
+    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify", "reskin", "rationales"))
     parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -285,7 +317,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     teacher = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=args.max_new_tokens, seed=args.seed)
     {"taxonomy": make_taxonomy, "apps": make_apps, "records": make_records,
-     "verify": verify_records, "reskin": reskin_records}[args.stage](args, teacher)
+     "verify": verify_records, "reskin": reskin_records, "rationales": make_rationales}[args.stage](args, teacher)
     return 0
 
 

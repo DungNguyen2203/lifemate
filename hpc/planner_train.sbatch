@@ -18,7 +18,7 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'BLOCKED: run inside Slurm' >&2; exit 2; }
 source src/hpc/env.sh
 python -c "import peft" 2>/dev/null || { pip install --no-index --no-deps wheels/peft-0.21.2-py3-none-any.whl && pip freeze > logs/planner_${SLURM_JOB_ID}.freeze; }
-export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
+export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}  # keep fla/Triton from env.sh (LIFEMATE_FLA_TRAIN)
 out=$PWD/runs/planner_$SLURM_JOB_ID
 eval_limit=${EVAL_LIMIT:-400}
 cd src

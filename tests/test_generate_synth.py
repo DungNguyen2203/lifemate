@@ -48,5 +48,31 @@ class TeacherBatchTests(unittest.TestCase):
         self.assertTrue(all(k["enable_thinking"] is False for k in teacher._tokenizer.template_kwargs))
 
 
+class RationaleStageTests(unittest.TestCase):  # #148
+    def test_every_step_gets_a_prompt_and_only_clean_rationales_are_kept(self):
+        import argparse
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from tests.helpers import catalog_fixture, record_fixture
+        from training.generate_synth import make_rationales
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, out = Path(tmp) / "data", Path(tmp) / "out"
+            (root / "train").mkdir(parents=True)
+            out.mkdir()
+            (root / "train" / "train_tools_catalog.json").write_text(json.dumps(catalog_fixture()), encoding="utf-8")
+            (root / "train" / "train.jsonl").write_text(json.dumps(record_fixture()) + "\n", encoding="utf-8")
+            replies = iter(['{"rationale": "Người dùng muốn bật đèn."}', "không phải JSON"])
+            prompts = []
+            teacher = lambda batch: (prompts.extend(batch), [next(replies) for _ in batch])[1]  # noqa: E731
+            make_rationales(argparse.Namespace(data_root=root, out=out, batch=8), teacher)
+            self.assertEqual(len(prompts), 2)  # one gold call + the stop step
+            self.assertEqual(json.loads((out / "rationales.json").read_text(encoding="utf-8")),
+                             {"invented_1#0": "Người dùng muốn bật đèn."})
+            self.assertEqual(len((out / "rationale_rejected.jsonl").read_text(encoding="utf-8").splitlines()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
