@@ -228,11 +228,18 @@ def rationale_prompt(record: dict, tools: list[dict], step: int) -> str:
     """#148: the teacher sees what verify_prompt shows plus the gold next action, and only explains it."""
     calls = record["label"]["tool_calls"]
     gold = json.dumps(calls[step], ensure_ascii=False) if step < len(calls) else "dừng, không gọi thêm công cụ"
-    head = verify_prompt(record, tools, step).rsplit("\nTrả về đúng một JSON", 1)[0]
+    # 7792: full schemas of every installed tool overflow the teacher's 8192-token window; tools the record
+    # never calls only need their name and description for the explanation
+    used = {c["name"] for c in calls} | {c["name"] for t in record["history"] for c in t.get("tool_calls") or []}
+    tools = [t if t["name"] in used else {"name": t["name"], "description": t.get("description", "")} for t in tools]
+    head =verify_prompt(record, tools, step).rsplit("\nTrả về đúng một JSON", 1)[0]
     return (f"{head}\nBước tiếp theo đúng là: {gold}\n"
             "Viết 1-2 câu tiếng Việt ngắn (tối đa 25 từ) giải thích vì sao bước tiếp theo là như vậy: người dùng "
             "muốn gì, thông tin nào đã có hoặc còn thiếu, giá trị lấy từ đâu. Không nêu tên công cụ, không nêu tên "
             "tham số, không viết JSON lời gọi. Trả về đúng JSON {\"rationale\": \"...\"}.")
+
+
+RATIONALE_PROMPT_MAX_CHARS = 20000  # ~7k tokens: room for the reply inside the teacher's 8192 window
 
 
 def rationale_errors(text, tools: list[dict], gold: dict | None) -> list[str]:

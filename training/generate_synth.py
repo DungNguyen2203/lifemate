@@ -29,9 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 
-from synth_data import (STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY, app_errors, app_prompt,  # noqa: E402
-                        assemble_record, extract_json, history_errors, load_domains, pick_scenario, rationale_errors,
-                        rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
+from synth_data import (RATIONALE_PROMPT_MAX_CHARS, STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY,  # noqa: E402
+                        app_errors, app_prompt, assemble_record, extract_json, history_errors, load_domains,
+                        pick_scenario, rationale_errors, rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
 
 
 class Teacher:
@@ -246,6 +246,10 @@ def make_rationales(args, teacher) -> None:
                  for step in range(len(record["label"]["tool_calls"]) + 1)]
     kept = {}
     with (args.out / "rationale_rejected.jsonl").open("x", encoding="utf-8") as bad:
+        long = [j for j in jobs if len(j[-1]) > RATIONALE_PROMPT_MAX_CHARS]  # left with an empty think
+        for record, step, _, prompt in long:
+            bad.write(json.dumps({"key": f"{record['id']}#{step}", "errors": [f"prompt {len(prompt)} chars"]}) + "\n")
+        jobs = [j for j in jobs if len(j[-1]) <= RATIONALE_PROMPT_MAX_CHARS]
         for start in range(0, len(jobs), args.batch):
             chunk = jobs[start:start + args.batch]
             for (record, step, offered, _), reply in zip(chunk, teacher([j[-1] for j in chunk])):
@@ -261,7 +265,7 @@ def make_rationales(args, teacher) -> None:
                 else:
                     kept[f"{record['id']}#{step}"] = " ".join(text.split())
     (args.out / "rationales.json").write_text(json.dumps(kept, ensure_ascii=False, indent=0), encoding="utf-8")
-    print(json.dumps({"rationales": len(kept), "rejected": len(jobs) - len(kept), "of": len(jobs)}))
+    print(json.dumps({"rationales": len(kept), "rejected": len(jobs) - len(kept), "too_long": len(long)}))
 
 
 def reskin_records(args, teacher) -> None:

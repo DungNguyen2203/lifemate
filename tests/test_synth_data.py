@@ -102,6 +102,9 @@ class RationaleTests(unittest.TestCase):  # #148
         gold = {"name": "pet_care.book_grooming", "arguments": {"pet_id": "p1", "time": "2026-10-02T09:00:00+07:00"}}
         record["label"]["tool_calls"] = [gold]
         self.assertIn('"pet_id": "p1"', rationale_prompt(record, tools, 0))
+        self.assertIn('{"name": "pet_care.list_pets", "description": "Danh sách thú cưng"}',
+                      rationale_prompt(record, tools, 0))  # uncalled tool: no schema (7792, 8192 window)
+        self.assertIn('"name": "pet_care.book_grooming", "kind"', rationale_prompt(record, tools, 0))
         self.assertIn("dừng", rationale_prompt(record, tools, 1))
         self.assertNotIn("Không giải thích thêm", rationale_prompt(record, tools, 0))
         self.assertEqual(rationale_errors("Người dùng muốn tắm cho thú cưng p1 lúc 9 giờ mai.", tools, gold), [])
