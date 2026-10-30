@@ -4,7 +4,7 @@
 > 1. `AGENTS.md`;
 > 2. `docs/STATE.md`;
 > 3. file này;
-> 4. issue [#123](https://github.com/DungNguyen2203/lifemate/issues/123) (sổ quy luật L1–L9).
+> 4. issue [#123](https://github.com/DungNguyen2203/lifemate/issues/123) (sổ quy luật L1–L10).
 >
 > Không cần đọc handoff 29/10 trừ khi cần lịch sử.
 
@@ -61,6 +61,7 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | 7098, 7234 | A/B phụ: chặn token lặp (#53), NO_RAILS (#56) | Ghi kết quả vào issue |
 | 7733 → 7734 | D5 pilot distillation: Qwen3.5-35B-A3B-GPTQ-Int4 sinh 200 bản ghi → Gemma-4-31B-w4a16 kiểm chéo | Gate G0: lọc qua ≥ 60%, đọc tay 30 bản ghi ≥ 27 đúng. Đạt thì nộp re-skin 2K (`STAGE=reskin`, cùng teacher A) → P2b (Qwen3.5 + v3 + `--extra-records`) → e2e fold lớn. Dùng xong Gemma thì xoá khỏi cache (nhớ dọn `blobs/`) |
 | 7783 → 7784, 7785 → 7786 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (Qwen3.5 + v3, fold lớn) → e2e (#87) | So ghép cặp với 7730 (α=1). Thắng (P ≥ 0.8) thì bản cuối merge bằng `wise_ft.py --alpha <best>` trên adapter của 7727 (`src/hpc/wise_ft.sbatch`, `LLM_BASE_CONFIG=configs/llm-qwen35-4b.json`), rồi public_run với `LLM_RUN=runs/wise_<job>` |
+| 7792 | Hướng 3 (#148, operator đồng ý): teacher Qwen3.5-35B-A3B viết lý do cho từng bước gold của bản ghi train thật → `runs/synth_7792/rationales.json` | Gate: đọc tay 30 lý do bước 0 (≥ 27 đúng, không lộ tên tool/tham số) + token hoá Qwen3.5 p99 ≤ 64. Đạt thì chỉ giữ khoá `<id>#0` → train fold như 7729 + `--config configs/llm-qwen35-4b-think.json --rationales <file>` (không bật LIFEMATE_FLA_TRAIN, time ~14h) → e2e fold với `LLM_BASE_CONFIG=src/configs/llm-qwen35-4b-think.json`, **không** ASR_CACHE (max ≤ 25s). So với 7730. Chi tiết: comment trong #148 |
 | 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên large | **Hold theo operator** (dung lượng); không release khi chưa được phép |
 
 **Lệnh bản gộp cuối** (chạy từ `/datastore/hangdv/lifemate`, chỉ sbatch nên chạy trên login được):
@@ -104,7 +105,10 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 - fla train với Triton 3.7.1 (`LIFEMATE_FLA_TRAIN=1`).
 - `compare_asr.py`, `ood_wer.py`, `average_asr.py`.
 - `model_audit`, `check_leak`, `diagnose_outputs`.
-- WiSE-FT (kiểm α=1 khớp PEFT 0.0).
+- WiSE-FT (kiểm α=1 khớp PEFT 0.0); merge từng module (#146).
+- Hướng 3 nghĩ trước khi gọi tool (#148, PR #149): decoder bỏ lý do, `ThinkBudget`, `--rationales`, stage `rationales`.
+- `planner_train.sbatch` không còn ghi đè PYTHONPATH (#149): trước đó fla chưa từng tới bước train. Từ nay `submit_final.sh` (có BASE) train Qwen3.5 bằng fla, khác 7727/7729/7731 (fallback torch) → final v3 có thêm biến này.
+- Ép khuôn khi sinh: bỏ, vì 99/291 lỗi Qwen3.5 fold đều là call hợp lệ nhưng sai nghĩa (L10, #123).
 - Sửa chuỗi `\n` thừa trong `e2e_dev.sbatch` (#95).
 
 ## 5. Việc còn lại
@@ -121,7 +125,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 ## 6. Prompt cho session sau
 
 ```
-Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md (mục 2 là bảng job và việc phải làm khi từng job xong), rồi issue #123 (sổ quy luật L1–L9) và #128 (quy tắc chọn model).
+Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md (mục 2 là bảng job và việc phải làm khi từng job xong), rồi issue #123 (sổ quy luật L1–L10) và #128 (quy tắc chọn model).
 Kiểm hàng đợi HPC (sacct/squeue cho hangdv). Với mỗi job đã xong, làm đúng cột "Khi xong thì làm" ở mục 2: so ghép cặp bằng training/compare_runs.py, ghi kết quả vào issue, cập nhật README "Tiến độ thí nghiệm", STATE và file handoff trong cùng một PR, rồi tự merge khi test qua.
 Khi final v2 (7728) xong: tải file public về outputs/public/submission_final_v2.jsonl, validate, kiểm thời gian, báo tôi nộp (so với final v1 = 53.66). Nếu Qwen3.5 + v3 + D4 0.15 (7732) thắng thì nộp final v3 bằng src/hpc/submit_final.sh.
 Tiếp tục distillation theo mục 2 (pilot D5 → re-skin → P2b). Không release job 7385 khi tôi chưa cho phép.
