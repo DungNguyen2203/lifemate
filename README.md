@@ -38,7 +38,8 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | 6769 (29/10) | như B0, LLM đổi sang 6769 | 48.44 |
 | A1 (29/10) | 6769 + augmentation (đổi tên tool, xáo tool, bỏ app, bước sửa lỗi), code R1–R6 + R5 | 48.55 |
 | B0 + ASR 7121 (29/10) | B0, chỉ đổi ASR sang A2 medium (dev291 +2.38) | 49.11 |
-| **B0 + ASR large 7244 (29/10)** | B0, chỉ đổi ASR sang A2 large (WER 8.80%, entity-error 12.71%) | **50.93** |
+| B0 + ASR large 7244 (29/10) | B0, chỉ đổi ASR sang A2 large (WER 8.80%, entity-error 12.71%) | 50.93 |
+| **Final v1 (30/10)** | Qwen3 + prompt v3 + augmentation, train toàn bộ dữ liệu, ASR large | **53.66** |
 
 **Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
 
@@ -54,7 +55,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **30/10/2026 19:49**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **30/10/2026 20:21**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -83,7 +84,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | **Qwen3.5-4B** (sửa token dừng, công thức P0-b) | fold lớn | **55.79** (131/291) | **+8.36** so Qwen3, P 0.9997: **đổi base sang Qwen3.5** | [#104](https://github.com/DungNguyen2203/lifemate/issues/104) |
 | D4 tỉ lệ 0.15 | fold lớn | 51.25 | +3.82, P 0.97: qua gate | [#80](https://github.com/DungNguyen2203/lifemate/issues/80) |
 | Prompt v4 (v3 + tìm kiếm nguyên văn) | fold lớn | 51.57 | −0.75 so v3: không thêm gì | [#124](https://github.com/DungNguyen2203/lifemate/issues/124) |
-| Bản gộp v1: Qwen3 + v3, toàn bộ dữ liệu, ASR large | public (chờ nộp) | `outputs/public/submission_final_v1.jsonl` | max 18.1s, 0 timeout | [#126](https://github.com/DungNguyen2203/lifemate/issues/126) |
+| Bản gộp v1: Qwen3 + v3, toàn bộ dữ liệu, ASR large | public | **53.66** | +2.73 so B0 + ASR large; max 18.1s, 0 timeout | [#126](https://github.com/DungNguyen2203/lifemate/issues/126) |
 | **ASR A2 medium** (6 epoch, SpecAugment, speed perturb, dữ liệu thi) | dev291 WER / entity-error | **9.15% / 14.78%** | so 6462 10.34% / 17.53%: **qua gate A2**; chờ e2e | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
 | **ASR A2 large** (cùng công thức) | dev291 WER / entity-error | **8.80% / 12.71%** | tốt nhất (6462: 10.34% / 17.53%); tổng tham số ≈ 5.57B; e2e 7313 đang chờ | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
 | **e2e ASR A2 medium (7121) + LLM 6769** | dev291 | **66.33** (172/291) | **+2.38** so 6462 (7101), CI90 [−0.2, 5.0], P 0.93: **qua gate** | [#73](https://github.com/DungNguyen2203/lifemate/issues/73) |
