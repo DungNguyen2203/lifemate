@@ -55,7 +55,7 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | 7896 (thay 7729) → 7730 | Fold lớn: Qwen3.5 + v3 (fla) | `compare_runs.py --a runs/e2e_7463/eval.json --b runs/e2e_7730/eval.json` (Qwen3.5 v1 = 55.79); kiểm v3 vẫn thắng trên Qwen3.5 |
 | 7897 (thay 7731) → 7732 | Fold lớn: Qwen3.5 + v3 + D4 0.15 (fla) | So với 7730. Nếu thắng (Δ > 0, P ≥ 0.8; quy tắc #128) thì nộp **final v3** bằng `submit_final.sh`, RECIPE thêm `--uninstall-prob 0.15 --ask-cf-prob 0.15 --empty-read-prob 0.15` |
 | 7774 | ~~Audit~~ **xong**: 5.815B (LLM 4.206B + ASR 1.610B) < 6B | Đã ghi STATE/README |
-| 7775 | Kiểm tất định Qwen3.5: dev291 thứ tự ngược | Sắp `predictions.jsonl` theo ID rồi so từng byte với 7464 (cùng model, cùng ASR) |
+| 7775 | ~~Kiểm tất định~~ **xong**: 291/291 dòng giống từng byte với 7464 | Đã ghi #55, README |
 | 7776 | ASR large + context prompt (`asr_sweep_7776/rank.json`) | Entity-error < 12.71% thì bật `context_prompt` cho ASR (#120) |
 | 7777 | Public: Qwen3.5 bản fold lớn (7274, chỉ train 801) + ASR large | Không phải bản nộp chính; dùng để kiểm tham khảo Qwen3.5 trên public nếu operator muốn |
 | 7098, 7234 | A/B phụ: chặn token lặp (#53), NO_RAILS (#56) | **Đang hold** (31/10 00:45) cùng 7777 để nhường slot; release (`scontrol release 7098 7234 7777`) khi hàng đợi rảnh. Xong thì ghi kết quả vào issue |
