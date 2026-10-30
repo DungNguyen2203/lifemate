@@ -41,6 +41,7 @@ l.update(repo=llm_run + "/merged", prompt_version=version)
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY
 ids_file=$(realpath "$IDS")
+python src/training/check_eval_ids.py --llm-run "$(realpath "$LLM_RUN")" --ids "$ids_file" --key "${IDS_KEY:-dev}" --src src   || exit 2  # 31/10: never score a planner on records it trained on (7896/7897 lost SPLIT)
 cd src
 set +e
 if [[ ${ORACLE:-0} == 1 ]]; then  # diagnostic: gold transcripts instead of ASR (ceiling of ASR work), never a submission
