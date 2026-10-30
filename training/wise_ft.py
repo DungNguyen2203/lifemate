@@ -17,27 +17,42 @@ from pathlib import Path
 PREFIX = "base_model.model."
 
 
-def lora_deltas(adapter_dir: Path) -> dict:
-    """{base weight key: delta_W (float32)} of one PEFT LoRA adapter."""
-    import torch
+def _factors(adapter_dir: Path) -> tuple[float, dict]:
+    """(scaling, {base weight key: (B, A)}) of one plain PEFT LoRA adapter; tensors stay small (rank r)."""
     from safetensors.torch import load_file
 
     config = json.loads((Path(adapter_dir) / "adapter_config.json").read_text(encoding="utf-8"))
-    if config.get("use_rslora") or config.get("rank_pattern") or config.get("alpha_pattern") \
-            or config.get("use_dora") or config.get("lora_bias"):
+    if config.get("use_rslora") or config.get("rank_pattern") or config.get("alpha_pattern")             or config.get("use_dora") or config.get("lora_bias"):
         raise ValueError(f"{adapter_dir}: only plain LoRA (one r, one alpha) is supported")
-    scaling = config["lora_alpha"] / config["r"]
     tensors = load_file(str(Path(adapter_dir) / "adapter_model.safetensors"))
-    deltas = {}
+    factors = {}
     for key, a in tensors.items():
         if key.endswith(".lora_A.weight"):
             module = key[:-len(".lora_A.weight")]
-            b = tensors[module + ".lora_B.weight"]
             name = module[len(PREFIX):] if module.startswith(PREFIX) else module
-            deltas[name + ".weight"] = scaling * (b.float() @ a.float())
-    if not deltas:
+            factors[name + ".weight"] = (tensors[module + ".lora_B.weight"], a)
+    if not factors:
         raise ValueError(f"{adapter_dir}: no LoRA weights")
-    return {k: v.to(torch.float32) for k, v in deltas.items()}
+    return config["lora_alpha"] / config["r"], factors
+
+
+def lora_deltas(adapter_dir: Path) -> dict:
+    """{base weight key: delta_W (float32)} of one PEFT LoRA adapter (all in memory; tests and small models)."""
+    scaling, factors = _factors(adapter_dir)
+    return {k: scaling * (b.float() @ a.float()) for k, (b, a) in factors.items()}
+
+
+def stream_merge(weights: dict, adapter_dirs: list[Path], alpha: float) -> int:
+    """weights[k] += alpha * mean_i(delta_i[k]), one module at a time: peak extra memory is one fp32
+    matrix instead of every delta of every adapter (a 4B model's deltas are ~16 GB in fp32)."""
+    loaded = [_factors(d) for d in adapter_dirs]
+    keys = set(loaded[0][1])
+    if any(set(f) != keys for _, f in loaded):
+        raise ValueError("adapters target different modules")
+    for key in sorted(keys):
+        delta = sum(s * (f[key][0].float() @ f[key][1].float()) for s, f in loaded)
+        merge_into(weights, {key: alpha * delta / len(loaded)})
+    return len(keys)
 
 
 def combine(deltas: list[dict], alpha: float) -> dict:
@@ -68,17 +83,17 @@ def main(argv=None) -> int:
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
     kwargs = dict(revision=config["revision"], local_files_only=True)
-    delta = combine([lora_deltas(a) for a in args.adapters], args.alpha)
+
     model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)
     with torch.no_grad():
-        merge_into(dict(model.named_parameters()), delta)
+        modules = stream_merge(dict(model.named_parameters()), args.adapters, args.alpha)
     model.config.use_cache = True
     args.out.mkdir(parents=True, exist_ok=False)
     model.save_pretrained(args.out)
     AutoTokenizer.from_pretrained(config["repo"], **kwargs).save_pretrained(args.out)
     (args.out / "wise_ft.json").write_text(json.dumps({
         "base": f"{config['repo']}@{config['revision']}", "alpha": args.alpha,
-        "adapters": [str(a) for a in args.adapters], "modules": len(delta),
+        "adapters": [str(a) for a in args.adapters], "modules": modules,
         "params": sum(p.numel() for p in model.parameters())}, indent=1), encoding="utf-8")
     if args.check_against:  # alpha 1 with one adapter must reproduce merge_and_unload up to bf16 rounding
         ref = AutoModelForCausalLM.from_pretrained(args.check_against, dtype=torch.bfloat16, local_files_only=True)
