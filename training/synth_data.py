@@ -242,6 +242,17 @@ def rationale_prompt(record: dict, tools: list[dict], step: int) -> str:
             "tham số, không viết JSON lời gọi. Trả về đúng JSON {\"rationale\": \"...\"}.")
 
 
+def parse_rationale(reply: str):
+    """7895: the teacher answered plain text, {"rationale": ...} or {"ration": ...} (3472/5086 lost to the
+    strict key). Any one string value of a JSON object, or a reply without braces, is the rationale."""
+    try:
+        data = extract_json(reply)
+    except ValueError:
+        return None if "{" in reply else reply.strip()
+    values = [v for v in data.values() if isinstance(v, str)] if isinstance(data, dict) else []
+    return values[0] if len(values) == 1 else None
+
+
 RATIONALE_PROMPT_MAX_CHARS = 20000  # ~7k tokens: room for the reply inside the teacher's 8192 window
 
 

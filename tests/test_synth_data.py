@@ -118,6 +118,15 @@ class RationaleTests(unittest.TestCase):  # #148
         self.assertEqual(rationale_errors(" ", tools, None), ["empty"])
         self.assertEqual(rationale_errors(None, tools, None), ["empty"])
 
+    def test_rationale_reply_formats_seen_in_7895(self):
+        from training.synth_data import parse_rationale
+
+        self.assertEqual(parse_rationale('{"rationale": "Vì trời mưa."}'), "Vì trời mưa.")
+        self.assertEqual(parse_rationale('{ "ration": "Vì trời mưa." }'), "Vì trời mưa.")
+        self.assertEqual(parse_rationale(" Vì trời mai có mưa nên dời lịch. "), "Vì trời mai có mưa nên dời lịch.")
+        self.assertIsNone(parse_rationale('{"a": "x", "b": "y"}'))
+        self.assertIsNone(parse_rationale('{"rationale": '))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,7 +31,7 @@ from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 
 from synth_data import (RATIONALE_PROMPT_MAX_CHARS, STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY,  # noqa: E402
                         app_errors, app_prompt, assemble_record, extract_json, history_errors, load_domains,
-                        pick_scenario, rationale_errors, rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
+                        pick_scenario, parse_rationale, rationale_errors, rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
 
 
 class Teacher:
@@ -254,10 +254,7 @@ def make_rationales(args, teacher) -> None:
             chunk = jobs[start:start + args.batch]
             for (record, step, offered, _), reply in zip(chunk, teacher([j[-1] for j in chunk])):
                 calls = record["label"]["tool_calls"]
-                try:
-                    text = extract_json(reply).get("rationale")
-                except (ValueError, AttributeError):
-                    text = None
+                text = parse_rationale(reply)
                 errors = rationale_errors(text, offered, calls[step] if step < len(calls) else None)
                 if errors:
                     bad.write(json.dumps({"key": f"{record['id']}#{step}", "errors": errors, "reply": reply[:500]},

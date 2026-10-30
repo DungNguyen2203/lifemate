@@ -64,7 +64,7 @@ class RationaleStageTests(unittest.TestCase):  # #148
             out.mkdir()
             (root / "train" / "train_tools_catalog.json").write_text(json.dumps(catalog_fixture()), encoding="utf-8")
             (root / "train" / "train.jsonl").write_text(json.dumps(record_fixture()) + "\n", encoding="utf-8")
-            replies = iter(['{"rationale": "Người dùng muốn bật đèn."}', "không phải JSON"])
+            replies = iter(['{"rationale": "Người dùng muốn bật đèn."}', '{"a": "x", "b": "y"}'])
             prompts = []
             teacher = lambda batch: (prompts.extend(batch), [next(replies) for _ in batch])[1]  # noqa: E731
             make_rationales(argparse.Namespace(data_root=root, out=out, batch=8), teacher)

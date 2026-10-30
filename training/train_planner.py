@@ -196,7 +196,12 @@ def _thinking(config: dict) -> bool:
 
 
 def _rationales(args) -> dict | None:
-    return json.loads(args.rationales.read_text(encoding="utf-8")) if args.rationales else None
+    if not args.rationales:
+        return None
+    data = json.loads(args.rationales.read_text(encoding="utf-8"))
+    if args.rationale_max_step is None:
+        return data
+    return {k: v for k, v in data.items() if int(k.rsplit("#", 1)[1]) <= args.rationale_max_step}
 
 
 def train(args) -> None:
@@ -371,6 +376,7 @@ def main(argv=None) -> int:
     parser.add_argument("--uninstall-prob", type=float, default=0.0, help="D4: + copy with the only used app removed")
     parser.add_argument("--ask-cf-prob", type=float, default=0.0, help="D4: + copy with a twin found item -> ask")
     parser.add_argument("--empty-read-prob", type=float, default=0.0, help="D4: + copy with empty search -> list")
+    parser.add_argument("--rationale-max-step", type=int, help="#148: only steps <= N think (0: first step; time budget)")
     parser.add_argument("--rationales", type=Path, help="#148: JSON {\"<id>#<step>\": text}; config with enable_thinking")
     parser.add_argument("--extra-records", type=Path, help="P34: synthetic records (train format), train mode only")
     parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
