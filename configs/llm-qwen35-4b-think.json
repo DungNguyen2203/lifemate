@@ -13,7 +13,7 @@
  "dtype": "bfloat16",
  "quantization": null,
  "max_context_tokens": 16384,
- "max_new_tokens": 480,
+ "max_new_tokens": 448,
  "prompt_version": "v1",
  "planner_retries": 1,
  "generation": {
@@ -37,6 +37,6 @@
   "enable_thinking": true
  },
  "tool_call_format": "xml <function=...> (decision_decoder accepts it, #33); train with --target-format xml",
- "think_budget": 96,
- "think_note": "#148: model writes a short rationale after <think>, decoder drops it up to </think>; ThinkBudget forces </think> after think_budget tokens. Train with this config and --rationales."
+ "think_budget": 64,
+ "think_note": "#148: model writes a short rationale after <think>, decoder drops it up to </think>; ThinkBudget forces </think> after think_budget tokens. Train with this config and --rationales holding only step-0 keys (<id>#0): thinking at every step would add ~steps x rationale tokens and push 6-7 step samples past 30 s (7464 worst 23.5 s)."
 }

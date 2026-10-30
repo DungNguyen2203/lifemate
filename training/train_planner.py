@@ -381,6 +381,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if bool(args.extra_records) != bool(args.extra_catalog):
         parser.error("--extra-records and --extra-catalog go together")
+    if args.mode == "train" and _thinking(json.loads(args.config.read_text(encoding="utf-8"))) != bool(args.rationales):
+        parser.error("--rationales goes with a config whose chat_template_kwargs has enable_thinking (#148)")
     (train if args.mode == "train" else evaluate)(args)
     return 0
 
