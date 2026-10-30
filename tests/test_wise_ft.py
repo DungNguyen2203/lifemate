@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 from safetensors.torch import save_file
 
-from training.wise_ft import combine, lora_deltas, merge_into
+from training.wise_ft import combine, lora_deltas, merge_into, stream_merge
 
 
 def adapter(folder: Path, a: torch.Tensor, b: torch.Tensor, r=2, alpha=4, **extra):
@@ -50,6 +50,15 @@ class WiseFtTests(unittest.TestCase):  # P3 (#87)
         self.assertTrue(torch.all(weights["other.weight"] == 1))
         with self.assertRaises(KeyError):
             merge_into(weights, {"missing.weight": torch.zeros(1)})
+
+    def test_stream_merge_equals_combine_then_merge(self):
+        key = "model.layers.0.self_attn.q_proj.weight"
+        e1, e2 = adapter(self.root / "e1", self.a1, self.b1), adapter(self.root / "e2", self.a2, self.b2)
+        expected = {key: torch.zeros(4, 3)}
+        merge_into(expected, combine([lora_deltas(e1), lora_deltas(e2)], 0.8))
+        got = {key: torch.zeros(4, 3)}
+        self.assertEqual(stream_merge(got, [e1, e2], 0.8), 1)
+        torch.testing.assert_close(got[key], expected[key])
 
     def test_unsupported_lora_variants_rejected(self):
         with self.assertRaises(ValueError):
