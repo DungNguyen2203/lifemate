@@ -15,9 +15,9 @@
 | Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
 |---|---|---|
 | ASR | **PhoWhisper-large** fine-tune toàn bộ, 6 epoch + SpecAugment + speed perturb (job 7244, A2 #73), beam 5. Thay 6462 ngày 29/10: public 50.93 vs 49.22 | `runs/asr_ft_7244` |
-| LLM | Qwen3-4B-Instruct-2507 + LoRA **6769** (công thức v3, lr 2e-4), đã merge, prompt v1 | `runs/planner_6769/merged` |
+| LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp đang train trên toàn bộ dữ liệu: job 7727 → public 7728. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`) | `runs/planner_7727/merged` |
 
-Tổng khoảng 5.57B tham số với ASR large (giới hạn: <6B, LLM <5B); đếm lại từ safetensors trước khi build ảnh. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
+Tổng khoảng 5.75B tham số (Qwen3.5 4.21B + PhoWhisper-large 1.54B) (giới hạn: <6B, LLM <5B); đếm lại từ safetensors trước khi build ảnh. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
 
 ## 3. Số đo mới nhất (proxy, không phải scorer BTC)
 
@@ -33,6 +33,10 @@ Tổng khoảng 5.57B tham số với ASR large (giới hạn: <6B, LLM <5B); đ
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
 | Fold lớn, P0-b + **transcript gold** (trần planner với tool lạ) | 50.98 (+3.55; 66 clip ASR chưa nghe: +14.4) | job 7241, #70 |
 | **Fold lớn, P0-b + prompt v3** | **52.32** (+4.89 so P0-b, P 0.99) | job 7302, #105 |
+| **Fold lớn, Qwen3.5-4B** (công thức P0-b, prompt v1) | **55.79** (+8.36 so Qwen3, P 0.9997) | job 7463, #104 |
+| Fold lớn, Qwen3 + D4 0.15 / + prompt v4 | 51.25 (+3.82, P 0.97) / 51.57 (v4 −0.75 so v3) | job 7453/7454 |
+| dev291 Qwen3.5 + ASR large: thời gian p50/p95/max | 9.3 / 18.6 / 23.5s, 0 timeout (MIG) | job 7464 |
+| WER ngoài phân phối (FLEURS test 400 clip): 6462 / 7121 / 7244 | 11.33% / 13.43% / 11.76% | job 7461, #120 |
 | **dev291 end-to-end, LLM 6769** (cấu hình như dưới) | **63.52** (143/291 khớp, 0 timeout, max 11.6s) | job 6852, #2 |
 | dev291, LLM 6769 + **transcript gold** thay ASR (chẩn đoán trần ASR) | 71.56 (161 khớp): ASR hoàn hảo +8.0 | job 7082, #48 |
 | dev291, P1 (prompt v2 + digits + augmentation) | 55.60: kém v3 | job 6850, #13 |
