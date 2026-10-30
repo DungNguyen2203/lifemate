@@ -45,7 +45,19 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 - dev291 chỉ để tham khảo.
 - Thời gian ≤ 30s; lề an toàn max ≤ 25s đo trên MIG.
 
-## 2. Job HPC đang chờ (30/10 20:20; cả cluster đang `Priority`, chưa job nào chạy)
+## 2. Job HPC đang chờ (30/10 22:00; vẫn `Priority`, chưa job nào chạy)
+
+Node ở trạng thái `MIXED+PLANNED`: Slurm giữ chỗ cho job ưu tiên cao hơn ở partition khác dù còn lát GPU trống. Đã hạ TimeLimit để được backfill:
+
+| Job | TimeLimit mới |
+|---|---|
+| 7727 | 8h |
+| 7729, 7731 | 4h30 |
+| 7733 | 3h |
+| e2e | 1h30 |
+| 7728 | 2h30 |
+
+Nếu vẫn kẹt lâu: kiểm `scontrol show node`, `squeue --start`.
 
 | Job | Việc | Khi xong |
 |---|---|---|
