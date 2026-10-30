@@ -219,6 +219,21 @@ class ThinkingTargetTests(unittest.TestCase):  # #148
         self.assertEqual(thought[-1]["target"], "\n</think>\n\n" + plain[-1]["target"])  # no rationale: empty
         self.assertNotIn("</think>", plain[0]["target"])
 
+    def test_rationale_max_step_keeps_only_early_steps(self):
+        import argparse
+        import tempfile
+        from pathlib import Path
+
+        from training.train_planner import _rationales
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "r.json"
+            path.write_text(json.dumps({"a#0": "x", "a#1": "y", "b_1#0": "z"}), encoding="utf-8")
+            args = argparse.Namespace(rationales=path, rationale_max_step=0)
+            self.assertEqual(_rationales(args), {"a#0": "x", "b_1#0": "z"})
+            args.rationale_max_step = None
+            self.assertEqual(len(_rationales(args)), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
