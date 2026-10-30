@@ -17,7 +17,7 @@
 | ASR | **PhoWhisper-large** fine-tune toàn bộ, 6 epoch + SpecAugment + speed perturb (job 7244, A2 #73), beam 5. Thay 6462 ngày 29/10: public 50.93 vs 49.22 | `runs/asr_ft_7244` |
 | LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp đang train trên toàn bộ dữ liệu: job 7727 → public 7728. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`) | `runs/planner_7727/merged` |
 
-Tổng khoảng 5.75B tham số (Qwen3.5 4.21B + PhoWhisper-large 1.54B) (giới hạn: <6B, LLM <5B); đếm lại từ safetensors trước khi build ảnh. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
+Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 7244 1,609,692,160), đếm từ safetensors bởi `model_audit` (job 7774, 31/10; giới hạn <6B, LLM <5B: đạt). Còn dư 0.18B. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
 
 ## 3. Số đo mới nhất (proxy, không phải scorer BTC)
 

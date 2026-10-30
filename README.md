@@ -55,12 +55,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **30/10/2026 20:21**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 03:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| Audit tham số Qwen3.5 (7274) + ASR large 7244 (job 7774) | safetensors | **5.815B** (LLM 4.206B + ASR 1.610B) | dưới giới hạn <6B, LLM <5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
 | B0: v3 + ASR beam 5 | public | **49.22** | điểm public đầu tiên | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
 | LLM 6769 | public | 48.44 | −0.78 so với B0 (trong mức nhiễu): dev291 tăng không chuyển sang public | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |
 | B0 | dev291 | 57.86 | mốc cũ | [#13](https://github.com/DungNguyen2203/lifemate/issues/13) |
