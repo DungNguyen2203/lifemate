@@ -3,7 +3,7 @@ import os
 import unittest
 from pathlib import Path
 
-from lifemate.llm_backend import LocalLLM, TokenRunGuard, reusable_prefix
+from lifemate.llm_backend import LocalLLM, TokenRunGuard, reusable_prefix, stop_token_ids
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "llm-model.example.json"
 
@@ -76,6 +76,19 @@ class RealModelSmoke(unittest.TestCase):
         self.assertEqual(decision.name, "alarm.create")
 
 
+
+
+class StopTokenTests(unittest.TestCase):  # #104: Qwen3.5 merged generation_config ends on <|endoftext|> only
+    class Tok:
+        eos_token_id = 248046
+
+        def convert_tokens_to_ids(self, token):
+            return {"<|im_end|>": 248046, "<|endoftext|>": 248044}.get(token)
+
+    def test_turn_end_always_stops_generation(self):
+        self.assertEqual(stop_token_ids(self.Tok(), 248044), [248044, 248046])
+        self.assertEqual(stop_token_ids(self.Tok(), [248046, 248044]), [248044, 248046])
+        self.assertEqual(stop_token_ids(self.Tok(), None), [248046])
 
 
 class TokenRunGuardTests(unittest.TestCase):

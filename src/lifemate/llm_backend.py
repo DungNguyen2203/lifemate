@@ -33,6 +33,19 @@ class TokenRunGuard:
             scores[0, tail[-1]] = float("-inf")
         return scores
 
+def stop_token_ids(tokenizer, configured) -> list[int]:
+    """Generation must stop at the chat turn end. Qwen3.5's saved generation_config lists only <|endoftext|>,
+    so the model wrote a correct call, then <|im_end|>, then invented further turns (#104, e2e 7275 = 0)."""
+    ids = set(configured if isinstance(configured, list) else [configured] if configured is not None else [])
+    for token in ("<|im_end|>",):
+        token_id = tokenizer.convert_tokens_to_ids(token)
+        if isinstance(token_id, int) and token_id >= 0:
+            ids.add(token_id)
+    if tokenizer.eos_token_id is not None:
+        ids.add(tokenizer.eos_token_id)
+    return sorted(ids)
+
+
 class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
@@ -133,6 +146,8 @@ class LocalLLM:
                                           max_new_tokens=self.max_new_tokens,
                                           temperature=None, top_p=None, top_k=None,
                                           pad_token_id=self.tokenizer.eos_token_id,
+                                          eos_token_id=stop_token_ids(self.tokenizer,
+                                                                      self._model.generation_config.eos_token_id),
                                           logits_processor=LogitsProcessorList([TokenRunGuard(inputs["input_ids"].shape[1])]), **extra)
         if self.prefix_cache:
             self._cached_ids = output[0].tolist()
