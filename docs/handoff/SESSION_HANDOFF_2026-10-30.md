@@ -59,6 +59,22 @@ Node ở trạng thái `MIXED+PLANNED`: Slurm giữ chỗ cho job ưu tiên cao 
 
 Nếu vẫn kẹt lâu: kiểm `scontrol show node`, `squeue --start`.
 
+**Cập nhật 22:15:** 7727, 7729, 7731 đã chạy trên normal từ 22:11. Đã nộp thêm job nhẹ trên small:
+
+| Job | Việc |
+|---|---|
+| 7774 | Đếm tham số Qwen3.5 + ASR large |
+| 7775 | Kiểm tất định Qwen3.5: dev291 thứ tự ngược, so với 7464 |
+| 7776 | ASR large + context prompt |
+| 7777 | Public Qwen3.5 bản fold lớn (7274) |
+| 7098, 7234 | Đã release |
+
+**Chọn partition (operator 30/10):** agent tự xếp job lớn/nhỏ.
+- **small:** e2e/eval/public, ASR eval, audit, probe, LoRA Qwen3-4B.
+- **normal:** train Qwen3.5, train PhoWhisper-large, teacher vLLM ~24GB.
+- **large:** chỉ job cần hơn 32GB.
+- Trước khi nộp: dùng `sbatch --test-only` để chọn nơi chạy sớm hơn, đặt TimeLimit sát thực tế, và chạy `check_plan.py` trước `sbatch`.
+
 | Job | Việc | Khi xong |
 |---|---|---|
 | **7727 → 7728** | **Final v2**: Qwen3.5 + v3 + augmentation, toàn bộ dữ liệu (fla + Triton 3.7.1) → public ASR large | Tải `runs/public_7728/submission.jsonl` → `outputs/public/submission_final_v2.jsonl`, validate, đưa operator nộp |
