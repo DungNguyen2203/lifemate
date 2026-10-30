@@ -39,7 +39,7 @@ def run(out: str, layers: int, tokens: int) -> None:
         torch.cuda.synchronize()
         times.append(time.perf_counter() - start)
     grads = {k: p.grad.float().cpu() for k, p in model.named_parameters() if p.grad is not None}
-    meta = {"fla": "fla" in sys.modules, "triton": triton.__version__, "torch": torch.__version__,
+    meta = {"fla": "fla" in sys.modules, "triton": triton.__version__, "torch": str(torch.__version__),
             "layer_types": getattr(text, "layer_types", None), "step_seconds": times}
     torch.save({"grads": grads, "meta": meta}, out)
     print(json.dumps(meta))
@@ -48,7 +48,7 @@ def run(out: str, layers: int, tokens: int) -> None:
 def compare(a: str, b: str, tolerance: float) -> int:
     import torch
 
-    x, y = torch.load(a), torch.load(b)
+    x, y = torch.load(a, weights_only=False), torch.load(b, weights_only=False)  # our own files (meta has TorchVersion)
     if x["grads"].keys() != y["grads"].keys():
         raise SystemExit("different parameter sets")
     rel = {k: ((x["grads"][k] - y["grads"][k]).norm() / (y["grads"][k].norm() + 1e-12)).item() for k in x["grads"]}
