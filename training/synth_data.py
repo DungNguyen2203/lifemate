@@ -198,7 +198,8 @@ def record_prompt(tools: list[dict], context: dict, scenario: str, history_turns
             f"Ngữ cảnh người dùng: {json.dumps(shown, ensure_ascii=False)}\n"
             f"Công cụ được cài: {json.dumps(tools, ensure_ascii=False)}\n"
             f"Tình huống: {SCENARIOS[scenario]}\n"
-            f"Số lượt hội thoại trước đó: {history_turns} (mỗi lượt gồm user rồi assistant; assistant có thể đã gọi công cụ).\n"
+            f"Số lượt hội thoại trước đó: {history_turns} (mỗi lượt gồm user rồi assistant; assistant có thể đã gọi công cụ). "
+            "history chỉ gồm các lượt ĐÃ XONG trước câu nói cuối; không chép câu nói cuối vào history.\n"
             "Trả về đúng một JSON: {\"history\": [{\"role\": \"user\", \"audio_text\": ...}, {\"role\": \"assistant\", "
             "\"text\": ..., \"tool_calls\": [...], \"tool_results\": [...]}], \"audio_text\": <câu nói cuối của người "
             "dùng, văn nói tự nhiên>, \"tool_calls\": [{\"name\", \"arguments\"}], \"tool_results\": [{\"ok\": true, ...}]}.\n"
@@ -282,6 +283,8 @@ def history_errors(record: dict, tools: dict[str, dict]) -> list[str]:
     for turn in record["history"]:
         if turn["role"] == "user" and not str(turn.get("audio_text", "")).strip():
             errors.append("history user turn without text")
+        elif turn["role"] == "user" and " ".join(turn["audio_text"].split()) == " ".join(record["audio_text"].split()):
+            errors.append("history already contains the current request")  # pilot 7733: 63/200 records
         for call in turn.get("tool_calls") or []:
             if call.get("name") not in tools:
                 errors.append(f"history call {call.get('name')!r} not offered")
