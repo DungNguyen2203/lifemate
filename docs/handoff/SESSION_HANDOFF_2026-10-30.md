@@ -60,6 +60,7 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | 7777 | Public: Qwen3.5 bản fold lớn (7274, chỉ train 801) + ASR large | Không phải bản nộp chính; dùng để kiểm tham khảo Qwen3.5 trên public nếu operator muốn |
 | 7098, 7234 | A/B phụ: chặn token lặp (#53), NO_RAILS (#56) | Ghi kết quả vào issue |
 | 7733 → 7734 | D5 pilot distillation: Qwen3.5-35B-A3B-GPTQ-Int4 sinh 200 bản ghi → Gemma-4-31B-w4a16 kiểm chéo | Gate G0: lọc qua ≥ 60%, đọc tay 30 bản ghi ≥ 27 đúng. Đạt thì nộp re-skin 2K (`STAGE=reskin`, cùng teacher A) → P2b (Qwen3.5 + v3 + `--extra-records`) → e2e fold lớn. Dùng xong Gemma thì xoá khỏi cache (nhớ dọn `blobs/`) |
+| 7783 → 7784, 7785 → 7786 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (Qwen3.5 + v3, fold lớn) → e2e (#87) | So ghép cặp với 7730 (α=1). Thắng (P ≥ 0.8) thì bản cuối merge bằng `wise_ft.py --alpha <best>` trên adapter của 7727 (`src/hpc/wise_ft.sbatch`, `LLM_BASE_CONFIG=configs/llm-qwen35-4b.json`), rồi public_run với `LLM_RUN=runs/wise_<job>` |
 | 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên large | **Hold theo operator** (dung lượng); không release khi chưa được phép |
 
 **Lệnh bản gộp cuối** (chạy từ `/datastore/hangdv/lifemate`, chỉ sbatch nên chạy trên login được):
