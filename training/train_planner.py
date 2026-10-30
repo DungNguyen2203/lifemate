@@ -30,13 +30,18 @@ STOP_TEXT = "Đã xong."
 LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj",
                 "in_proj_qkv", "in_proj_z", "out_proj"]
 
+THINK_END = "\n</think>\n\n"  # Qwen3.5 template: <think>\n{rationale}\n</think>\n\n{call}
+
 
 def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None = None,
                    noisy_fraction: float = 0.0, seed: int = 20261027, prompt_version: str = "v1",
                    normalize_digits: bool = False, augment: AugmentConfig | None = None,
-                   target_format: str = "json") -> list[dict]:
+                   target_format: str = "json", thinking: bool = False,
+                   rationales: dict | None = None) -> list[dict]:
     """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts.
-    `augment` (P33, training only) transforms each record and its offered tools before rendering."""
+    `augment` (P33, training only) transforms each record and its offered tools before rendering.
+    `thinking` (#148): the prompt ends with <think>, so each target starts with the step's rationale
+    (`rationales["<id>#<step>"]`, empty if none) and </think>."""
     rng = random.Random(seed)
     augment = augment or AugmentConfig()
     examples = []
@@ -59,8 +64,10 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                                                normalize_digits=normalize_digits, tools=variant[1],
                                                recovery_prob=augment.recovery_prob, rng=rng,
                                                target_format=target_format):
-                examples.append({**example, "tools": tools, "target": example["target"] or STOP_TEXT,
-                                 "noisy": noisy is not None})
+                target = example["target"] or STOP_TEXT
+                if thinking:
+                    target = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END + target
+                examples.append({**example, "tools": tools, "target": target, "noisy": noisy is not None})
     return examples
 
 
@@ -184,6 +191,14 @@ def _options(args) -> dict:
             "target_format": args.target_format}
 
 
+def _thinking(config: dict) -> bool:
+    return bool((config.get("chat_template_kwargs") or {}).get("enable_thinking"))
+
+
+def _rationales(args) -> dict | None:
+    return json.loads(args.rationales.read_text(encoding="utf-8")) if args.rationales else None
+
+
 def train(args) -> None:
     import torch
     from peft import LoraConfig, get_peft_model
@@ -202,7 +217,7 @@ def train(args) -> None:
                             empty_read_prob=args.empty_read_prob)
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
                                   noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
-                                  **_options(args)):
+                                  thinking=_thinking(config), rationales=_rationales(args), **_options(args)):
         noisy += example["noisy"]
         try:
             text, _ = render_prompt(example["messages"], example["tools"], tokenizer,
@@ -356,6 +371,7 @@ def main(argv=None) -> int:
     parser.add_argument("--uninstall-prob", type=float, default=0.0, help="D4: + copy with the only used app removed")
     parser.add_argument("--ask-cf-prob", type=float, default=0.0, help="D4: + copy with a twin found item -> ask")
     parser.add_argument("--empty-read-prob", type=float, default=0.0, help="D4: + copy with empty search -> list")
+    parser.add_argument("--rationales", type=Path, help="#148: JSON {\"<id>#<step>\": text}; config with enable_thinking")
     parser.add_argument("--extra-records", type=Path, help="P34: synthetic records (train format), train mode only")
     parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
     parser.add_argument("--ckpt-min-tokens", type=int, default=0,

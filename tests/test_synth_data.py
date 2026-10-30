@@ -93,5 +93,25 @@ class SynthRecordTests(unittest.TestCase):
         self.assertIn(pick_scenario(random.Random(0)), ("act", "multi", "read_only", "ask_missing", "out_of_scope"))
 
 
+class RationaleTests(unittest.TestCase):  # #148
+    def test_prompt_shows_gold_and_filter_rejects_names_and_markup(self):
+        from tests.helpers import record_fixture
+        from training.synth_data import rationale_errors, rationale_prompt
+
+        record, tools = record_fixture(), APP["tools"]
+        gold = {"name": "pet_care.book_grooming", "arguments": {"pet_id": "p1", "time": "2026-10-02T09:00:00+07:00"}}
+        record["label"]["tool_calls"] = [gold]
+        self.assertIn('"pet_id": "p1"', rationale_prompt(record, tools, 0))
+        self.assertIn("dừng", rationale_prompt(record, tools, 1))
+        self.assertNotIn("Không giải thích thêm", rationale_prompt(record, tools, 0))
+        self.assertEqual(rationale_errors("Người dùng muốn tắm cho thú cưng p1 lúc 9 giờ mai.", tools, gold), [])
+        self.assertEqual(rationale_errors("Gọi pet_care.book_grooming.", tools, gold),
+                         ["names tool pet_care.book_grooming"])
+        self.assertEqual(rationale_errors("Đã có pet_id nên đặt.", tools, gold), ["names parameter pet_id"])
+        self.assertEqual(rationale_errors('{"x": 1}', tools, None), ["markup or JSON"])
+        self.assertEqual(rationale_errors(" ", tools, None), ["empty"])
+        self.assertEqual(rationale_errors(None, tools, None), ["empty"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@
 # The teacher is used during development only and never ships in the submission.
 # Submit: sbatch --chdir=/datastore/$USER/lifemate -J <user>_<issue>_synth src/hpc/synth.sbatch
 # Optional: COUNT (records to keep, default 3000), BATCH (default 8), ROUNDS (apps, default 2), STAGE=taxonomy (D1)
-# or STAGE=verify SYNTH_DIR=runs/synth_<id> (D3), STAGE=reskin SPLIT=../data/<split>.json (D2), TEACHER_REPO + TEACHER_REV (pinned HF revision).
+# or STAGE=verify SYNTH_DIR=runs/synth_<id> (D3), STAGE=rationales (#148), STAGE=reskin SPLIT=../data/<split>.json (D2), TEACHER_REPO + TEACHER_REV (pinned HF revision).
 #SBATCH --job-name=lifemate_synth
 #SBATCH --account=uit
 #SBATCH --partition=normal
@@ -33,6 +33,11 @@ if [[ ${STAGE:-} == taxonomy ]]; then  # D1 (#65): only the domain taxonomy; rev
 fi
 if [[ ${STAGE:-} == verify ]]; then  # D3 (#65): teacher B (TEACHER_REPO/REV) re-solves SYNTH_DIR/records.jsonl
   python training/generate_synth.py verify "${args[@]}"
+  exit 0
+fi
+if [[ ${STAGE:-} == rationales ]]; then  # #148: teacher explains each gold step of the real train records
+  mkdir -p "$out"
+  python training/generate_synth.py rationales "${args[@]}" --temperature 0.3 --max-new-tokens 256
   exit 0
 fi
 if [[ ${STAGE:-} == reskin ]]; then  # D2 (#65): COUNT train records of SPLIT re-skinned

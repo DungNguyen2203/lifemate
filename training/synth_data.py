@@ -224,6 +224,33 @@ def verify_prompt(record: dict, tools: list[dict], step: int) -> str:
             "bắt buộc thì gọi sys.ask_missing_info. Không giải thích thêm.")
 
 
+def rationale_prompt(record: dict, tools: list[dict], step: int) -> str:
+    """#148: the teacher sees what verify_prompt shows plus the gold next action, and only explains it."""
+    calls = record["label"]["tool_calls"]
+    gold = json.dumps(calls[step], ensure_ascii=False) if step < len(calls) else "dừng, không gọi thêm công cụ"
+    head = verify_prompt(record, tools, step).rsplit("\nTrả về đúng một JSON", 1)[0]
+    return (f"{head}\nBước tiếp theo đúng là: {gold}\n"
+            "Viết 1-2 câu tiếng Việt ngắn (tối đa 40 từ) giải thích vì sao bước tiếp theo là như vậy: người dùng "
+            "muốn gì, thông tin nào đã có hoặc còn thiếu, giá trị lấy từ đâu. Không nêu tên công cụ, không nêu tên "
+            "tham số, không viết JSON lời gọi. Trả về đúng JSON {\"rationale\": \"...\"}.")
+
+
+def rationale_errors(text, tools: list[dict], gold: dict | None) -> list[str]:
+    """Rationales must survive augmentation renames (P33): no tool or snake_case parameter names."""
+    if not isinstance(text, str) or not text.strip():
+        return ["empty"]
+    errors = []
+    if len(text.split()) > 60:
+        errors.append("longer than 60 words")
+    if any(c in text for c in "<>{}"):
+        errors.append("markup or JSON")
+    lowered = text.lower()
+    errors += [f"names tool {t['name']}" for t in tools if t["name"].lower() in lowered]
+    errors += [f"names parameter {k}" for k in (gold or {}).get("arguments", {})
+               if "_" in k and re.search(rf"\b{re.escape(k.lower())}\b", lowered)]
+    return errors
+
+
 def assemble_record(index: int, reply: dict, context: dict, installed: dict) -> dict:
     """Teacher reply -> one record in the train.jsonl format (no audio files exist)."""
     sid = f"synth_{index:05d}"

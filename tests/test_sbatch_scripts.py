@@ -19,6 +19,13 @@ class SbatchScriptTests(unittest.TestCase):
         self.assertTrue(lines[index].rstrip().endswith("--partial-rows \\"))
         self.assertEqual(lines[index + 1].strip(), "${NO_RAILS:+--no-rails}")
 
+    def test_qwen35_jobs_keep_the_fla_path_from_env_sh(self):
+        # 30/10: planner_train.sbatch reset PYTHONPATH after env.sh, so LIFEMATE_FLA_TRAIN never reached
+        # training (7727/7729/7731 ran the 1.57x slower torch fallback).
+        for name in ("planner_train.sbatch", "e2e_dev.sbatch", "public_run.sbatch"):
+            text = (HPC / name).read_text(encoding="utf-8")
+            self.assertIn("PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}", text, name)
+
 
 if __name__ == "__main__":
     unittest.main()

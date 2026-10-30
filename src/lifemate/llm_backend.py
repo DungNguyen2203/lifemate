@@ -33,6 +33,22 @@ class TokenRunGuard:
             scores[0, tail[-1]] = float("-inf")
         return scores
 
+class ThinkBudget:
+    """#148: with thinking on, force </think> once `budget` tokens were generated without it, so a long
+    rationale cannot eat the 30 s per-sample limit; after </think> the output is untouched."""
+
+    def __init__(self, prompt_len: int, budget: int, close_id: int):
+        self.prompt_len, self.budget, self.close_id = prompt_len, budget, close_id
+
+    def __call__(self, input_ids, scores):
+        generated = input_ids[0, self.prompt_len:]
+        if len(generated) >= self.budget and not bool((generated == self.close_id).any()):
+            forced = scores[0, self.close_id].clone()
+            scores[0, :] = float("-inf")
+            scores[0, self.close_id] = forced if forced.isfinite() else 0.0
+        return scores
+
+
 def stop_token_ids(tokenizer, configured) -> list[int]:
     """Generation must stop at the chat turn end. Qwen3.5's saved generation_config lists only <|endoftext|>,
     so the model wrote a correct call, then <|im_end|>, then invented further turns (#104, e2e 7275 = 0)."""
@@ -49,7 +65,8 @@ def stop_token_ids(tokenizer, configured) -> list[int]:
 class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
-                 prefix_cache: bool = False, chat_template_kwargs: dict | None = None):
+                 prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
+                 think_budget: int | None = None):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -67,6 +84,7 @@ class LocalLLM:
         self.prefix_cache = prefix_cache
         # e.g. {"enable_thinking": false} for hybrid-thinking models (Qwen3.5); None for Qwen3-2507
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
+        self.think_budget = think_budget  # #148: max rationale tokens when enable_thinking is on
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -81,7 +99,8 @@ class LocalLLM:
         return cls(config["repo"], config["revision"], max_context_tokens=config["max_context_tokens"],
                    max_new_tokens=config["max_new_tokens"], seed=generation["seed"],
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
-                   chat_template_kwargs=config.get("chat_template_kwargs"), **overrides)
+                   chat_template_kwargs=config.get("chat_template_kwargs"),
+                   think_budget=config.get("think_budget"), **overrides)
 
     @classmethod
     def from_config(cls, path: Path, **overrides) -> "LocalLLM":
@@ -117,6 +136,13 @@ class LocalLLM:
         the cache is still reused between steps."""
         self._cache, self._cached_ids = None, []
 
+    def _processors(self, prompt_len: int) -> list:
+        processors = [TokenRunGuard(prompt_len)]
+        if self.think_budget:
+            processors.append(ThinkBudget(prompt_len, self.think_budget,
+                                          self.tokenizer.convert_tokens_to_ids("</think>")))
+        return processors
+
     def generate(self, messages: list[dict], chat_tools: list[dict]) -> str:
         """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating."""
         text, _ = render_prompt(messages, chat_tools, self.tokenizer,
@@ -148,7 +174,8 @@ class LocalLLM:
                                           pad_token_id=self.tokenizer.eos_token_id,
                                           eos_token_id=stop_token_ids(self.tokenizer,
                                                                       self._model.generation_config.eos_token_id),
-                                          logits_processor=LogitsProcessorList([TokenRunGuard(inputs["input_ids"].shape[1])]), **extra)
+                                          logits_processor=LogitsProcessorList(self._processors(inputs["input_ids"].shape[1])),
+                                          **extra)
         if self.prefix_cache:
             self._cached_ids = output[0].tolist()
         new_tokens = output[0, inputs["input_ids"].shape[1]:]

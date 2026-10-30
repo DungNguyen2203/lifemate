@@ -207,5 +207,18 @@ class CounterfactualTests(unittest.TestCase):  # D4 (#65)
         self.assertEqual(len(mixed), len(plain) + 3 + 3)
 
 
+
+class ThinkingTargetTests(unittest.TestCase):  # #148
+    def test_targets_carry_the_step_rationale_then_close_think(self):
+        data, ids = catalog(), {"r1"}
+        plain = build_examples([record()], data, ids)
+        rationales = {"r1#0": "Cần bật đèn nên gọi lệnh bật."}
+        thought = build_examples([record()], data, ids, thinking=True, rationales=rationales)
+        self.assertEqual(len(thought), len(plain))
+        self.assertEqual(thought[0]["target"], "Cần bật đèn nên gọi lệnh bật.\n</think>\n\n" + plain[0]["target"])
+        self.assertEqual(thought[-1]["target"], "\n</think>\n\n" + plain[-1]["target"])  # no rationale: empty
+        self.assertNotIn("</think>", plain[0]["target"])
+
+
 if __name__ == "__main__":
     unittest.main()
