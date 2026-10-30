@@ -21,7 +21,7 @@ set -euo pipefail
 source src/hpc/env.sh
 export PYTHONPATH=$PWD/src/src
 repo=${TEACHER_REPO:-Qwen/Qwen3-8B} rev=${TEACHER_REV:-b968826d9c46dd6066d109eabc6255188de91218}  # default: Apache-2.0, 2025-04-27
-teacher=$(python -c "from huggingface_hub import snapshot_download as d; print(d('$repo', revision='$rev'))")
+teacher=$(python src/training/fetch_model.py "$repo" "$rev")  # checks file sizes against the Hub (#65, 7459)
 export HF_HUB_OFFLINE=1
 out=${SYNTH_DIR:+$PWD/$SYNTH_DIR}  # D3: an earlier synth run to verify
 out=${out:-$PWD/runs/synth_$SLURM_JOB_ID}
