@@ -84,6 +84,9 @@ class SynthRecordTests(unittest.TestCase):
         unknown = dict(BOOK, arguments={**BOOK["arguments"], "repeat": "daily"})
         self.assertTrue(record_errors(self.record([LIST, unknown], [PETS, {"ok": True}]), TOOLS))
         self.assertTrue(history_errors(self.record([], [], [{"role": "user", "audio_text": ""}]), TOOLS))
+        repeated = self.record([], [])
+        repeated["history"] = [{"role": "user", "audio_text": " " + repeated["audio_text"]}]
+        self.assertEqual(history_errors(repeated, TOOLS), ["history already contains the current request"])
 
     def test_extract_json_and_prompts(self):
         self.assertEqual(extract_json('Đây:\n```json\n{"a": {"b": 1}}\n```'), {"a": {"b": 1}})
