@@ -53,7 +53,7 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 |---|---|---|
 | ~~7898 → 7728~~ xong 31/10 09:08 | **Final v2**: Qwen3.5-4B + v3 + augmentation, toàn bộ 1545 (fla), ASR large 7244 | 634 dòng → `outputs/public/submission_final_v2.jsonl`, validate OK. Thời gian (MIG 2g): p50/p95/max **9.6 / 19.7 / 25.6s**, 0 timeout, 0 > 30s; 1 sample > 25s (public_0340), 1 lỗi hết bước (public_0547, vẫn ghi các call đã chạy). **Chờ operator nộp**, so final v1 = 53.66 |
 | ~~7907 → 7730~~ xong 09:03 | Fold lớn: Qwen3.5 + v3 (fla) | **55.29** vs 7463 (v1) 55.79: Δ −0.49, CI90 [−4.16, 3.11], P 0.41, W/L/T 40/36/215 → v3 trung tính trên Qwen3.5 (có thêm biến fla). 7730 là mốc cho 7732/7784/7786/7912 |
-| 7908 (thay 7731) → 7732 | Fold lớn: Qwen3.5 + v3 + D4 0.15 (fla) | So với 7730. Nếu thắng (Δ > 0, P ≥ 0.8; quy tắc #128) thì nộp **final v3** bằng `submit_final.sh`, RECIPE thêm `--uninstall-prob 0.15 --ask-cf-prob 0.15 --empty-read-prob 0.15` |
+| ~~7908 → 7732~~ xong 09:36 | Fold lớn: Qwen3.5 + v3 + D4 0.15 (fla) | **54.18** vs 7730 55.29: Δ −1.11, CI90 [−4.58, 2.38], P 0.30, W/L/T 37/42/212 → **D4 thua, không làm final v3** |
 | 7774 | ~~Audit~~ **xong**: 5.815B (LLM 4.206B + ASR 1.610B) < 6B | Đã ghi STATE/README |
 | 7775 | ~~Kiểm tất định~~ **xong**: 291/291 dòng giống từng byte với 7464 | Đã ghi #55, README |
 | 7776 | ASR large + context prompt (`asr_sweep_7776/rank.json`): **FAILED 31/10 03:47, OOM trên small (16GB)**; nộp lại trên normal khi có slot (`sacct -j 7776 -o SubmitLine` để lấy lệnh, đổi `-p normal --qos=mig2-35 --gres=gpu:2g.35gb:1`) | Entity-error < 12.71% thì bật `context_prompt` cho ASR (#120) |
@@ -113,7 +113,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 
 ## 5. Việc còn lại
 
-1. Nộp final v2 (Qwen3.5), rồi v3 nếu D4 thắng trên Qwen3.5.
+1. Nộp final v2 (Qwen3.5). D4 thua trên Qwen3.5 (7732) → không có final v3 từ D4. Code HPC (`src/`, không phải git) chưa đồng bộ #165 (rail x-ref, parser tiền/elapsed): giữ nguyên tới khi 7912 xong để phép so không lẫn biến, rồi đồng bộ và public_run lại adapter 7898 để đo #165.
 2. Distillation D5 đã bỏ (31/10). Tập trung hướng 3 (#148: 7910 → 7911 → 7912) và WiSE-FT (#87: 7783–7786). **Operator: chỉ mở lại D5 khi cả hai đều thua 7730** → khi đó pilot lại 200 bằng prompt đã sửa (#154/#155), tải lại Gemma verify (revision cũ), qua G0 mới re-skin.
 3. Bản Docker #1 (hạn 11/11 theo 2910):
    - build image với Qwen3.5 + ASR large;
