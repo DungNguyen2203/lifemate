@@ -51,8 +51,8 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 
 | Job | Việc | Khi xong thì làm |
 |---|---|---|
-| **7898 (thay 7727) → 7728** | **Final v2**: Qwen3.5-4B + prompt v3 + augmentation, train trên toàn bộ 1545 (fla + Triton 3.7.1, limit 9h) → public với ASR large 7244 | Kiểm `runs/public_7728/submission.jsonl` đủ 634 dòng → tải về `outputs/public/submission_final_v2.jsonl` → `lifemate validate` → `python -m lifemate.benchmark` trên journal (max ≤ 25s, 0 timeout) → đưa operator nộp. So với final v1 = **53.66** |
-| 7907 (thay 7729) → 7730 | Fold lớn: Qwen3.5 + v3 (fla) | `compare_runs.py --a runs/e2e_7463/eval.json --b runs/e2e_7730/eval.json` (Qwen3.5 v1 = 55.79); kiểm v3 vẫn thắng trên Qwen3.5 |
+| ~~7898 → 7728~~ xong 31/10 09:08 | **Final v2**: Qwen3.5-4B + v3 + augmentation, toàn bộ 1545 (fla), ASR large 7244 | 634 dòng → `outputs/public/submission_final_v2.jsonl`, validate OK. Thời gian (MIG 2g): p50/p95/max **9.6 / 19.7 / 25.6s**, 0 timeout, 0 > 30s; 1 sample > 25s (public_0340), 1 lỗi hết bước (public_0547, vẫn ghi các call đã chạy). **Chờ operator nộp**, so final v1 = 53.66 |
+| ~~7907 → 7730~~ xong 09:03 | Fold lớn: Qwen3.5 + v3 (fla) | **55.29** vs 7463 (v1) 55.79: Δ −0.49, CI90 [−4.16, 3.11], P 0.41, W/L/T 40/36/215 → v3 trung tính trên Qwen3.5 (có thêm biến fla). 7730 là mốc cho 7732/7784/7786/7912 |
 | 7908 (thay 7731) → 7732 | Fold lớn: Qwen3.5 + v3 + D4 0.15 (fla) | So với 7730. Nếu thắng (Δ > 0, P ≥ 0.8; quy tắc #128) thì nộp **final v3** bằng `submit_final.sh`, RECIPE thêm `--uninstall-prob 0.15 --ask-cf-prob 0.15 --empty-read-prob 0.15` |
 | 7774 | ~~Audit~~ **xong**: 5.815B (LLM 4.206B + ASR 1.610B) < 6B | Đã ghi STATE/README |
 | 7775 | ~~Kiểm tất định~~ **xong**: 291/291 dòng giống từng byte với 7464 | Đã ghi #55, README |
@@ -127,7 +127,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 ```
 Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md (mục 2 là bảng job và việc phải làm khi từng job xong), rồi issue #123 (sổ quy luật L1–L10) và #128 (quy tắc chọn model).
 Kiểm hàng đợi HPC (sacct/squeue cho hangdv). Với mỗi job đã xong, làm đúng cột "Khi xong thì làm" ở mục 2: so ghép cặp bằng training/compare_runs.py, ghi kết quả vào issue, cập nhật README "Tiến độ thí nghiệm", STATE và file handoff trong cùng một PR, rồi tự merge khi test qua.
-Khi final v2 (7728) xong: tải file public về outputs/public/submission_final_v2.jsonl, validate, kiểm thời gian, báo tôi nộp (so với final v1 = 53.66). Nếu Qwen3.5 + v3 + D4 0.15 (7732) thắng thì nộp final v3 bằng src/hpc/submit_final.sh.
+Final v2 đã sẵn (`outputs/public/submission_final_v2.jsonl`, 31/10 09:08); hỏi tôi điểm public sau khi nộp. Nếu Qwen3.5 + v3 + D4 0.15 (7732) thắng thì nộp final v3 bằng src/hpc/submit_final.sh.
 D5 đã bỏ; theo dõi hướng 3 (7910 → 7911 → 7912) và WiSE-FT. Không release job 7385.
 Tự chọn small/normal/large theo kích thước job; chạy check_plan trước sbatch. Theo dõi Datastore (~300GB cho cả tài khoản, đo bằng du) và tự dọn theo mục 3; không đụng thư mục của người khác.
 Trả lời tiếng Việt, ngắn.
