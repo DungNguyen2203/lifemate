@@ -23,6 +23,14 @@ class ProbeFlaTests(unittest.TestCase):  # #108
             self.assertEqual(compare(c, b, 0.05), 1)  # wrong gradients
             self.assertEqual(compare(b, b, 0.05), 1)  # fla was not actually used on either side
 
+    def test_causal_conv1d_counts_as_a_different_kernel_set(self):  # #190: fla on both sides
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = str(Path(tmp) / "a.pt"), str(Path(tmp) / "b.pt")
+            torch.save({"grads": {"w": torch.ones(4)}, "meta": {"fla": True, "causal_conv1d": True,
+                                                                "step_seconds": [1.0]}}, a)
+            save(b, {"w": torch.ones(4)}, True, 2.0)
+            self.assertEqual(compare(a, b, 0.05), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

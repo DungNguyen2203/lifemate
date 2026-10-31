@@ -39,7 +39,7 @@ def run(out: str, layers: int, tokens: int) -> None:
         torch.cuda.synchronize()
         times.append(time.perf_counter() - start)
     grads = {k: p.grad.float().cpu() for k, p in model.named_parameters() if p.grad is not None}
-    meta = {"fla": "fla" in sys.modules, "triton": triton.__version__, "torch": str(torch.__version__),
+    meta = {"fla": "fla" in sys.modules, "causal_conv1d": "causal_conv1d" in sys.modules, "triton": triton.__version__, "torch": str(torch.__version__),
             "layer_types": getattr(text, "layer_types", None), "step_seconds": times}
     torch.save({"grads": grads, "meta": meta}, out)
     print(json.dumps(meta))
@@ -53,7 +53,8 @@ def compare(a: str, b: str, tolerance: float) -> int:
         raise SystemExit("different parameter sets")
     rel = {k: ((x["grads"][k] - y["grads"][k]).norm() / (y["grads"][k].norm() + 1e-12)).item() for k in x["grads"]}
     worst = sorted(rel.items(), key=lambda kv: -kv[1])[:5]
-    ok = all(v <= tolerance for v in rel.values()) and x["meta"]["fla"] != y["meta"]["fla"]
+    kernels = lambda m: (m["fla"], m.get("causal_conv1d", False))  # #190: which optional kernels ran
+    ok = all(v <= tolerance for v in rel.values()) and kernels(x["meta"]) != kernels(y["meta"])
     print(json.dumps({"a": x["meta"], "b": y["meta"], "worst_relative_diff": worst, "tolerance": tolerance,
                       "speedup": y["meta"]["step_seconds"][-1] / x["meta"]["step_seconds"][-1], "pass": ok}))
     return 0 if ok else 1
