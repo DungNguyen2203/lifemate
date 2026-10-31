@@ -55,12 +55,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 03:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 07:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| D5 pilot: Qwen3.5-35B sinh 200 → Gemma verify (7733/7734) | đọc tay | **G0 không đạt**: 36/109 lặp câu hiện tại vào history, 5/15 audio_text giọng trợ lý → **bỏ D5** (31/10) | — | [#65](https://github.com/DungNguyen2203/lifemate/issues/65) |
 | Tất định Qwen3.5 + ASR large: dev291 thứ tự ngược (7775) vs xuôi (7464) | dev291 | **291/291 giống từng byte** | R1/R2 đạt | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
 | Audit tham số Qwen3.5 (7274) + ASR large 7244 (job 7774) | safetensors | **5.815B** (LLM 4.206B + ASR 1.610B) | dưới giới hạn <6B, LLM <5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
 | B0: v3 + ASR beam 5 | public | **49.22** | điểm public đầu tiên | [#16](https://github.com/DungNguyen2203/lifemate/issues/16) |

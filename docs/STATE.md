@@ -71,6 +71,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 31/10: operator **bỏ D5** (distill qua synth teacher; pilot 7733/7734 không đạt G0, #65). Dồn sức cho hướng 3 (lý do trước tool call, #148) và WiSE-FT (#87). Gemma đã xoá khỏi cache; 7385 chờ hủy.
 - 29/10: operator đồng ý:
   - **E1**: fold lớn hold-out 10 app (#64), base 1545, train 801 / dev 291. **Đã tạo** (`python -m lifemate.dev_split --holdout-apps <10 app> --name app_holdout10`), thay dev-unseen 5 app làm thước đo chính (§4).
   - **D1**: taxonomy synth trung lập thay `DOMAINS`, hủy P2 (#65). `runs/synth_6845` không dùng để train.
