@@ -40,7 +40,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | B0 + ASR 7121 (29/10) | B0, chỉ đổi ASR sang A2 medium (dev291 +2.38) | 49.11 |
 | B0 + ASR large 7244 (29/10) | B0, chỉ đổi ASR sang A2 large (WER 8.80%, entity-error 12.71%) | 50.93 |
 | **Final v1 (30/10)** | Qwen3 + prompt v3 + augmentation, train toàn bộ dữ liệu, ASR large | **53.66** |
-| Final v2 (31/10, job 7898→7728) | **Qwen3.5-4B** + prompt v3 + augmentation, toàn bộ 1545, ASR large; 634 dòng, validate OK; thời gian p50/p95/max 9.6 / 19.7 / 25.6s (MIG), 0 timeout, 1 sample hết bước | chờ nộp |
+| **Final v2 (31/10, job 7898→7728)** | **Qwen3.5-4B** + prompt v3 + augmentation, toàn bộ 1545, ASR large; 634 dòng, validate OK; thời gian p50/p95/max 9.6 / 19.7 / 25.6s (MIG), 0 timeout, 1 sample hết bước | **61.89** (+8.23 so final v1): cao nhất |
 
 **Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
 
@@ -56,7 +56,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 11:05**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 14:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
