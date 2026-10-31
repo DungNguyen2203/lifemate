@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 29/10/2026 tối, mốc dev291 7101, ASR A2 7121.
+> Cập nhật: 31/10/2026, điểm public final v2 61.89 (7898→7728).
 
 ## 1. Mục tiêu và hạn
 
@@ -15,7 +15,7 @@
 | Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
 |---|---|---|
 | ASR | **PhoWhisper-large** fine-tune toàn bộ, 6 epoch + SpecAugment + speed perturb (job 7244, A2 #73), beam 5. Thay 6462 ngày 29/10: public 50.93 vs 49.22 | `runs/asr_ft_7244` |
-| LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp đang train trên toàn bộ dữ liệu: job 7727 → public 7728. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`) | `runs/planner_7727/merged` |
+| LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp **final v2** train trên toàn bộ dữ liệu: job 7898 (train lại có FLA, vì 7727 timeout) → public 7728, `outputs/public/submission_final_v2.jsonl` (SHA256 `156f61ea…`), public **61.89**. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`, 53.66) | `runs/planner_7898/merged` (`runs/planner_7727` là symlink tới đây) |
 
 Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 7244 1,609,692,160), đếm từ safetensors bởi `model_audit` (job 7774, 31/10; giới hạn <6B, LLM <5B: đạt). Còn dư 0.18B. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
 
@@ -28,7 +28,8 @@ Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 724
 | **Điểm public thật** — A1 (6769 + augmentation, job 7007), code R1–R6 + R5 | **48.55** (−0.67 so với B0, +0.11 so với 6769) | job 7039, #16 |
 | **Điểm public thật** — B0 + ASR A2 medium 7121 | **49.11** (−0.11 so B0; 265/634 mẫu đổi đầu ra) | job 7288, #16 |
 | **Điểm public thật** — B0 + **ASR A2 large 7244** | **50.93** (+1.71 so B0): cao nhất; p50/max 7.1/18.1s/mẫu trên MIG | job 7346, #16 |
-| **Điểm public thật** — **final v1**: Qwen3 + prompt v3 + augmentation, toàn bộ 1545 bản ghi, ASR large | **53.66** (+2.73 so B0 + ASR large): cao nhất | job 7449→7450, #126 |
+| **Điểm public thật** — **final v1**: Qwen3 + prompt v3 + augmentation, toàn bộ 1545 bản ghi, ASR large | **53.66** (+2.73 so B0 + ASR large) | job 7449→7450, #126 |
+| **Điểm public thật** — **final v2**: Qwen3.5-4B + LoRA, prompt v3, augmentation A1, toàn bộ 1545 bản ghi, ASR large 7244 | **61.89** (+8.23 so final v1): cao nhất. 634 mẫu, 0 timeout, 1 lỗi (`public_0547` chạm giới hạn bước planner, giữ call partial), VRAM đỉnh 13.65 GiB | job 7898→7728, #126 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
@@ -71,6 +72,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 31/10: **final v2** (Qwen3.5 + v3, 7898→7728) đạt public **61.89**, thành bản nộp chính; final v1 (53.66) là dự phòng.
 - 31/10: operator **bỏ D5** (distill qua synth teacher; pilot 7733/7734 không đạt G0, #65). Dồn sức cho hướng 3 (lý do trước tool call, #148) và WiSE-FT (#87). Gemma đã xoá khỏi cache; 7385 đã hủy. **Chỉ mở lại D5 khi cả hướng 3 (7912 vs 7730) và WiSE-FT (7784/7786 vs 7730) đều thua.**
 - 29/10: operator đồng ý:
   - **E1**: fold lớn hold-out 10 app (#64), base 1545, train 801 / dev 291. **Đã tạo** (`python -m lifemate.dev_split --holdout-apps <10 app> --name app_holdout10`), thay dev-unseen 5 app làm thước đo chính (§4).
@@ -105,5 +107,5 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 5. ~~Mọi so sánh dùng dev291~~ → thay bằng dev-unseen (#45). dev30 quá nhỏ và lạc quan. dev-unseen 154 mẫu: sai số chuẩn khoảng ±4 điểm mỗi số.
 6. Public (49.22) thấp hơn proxy dev291 (57.86) 8.6 điểm. Lý do chính có lẽ là tool lạ: 282/634 dự đoán public gọi tool không có trong train. Dev291 không đo được phần này; dùng dev-unseen (app-holdout) để đo.
 7. **dev291 không dự đoán public**: 6769 hơn B0 5.66 trên dev291 nhưng public 48.44 so với 49.22. Chọn model theo dev291 có thể sai; từ giờ mọi ứng viên cần đo cả dev-unseen hoặc public trước khi chốt.
-8. **Public ~49 không nhúc nhích** qua 4 bài nộp (lr, augmentation, ASR tốt hơn): 48.44–49.22. Trần planner với tool lạ khi ASR hoàn hảo (oracle fold lớn 7241) ≈ 51 → nút thắt public là planner trên tool lạ, không phải ASR.
+8. **Public ~49 không nhúc nhích** qua 4 bài nộp (lr, augmentation, ASR tốt hơn): 48.44–49.22. Trần planner với tool lạ khi ASR hoàn hảo (oracle fold lớn 7241) ≈ 51 → nút thắt public là planner trên tool lạ, không phải ASR. **31/10: đã vượt** — đổi base sang Qwen3.5 (final v2) đưa public lên 61.89 (final v1 Qwen3: 53.66), khớp với hướng fold lớn (#128).
 9. **Quy luật đo (29/10):** e2e trên 291 mẫu dao động ±2–3 điểm vì planner đổi đáp án ở nhiều mẫu; public 634 mẫu dao động ±1.5. Chọn ASR theo **entity-error/WER** (hàng nghìn token, phương sai thấp), không theo e2e dev291: e2e large −2.74 nhưng public +1.82 so với medium. Thời gian max 18.1s trên MIG với ASR large: còn dư so với 30s nhưng phải đo lại trong Docker.
