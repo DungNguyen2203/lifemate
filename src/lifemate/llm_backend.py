@@ -60,8 +60,7 @@ def thinking_on(kwargs: dict) -> bool:
 
 
 ASK_TOOL = "sys.ask_missing_info"
-CALL_LEAD = "<tool_call>
-"
+CALL_LEAD = "<tool_call>\n"
 NAME_PREFIXES = ('{"name": "', '{"name":"', "<function=")  # JSON target format and Qwen3.5 XML
 
 
