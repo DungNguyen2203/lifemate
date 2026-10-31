@@ -116,7 +116,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 ### Việc của DungTruong1610 (v2.1, đọc 31/10 14:00)
 
 - #171 snap query (7950): 291/291 giống 7942, 0 lần kích hoạt → bỏ.
-- #172 ask bias: bias cũ không kích hoạt ở XML (sửa PR #179); +1 (7978) nửa A 43.98 vs 45.65 (P 0.12) → bỏ đề xuất 5.
+- #172 ask bias: bias cũ không kích hoạt ở XML (sửa PR #179); +1 (7978) nửa A 43.98 vs 45.65 (P 0.12) → bỏ đề xuất 5; 7979/7980 đã hủy. **Lưu ý:** 7978 chạy normal 2g còn mốc 7942 chạy small 1g → so lại 7978 với 7989 (cùng lát) lọc nửa A khi 7989 xong; kết luận chỉ đổi nếu Δ cùng lát > 0 với P ≥ 0.8 (ask: hỏi 10, đúng 4, thừa 6 nên khó đảo chiều).
 - #173 DPO cross-fit: 7958 xong → 7961 dpo-pairs đang chạy → planner_dpo → e2e.
 - #174 Hammer mask 0.3/0.5: 7960 đang train → e2e 7962/7963.
 - #177 think0 (PR #178, `think_max_step`, pack lại ~3×): 7972 → 7973 sau 7912; script `lifemate177/submit_think0_final.sh` chạy khi 7912 thắng 7730.
@@ -124,7 +124,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 
 ## 5. Việc còn lại
 
-1. Nộp final v2 (Qwen3.5). D4 thua trên Qwen3.5 (7732) → không có final v3 từ D4. Code HPC (`src/`, không phải git) chưa đồng bộ #165 (rail x-ref, parser tiền/elapsed): giữ nguyên tới khi 7912 xong để phép so không lẫn biến, rồi đồng bộ và public_run lại adapter 7898 để đo #165.
+1. ~~Nộp final v2~~ xong: public **61.89** (bản nộp chính). D4 thua trên Qwen3.5 (7732) → không có final v3 từ D4. #165 đã đo bằng 7942 (= 7730, 291/291) → trung tính, **không cần** public_run lại adapter 7898. Code HPC `lifemate/src` (không phải git) vẫn chưa đồng bộ main: giữ nguyên tới khi 7912 xong để phép so không lẫn biến, rồi đồng bộ (cho Docker).
 2. WiSE-FT thua (7784/7786). Nếu 7912 cũng thua 7730 → mở lại D5 theo quy tắc operator. Distillation D5 đã bỏ (31/10). Tập trung hướng 3 (#148: 7910 → 7911 → 7912) và WiSE-FT (#87: 7783–7786). **Operator: chỉ mở lại D5 khi cả hai đều thua 7730** → khi đó pilot lại 200 bằng prompt đã sửa (#154/#155), tải lại Gemma verify (revision cũ), qua G0 mới re-skin.
 3. Bản Docker #1 (hạn 11/11 theo 2910):
    - build image với Qwen3.5 + ASR large;
