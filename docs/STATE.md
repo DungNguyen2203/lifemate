@@ -74,6 +74,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 - 31/10 15:02: **hướng 3 thắng trên fold** (#148, quy tắc #128): Qwen3.5 + v3 + nghĩ ở bước 0 (lý do teacher Qwen3.5-35B-A3B, `configs/llm-qwen35-4b-think.json`, think_budget 64) 60.63 vs 55.29 (7912 vs 7730, P 0.99), max 21.4s trên MIG 1g. Bản final think đang train trên 1545 (8007 → public 8008); final v2 vẫn là bản nộp tới khi có điểm public của bản think.
 - 31/10: **final v2** (Qwen3.5 + v3, 7898→7728) đạt public **61.89**, thành bản nộp chính; final v1 (53.66) là dự phòng.
+- 31/10 22:50: **lát GPU ảnh hưởng kết quả** (#181): cùng model 7729, normal 2g (7989) 54.96 vs small 1g (7942) 55.29, 3/291 mẫu khác. A/B phải cùng lát: job e2e trên normal so với **7989**, trên small so với 7942/7730. think0 của DungTruong1610 (7973, normal) 59.92 vs 7989: Δ +4.96, P 0.99 (#177).
 - 31/10: operator **bỏ D5** (distill qua synth teacher; pilot 7733/7734 không đạt G0, #65). Dồn sức cho hướng 3 (lý do trước tool call, #148) và WiSE-FT (#87). Gemma đã xoá khỏi cache; 7385 đã hủy. **Chỉ mở lại D5 khi cả hướng 3 (7912 vs 7730) và WiSE-FT (7784/7786 vs 7730) đều thua.**
 - 29/10: operator đồng ý:
   - **E1**: fold lớn hold-out 10 app (#64), base 1545, train 801 / dev 291. **Đã tạo** (`python -m lifemate.dev_split --holdout-apps <10 app> --name app_holdout10`), thay dev-unseen 5 app làm thước đo chính (§4).
