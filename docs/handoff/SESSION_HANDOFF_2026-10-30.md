@@ -56,12 +56,13 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | ~~7908 → 7732~~ xong 09:36 | Fold lớn: Qwen3.5 + v3 + D4 0.15 (fla) | **54.18** vs 7730 55.29: Δ −1.11, CI90 [−4.58, 2.38], P 0.30, W/L/T 37/42/212 → **D4 thua, không làm final v3** |
 | 7774 | ~~Audit~~ **xong**: 5.815B (LLM 4.206B + ASR 1.610B) < 6B | Đã ghi STATE/README |
 | 7775 | ~~Kiểm tất định~~ **xong**: 291/291 dòng giống từng byte với 7464 | Đã ghi #55, README |
-| 7776 | ASR large + context prompt (`asr_sweep_7776/rank.json`): **FAILED 31/10 03:47, OOM trên small (16GB)**; nộp lại trên normal khi có slot (`sacct -j 7776 -o SubmitLine` để lấy lệnh, đổi `-p normal --qos=mig2-35 --gres=gpu:2g.35gb:1`) | Entity-error < 12.71% thì bật `context_prompt` cho ASR (#120) |
+| ~~7776 → 7928~~ xong 09:58 | ASR large 7244 + context prompt (prompt5, whole-sample), nộp lại trên normal | entity-error **15.12%** / WER **17.2%** vs beam5 12.71% / 8.80% → **không bật** `context_prompt` (#120). Có thể do whole-sample (không cắt clip), chưa tách |
 | 7777 | Public: Qwen3.5 bản fold lớn (7274, chỉ train 801) + ASR large | Không phải bản nộp chính; dùng để kiểm tham khảo Qwen3.5 trên public nếu operator muốn |
 | 7098, 7234 | A/B phụ: chặn token lặp (#53), NO_RAILS (#56) | **Đang hold** (31/10 00:45) cùng 7777 để nhường slot; release (`scontrol release 7098 7234 7777`) khi hàng đợi rảnh. Xong thì ghi kết quả vào issue |
 | ~~7733 → 7734~~ xong 31/10 03:27 | D5 pilot: Qwen3.5-35B-A3B sinh 200 → Gemma verify 109 (54.5%) | **G0 KHÔNG ĐẠT** (#65): 36/109 lặp câu hiện tại vào history, 5/15 audio_text giọng trợ lý. **Operator chọn bỏ D5 (31/10 07:20)**, dồn sức cho hướng 3 và WiSE-FT. Đã xoá Gemma khỏi HF cache (22GB; blobs chung không còn mồ côi) |
-| 7783 → 7784, 7785 → 7786 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (Qwen3.5 + v3, fold lớn) → e2e (#87) | So ghép cặp với 7730 (α=1). Thắng (P ≥ 0.8) thì bản cuối merge bằng `wise_ft.py --alpha <best>` trên adapter của 7727 (`src/hpc/wise_ft.sbatch`, `LLM_BASE_CONFIG=configs/llm-qwen35-4b.json`), rồi public_run với `LLM_RUN=runs/wise_<job>` |
+| ~~7783 → 7784, 7785 → 7786~~ xong 10:08 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (#87) | α 0.6 **54.87** (Δ −0.43, P 0.40, W/L 29/29); α 0.8 **54.42** (Δ −0.87, P 0.24, W/L 16/19) vs 7730 55.29 → **WiSE-FT thua** |
 | 7910 → 7911 → 7912 | Hướng 3 (#148): sinh lại lý do (parser #160; gate đạt: 29/30, p99 45 token) → train fold Qwen3.5 + v3 + think (`--rationale-max-step 0`, fla) → e2e fold, config think, không ASR_CACHE | `compare_runs.py --a runs/e2e_7730/eval.json --b runs/e2e_7912/eval.json`; thắng (P ≥ 0.8) **và** `timing.json` max ≤ 25s thì final = recipe final v2 + `--config configs/llm-qwen35-4b-think.json --rationales ../runs/synth_7910/rationales.json --rationale-max-step 0`, public_run với `LLM_BASE_CONFIG=src/configs/llm-qwen35-4b-think.json`. Bản 7895 cũ bỏ |
+| 7942 | Đo code main mới (#165 rail x-ref/parser + #168 tắt mặc định) | Cây riêng `/datastore/hangdv/lifemate165` (src = `git archive` main 3969a56, còn lại symlink sang `lifemate/`) để không đổi code của 7912. e2e fold model 7729, không ASR_CACHE. `compare_runs.py --a runs/e2e_7730/eval.json --b runs/e2e_7942/eval.json`; thắng (P ≥ 0.8) thì public_run adapter 7898 bằng cây mới (final v2b), sau 7912 thì đồng bộ `lifemate/src` |
 | 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên large | **Đã hủy** (operator, 31/10) |
 
 **Lệnh bản gộp cuối** (chạy từ `/datastore/hangdv/lifemate`, chỉ sbatch nên chạy trên login được):
@@ -114,7 +115,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 ## 5. Việc còn lại
 
 1. Nộp final v2 (Qwen3.5). D4 thua trên Qwen3.5 (7732) → không có final v3 từ D4. Code HPC (`src/`, không phải git) chưa đồng bộ #165 (rail x-ref, parser tiền/elapsed): giữ nguyên tới khi 7912 xong để phép so không lẫn biến, rồi đồng bộ và public_run lại adapter 7898 để đo #165.
-2. Distillation D5 đã bỏ (31/10). Tập trung hướng 3 (#148: 7910 → 7911 → 7912) và WiSE-FT (#87: 7783–7786). **Operator: chỉ mở lại D5 khi cả hai đều thua 7730** → khi đó pilot lại 200 bằng prompt đã sửa (#154/#155), tải lại Gemma verify (revision cũ), qua G0 mới re-skin.
+2. WiSE-FT thua (7784/7786). Nếu 7912 cũng thua 7730 → mở lại D5 theo quy tắc operator. Distillation D5 đã bỏ (31/10). Tập trung hướng 3 (#148: 7910 → 7911 → 7912) và WiSE-FT (#87: 7783–7786). **Operator: chỉ mở lại D5 khi cả hai đều thua 7730** → khi đó pilot lại 200 bằng prompt đã sửa (#154/#155), tải lại Gemma verify (revision cũ), qua G0 mới re-skin.
 3. Bản Docker #1 (hạn 11/11 theo 2910):
    - build image với Qwen3.5 + ASR large;
    - chạy offline đủ 634 mẫu;
