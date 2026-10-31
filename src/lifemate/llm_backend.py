@@ -59,38 +59,43 @@ def thinking_on(kwargs: dict) -> bool:
     return kwargs.get("enable_thinking") is not False
 
 
-NAME_SLOTS = ('"name": "', '"name":"', "<function=")
+ASK_TOOL = "sys.ask_missing_info"
+CALL_LEAD = "<tool_call>\n"
+NAME_PREFIXES = ('{"name": "', '{"name":"', "<function=")  # JSON target format and Qwen3.5 XML
 
 
-def at_name_slot(text: str) -> bool:
-    """The model is about to write a tool name (JSON `"name": "` or Qwen3.5 XML `<function=`)."""
-    return text.endswith(NAME_SLOTS)
+def ask_slots(tokenizer) -> dict[str, int]:
+    """v2.1 #5: {end of the generated text -> token id that starts the ask tool's name there}. Found with the
+    real tokenizer because BPE merges differ per slot: Qwen3.5 encodes `<function=sys.ask...` as `<`,
+    `function`, `=sys`, so the slot is `<function` and the token `=sys` (#172: with the literal `<function=`
+    slot and the bare `sys` token the bias never fired, 7951/7952 were byte-identical to the baseline)."""
+    slots = {}
+    for prefix in NAME_PREFIXES:
+        lead = tokenizer(CALL_LEAD + prefix, add_special_tokens=False).input_ids
+        full = tokenizer(CALL_LEAD + prefix + ASK_TOOL, add_special_tokens=False).input_ids
+        k = next((i for i, (a, b) in enumerate(zip(lead, full)) if a != b), len(lead))
+        slot = tokenizer.decode(full[:k], skip_special_tokens=False)[len(CALL_LEAD):]
+        slots[slot] = full[k]
+    return slots
 
 
 class AskBias:
-    """v2.1 #5: add `bias` to the logits of the first token(s) of `sys.ask_missing_info` exactly where
-    a tool name starts. bias > 0 asks more, < 0 asks less (on the large fold the model over-asks, on
-    dev291/public it under-asks, L3). Deterministic; bias 0 is never installed."""
+    """v2.1 #5: add `bias` to the logit of the token that starts `sys.ask_missing_info`, exactly where a
+    tool name starts (`ask_slots`). bias > 0 asks more, < 0 asks less. On the large fold Qwen3.5 under-asks
+    (half A: gold 11 asks, model 5; #172). Deterministic; bias 0 is never installed."""
 
-    def __init__(self, prompt_len: int, bias: float, token_ids: list[int], decode, window: int = 8):
-        self.prompt_len, self.bias, self.token_ids, self.decode, self.window = prompt_len, bias, token_ids, decode, window
+    def __init__(self, prompt_len: int, bias: float, slots: dict[str, int], decode, window: int = 8):
+        self.prompt_len, self.bias, self.slots, self.decode, self.window = prompt_len, bias, slots, decode, window
 
     def __call__(self, input_ids, scores):
         generated = input_ids[0, self.prompt_len:]
-        if len(generated) and at_name_slot(self.decode(generated[-self.window:])):
-            for token_id in self.token_ids:
-                scores[0, token_id] = scores[0, token_id] + self.bias
+        if len(generated):
+            text = self.decode(generated[-self.window:])
+            for slot, token_id in self.slots.items():
+                if text.endswith(slot):
+                    scores[0, token_id] = scores[0, token_id] + self.bias
+                    break
         return scores
-
-
-def ask_token_ids(tokenizer) -> list[int]:
-    """First token of the ask tool name as it follows a name slot (with and without a leading space)."""
-    ids = set()
-    for text in ("sys.ask_missing_info", " sys.ask_missing_info"):
-        encoded = tokenizer(text, add_special_tokens=False).input_ids
-        if encoded:
-            ids.add(encoded[0])
-    return sorted(ids)
 
 
 def stop_token_ids(tokenizer, configured) -> list[int]:
@@ -187,7 +192,7 @@ class LocalLLM:
             processors.append(ThinkBudget(prompt_len, self.think_budget,
                                           self.tokenizer.convert_tokens_to_ids("</think>")))
         if self.ask_bias:
-            processors.append(AskBias(prompt_len, self.ask_bias, ask_token_ids(self.tokenizer),
+            processors.append(AskBias(prompt_len, self.ask_bias, ask_slots(self.tokenizer),
                                       lambda ids: self.tokenizer.decode(ids, skip_special_tokens=False)))
         return processors
 

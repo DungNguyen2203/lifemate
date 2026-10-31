@@ -145,12 +145,28 @@ if __name__ == "__main__":
 
 
 class AskBiasTests(unittest.TestCase):  # v2.1 #5
-    def test_name_slot_detection(self):
-        from lifemate.llm_backend import at_name_slot
-        self.assertTrue(at_name_slot('<tool_call>\n{"name": "'))
-        self.assertTrue(at_name_slot("<tool_call>\n<function="))
-        self.assertFalse(at_name_slot('{"name": "sys'))
-        self.assertFalse(at_name_slot('"arguments": {"'))
+    class MergingTok:
+        """Greedy longest-match 'BPE' that, like Qwen3.5, merges '=' with 'sys' but keeps '"' apart (#172)."""
+        VOCAB = ["<tool_call>", "\n", "<", "function", "=sys", "=", '{"', "name", '":', ' "', '"', "sys",
+                 ".ask_missing_info", " "]
+
+        def __call__(self, text, add_special_tokens=False):
+            ids, i = [], 0
+            while i < len(text):
+                piece = max((v for v in self.VOCAB if text.startswith(v, i)), key=len)
+                ids.append(self.VOCAB.index(piece))
+                i += len(piece)
+            return type("Enc", (), {"input_ids": ids})()
+
+        def decode(self, ids, skip_special_tokens=False):
+            return "".join(self.VOCAB[i] for i in ids)
+
+    def test_slots_follow_the_tokenizer_merges(self):
+        from lifemate.llm_backend import ask_slots
+        tok = self.MergingTok()
+        slots = ask_slots(tok)
+        self.assertEqual(slots, {'{"name": "': tok.VOCAB.index("sys"), '{"name":"': tok.VOCAB.index("sys"),
+                                 "<function": tok.VOCAB.index("=sys")})  # not '<function=' + 'sys'
 
     def test_bias_only_at_the_name_slot(self):
         from lifemate.llm_backend import AskBias
@@ -168,5 +184,5 @@ class AskBiasTests(unittest.TestCase):  # v2.1 #5
         texts = {"slot": '{"name": "', "other": '"query": "'}
         for state, expected in (("slot", 2.5), ("other", 0.0)):
             scores = Grid()
-            AskBias(1, 2.5, [7], lambda ids: texts[state])(Ids([[0, 1, 2]]), scores)
+            AskBias(1, 2.5, {'{"name": "': 7}, lambda ids: texts[state])(Ids([[0, 1, 2]]), scores)
             self.assertEqual(scores[0, 7], expected)
