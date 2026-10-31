@@ -57,6 +57,28 @@ class MaskTests(unittest.TestCase):  # v2.1 #3 (Hammer function masking)
         self.assertTrue(set(ask["arguments"]["params"]) <= set(target["parameters"]["properties"]))
         self.assertEqual(sorted(set_call["arguments"].values()), ["bếp", "k"])  # values never change
 
+    def test_param_descriptions_and_x_ref_follow_the_new_names(self):
+        # 31/10 audit: 78 catalog param descriptions say "lấy từ <app.tool>" and 68 params carry an x-ref; both kept
+        # the original names, so a renamed record pointed at a tool that does not exist and a masked one leaked it.
+        data = catalog()
+        lamp_set = data["apps"][0]["tools"][1]
+        lamp_set["parameters"]["properties"]["id"]["description"] = "ID đèn, lấy từ lamp.list"
+        lamp_set["parameters"]["properties"]["ids"] = {"type": "array", "items": {"type": "string", "x-ref": "lamp.devices"}}
+        tools = tools_for_sample(data, record()["context"])
+        for mask in (False, True):
+            _, new = rename_record(record(), tools, random.Random(5), mask=mask)
+            text = json.dumps([t for t in new if t["name"] != "sys.ask_missing_info"], ensure_ascii=False)
+            self.assertNotIn("lamp.list", text, mask)
+            self.assertNotIn('"lamp.devices"', text, mask)
+            setter = next(t for t in new if "x-ref" in json.dumps(t))
+            app = setter["name"].split(".")[0]
+            props = setter["parameters"]["properties"]
+            ref = next(v for v in props.values() if "x-ref" in v)
+            self.assertEqual(ref["x-ref"], f"{app}.devices")  # collection kept: it must match result keys / returns
+            self.assertEqual(next(v for v in props.values() if "items" in v)["items"]["x-ref"], f"{app}.devices")
+            listing = next(t for t in new if t["kind"] == "read" and t["name"].startswith(app + "."))
+            self.assertIn(listing["name"], ref["description"])
+
     def test_mask_prob_in_augment(self):
         _, tools = augment_record(record(), tools_for_sample(catalog(), record()["context"]), random.Random(0),
                                   AugmentConfig(mask_prob=1.0))

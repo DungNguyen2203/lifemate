@@ -119,14 +119,36 @@ def _param_map(tool: dict, rng: random.Random | None = None) -> dict:
     return mapping
 
 
-def _rename_schema(tool: dict, new_name: str, params: dict, tool_map: dict) -> dict:
+def _renamed_ref(ref, app_map: dict):
+    """x-ref "app.collection" -> new app, same collection: the collection must still match the result keys
+    and the read tool's `returns`, so it is never renamed or masked (31/10 audit)."""
+    if not isinstance(ref, str) or "." not in ref:
+        return ref
+    app, collection = ref.split(".", 1)
+    return f"{app_map.get(app, app)}.{collection}"
+
+
+def _rename_schema(tool: dict, new_name: str, params: dict, tool_map: dict, app_map: dict | None = None) -> dict:
     tool = copy.deepcopy(tool)
     tool["name"] = new_name
     tool["app"] = _app(new_name)
     renames = {**tool_map, **{k: v for k, v in params.items() if "_" in k}}  # one-word params stay in prose
-    for old, new in sorted(renames.items(), key=lambda kv: -len(kv[0])):
-        tool["description"] = re.sub(rf"(?<![\w.]){re.escape(old)}(?![\w])", new, tool.get("description", ""))
+    ordered = sorted(renames.items(), key=lambda kv: -len(kv[0]))
+
+    def rewrite(text: str) -> str:
+        for old, new in ordered:
+            text = re.sub(rf"(?<![\w.]){re.escape(old)}(?![\w])", new, text)
+        return text
+
+    tool["description"] = rewrite(tool.get("description", ""))
     spec = tool.get("parameters") or {}
+    for prop in (spec.get("properties") or {}).values():  # "ID ..., lấy từ <app.tool>" and x-ref (31/10 audit)
+        for node in (prop, prop.get("items")):
+            if isinstance(node, dict):
+                if isinstance(node.get("description"), str):
+                    node["description"] = rewrite(node["description"])
+                if "x-ref" in node:
+                    node["x-ref"] = _renamed_ref(node["x-ref"], app_map or {})
     if spec.get("properties"):
         spec["properties"] = {params.get(k, k): v for k, v in spec["properties"].items()}
     if spec.get("required"):
@@ -157,8 +179,8 @@ def rename_record(item: dict, tools: list[dict], rng: random.Random, mask: bool 
     parameter names become random strings, so only descriptions and "ID from tool X" carry meaning."""
     app_map, tool_map = _name_maps(tools, rng, mask)
     param_maps = {t["name"]: _param_map(t, rng if mask else None) for t in tools if t["name"] != SYSTEM_TOOL}
-    new_tools = [t if t["name"] == SYSTEM_TOOL else _rename_schema(t, tool_map[t["name"]], param_maps[t["name"]], tool_map)
-                 for t in tools]
+    new_tools = [t if t["name"] == SYSTEM_TOOL else
+                 _rename_schema(t, tool_map[t["name"]], param_maps[t["name"]], tool_map, app_map) for t in tools]
     item = copy.deepcopy(item)
     item["context"]["installed_apps"] = {
         app_map.get(app, app): {**entry, "tools": [tool_map.get(n, n) for n in entry["tools"]]}
