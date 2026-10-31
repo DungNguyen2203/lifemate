@@ -56,12 +56,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 09:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 10:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| WiSE-FT α 0.6 / 0.8 trên adapter 7729 (7784 / 7786) vs α 1 (7730) | fold dev291 | 54.87 / 54.42 vs 55.29; P 0.40 / 0.24 | **WiSE-FT thua** | [#87](https://github.com/DungNguyen2203/lifemate/issues/87) |
+| ASR large + context prompt (7928) | ASR dev291 | entity-error 15.12%, WER 17.2% | kém beam5 (12.71% / 8.80%) → không bật | [#120](https://github.com/DungNguyen2203/lifemate/issues/120) |
 | Qwen3.5 + v3 + D4 0.15 vs Qwen3.5 + v3 (7732 vs 7730, fold lớn) | fold dev291 | 54.18 vs 55.29, Δ −1.11, CI90 [−4.58, 2.38], P 0.30 | **D4 thua** → không làm final v3 | [#104](https://github.com/DungNguyen2203/lifemate/issues/104) |
 | Qwen3.5 + v3 vs Qwen3.5 + v1 (7730 vs 7463, fold lớn, fla) | fold dev291 | 55.29 vs 55.79, Δ −0.49, CI90 [−4.16, 3.11], P 0.41 | v3 không thêm điểm trên Qwen3.5 (nhiễu) | [#104](https://github.com/DungNguyen2203/lifemate/issues/104) |
 | D5 pilot: Qwen3.5-35B sinh 200 → Gemma verify (7733/7734) | đọc tay | **G0 không đạt**: 36/109 lặp câu hiện tại vào history, 5/15 audio_text giọng trợ lý → **bỏ D5** (31/10) | — | [#65](https://github.com/DungNguyen2203/lifemate/issues/65) |
