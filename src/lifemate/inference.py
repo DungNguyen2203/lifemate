@@ -23,6 +23,8 @@ class InferenceConfig:
     rails: bool = False
     # v2.1 #4: snap a read tool's `query` to the user's own words (llm config key `snap_queries`)
     snap_queries: bool = False
+    # R1 (31/10 audit): arg_normalizer.snap_values names to enable (llm config key `value_snaps`, a list)
+    value_snaps: tuple = ()  # sorted names; a tuple so the run fingerprint stays JSON
 
     def __post_init__(self):
         if (not isinstance(self.max_steps, int) or isinstance(self.max_steps, bool) or self.max_steps <= 0
@@ -86,7 +88,7 @@ def infer_one(sample, catalog, transcriber, planner, factory, config: InferenceC
     try:
         result["row"] = run_sample(sample, catalog, recorder, recorder, holding_factory,
                                    max_steps=config.max_steps, budget_seconds=config.budget_seconds,
-                                   soft_reserve_seconds=config.soft_reserve_seconds, rails=config.rails, snap_queries=config.snap_queries,
+                                   soft_reserve_seconds=config.soft_reserve_seconds, rails=config.rails, snap_queries=config.snap_queries, value_snaps=config.value_snaps,
                                    events=events)
         result["status"] = "ok"
     except TimeoutError as exc:

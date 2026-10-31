@@ -35,6 +35,8 @@ l = json.load(open(os.environ.get("LLM_BASE_CONFIG", "src/configs/container/llm.
 l.update(repo=llm_run + "/merged", prompt_version=version)
 if os.environ.get("SNAP") == "1":  # v2.1 #4: query snapping
     l["snap_queries"] = True
+if os.environ.get("SNAPS"):  # R1 (31/10 audit): e.g. SNAPS=date,minutes,free_text,email
+    l["value_snaps"] = os.environ["SNAPS"].split(",")
 if os.environ.get("ASK_BIAS"):  # v2.1 #5: logit bias on starting an ask (tune on fold half 1, gate on half 2)
     l["ask_bias"] = float(os.environ["ASK_BIAS"])
 json.dump(l, open(out + "/llm.json", "w"), indent=1)

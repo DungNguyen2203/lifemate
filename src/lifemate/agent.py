@@ -8,7 +8,7 @@ import math
 import time
 from typing import Callable
 
-from .arg_normalizer import normalize_arguments, snap_query
+from .arg_normalizer import normalize_arguments, snap_query, snap_values
 from .catalog import SYSTEM_TOOL, tools_for_sample
 from .contracts import EnvironmentFactory, Observation, Planner, Request, Sample, ToolCall, Transcriber
 
@@ -83,7 +83,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
                env_factory: EnvironmentFactory, *, max_steps: int = 8,
                budget_seconds: float = 30.0, clock: Callable[[], float] = time.monotonic,
                soft_reserve_seconds: float = 0.0, normalize_args: bool = True, rails: bool = False,
-               snap_queries: bool = False,
+               snap_queries: bool = False, value_snaps=(),
                events: list | None = None) -> dict:
     """One environment, ordered observations, SDK-owned output.
 
@@ -145,6 +145,13 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
                 if snapped != arguments:
                     events.append("query_snapped")
                     arguments = snapped
+            if value_snaps:  # R1 (31/10 audit): dates, interval minutes, folded free text, spoken emails
+                arguments, fired = snap_values(
+                    allowed[call.name], arguments, utterance=request.text,
+                    texts=[t["text"] for t in reversed(request.history) if t.get("role") == "user" and t.get("text")],
+                    sources=_id_sources(request, observations), current_time=sample.context.get("current_time"),
+                    enabled=value_snaps)
+                events.extend(fired)
             if arguments != call.arguments:
                 events.append("normalized")
                 call = ToolCall(call.name, arguments)
