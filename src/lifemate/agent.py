@@ -152,7 +152,8 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
         if key in rejected:
             events.append("repeated_rejection_stop")
             break
-        overridden = key in vetoed  # the model insisted after the rail's feedback: let the SDK decide
+        # the model insisted after the rail's feedback: let the SDK decide, unless the SDK already answered done=false
+        overridden = key in vetoed and key not in done_false
         if key in reads:
             events.append("cached_read")
             observations.append(Observation(call, copy.deepcopy(reads[key]), True))

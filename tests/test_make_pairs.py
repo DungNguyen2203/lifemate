@@ -6,7 +6,7 @@ from lifemate.context_builder import ContextBudgetError
 from training.make_pairs import build_pairs, hard_negatives, seen_ids
 from training.prepare_planner_data import _target
 from training.rewards import exact_reward, group_variance_share
-from training.train_dpo import dpo_rows
+from training.train_dpo import dpo_loss_kwargs, dpo_rows
 
 
 def chat_tool(name, props, required=(), kind_xref=None):
@@ -82,6 +82,17 @@ class GrpoRewardTests(unittest.TestCase):  # v2.1 #2
     def test_group_variance_share(self):
         self.assertEqual(group_variance_share([1, 1, 0, 1, 0, 0, 0, 0], 4), 0.5)
         self.assertEqual(group_variance_share([], 4), 0.0)
+
+
+class DpoLossKwargsTests(unittest.TestCase):  # 31/10 audit: rpo_alpha is not a DPOConfig field in TRL 1.x
+    def test_rpo_maps_to_the_fields_the_installed_trl_has(self):
+        new = {"loss_type", "loss_weights", "beta"}
+        self.assertEqual(dpo_loss_kwargs(new, 1.0), {"loss_type": ["sigmoid", "sft"], "loss_weights": [1.0, 1.0]})
+        self.assertEqual(dpo_loss_kwargs(new, 0.0), {"loss_type": ["sigmoid"]})
+        self.assertEqual(dpo_loss_kwargs({"rpo_alpha", "beta"}, 0.5), {"rpo_alpha": 0.5})
+        self.assertEqual(dpo_loss_kwargs({"rpo_alpha", "beta"}, 0.0), {"rpo_alpha": None})
+        with self.assertRaises(ValueError):
+            dpo_loss_kwargs({"beta"}, 1.0)
 
 
 if __name__ == "__main__":

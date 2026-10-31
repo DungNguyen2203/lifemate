@@ -247,6 +247,13 @@ class RailTests(unittest.TestCase):
         self.assertIn("rail_override", events)
         self.assertNotIn("repeated_rejection_stop", events)
 
+    def test_override_never_resends_a_write_answered_done_false(self):
+        # 31/10 audit: veto -> override -> SDK says done=false -> the same call was "overridden" again and re-sent
+        result, _, events = self.rails([ToolCall("lamp.set", {"id": "ghost"})] * 4 + [None])
+        self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "ghost"}}])
+        self.assertIn("rail_override", events)
+        self.assertIn("repeated_rejection_stop", events)
+
     def test_rails_off_by_default(self):
         result = self.run_agent(SequencePlanner([ToolCall("lamp.set", {"id": "ghost"}), None]))
         self.assertEqual(len(result["tool_calls"]), 1)

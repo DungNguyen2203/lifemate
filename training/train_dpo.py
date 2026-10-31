@@ -45,6 +45,18 @@ def dpo_rows(pairs: list[dict], render, *, max_prompt_tokens: int, sources: set[
     return rows, counts
 
 
+def dpo_loss_kwargs(fields: set[str], rpo_alpha: float) -> dict:
+    """DPO + `rpo_alpha` x chosen NLL (RPO) in the installed TRL's terms (31/10 audit): TRL 0.x had
+    DPOConfig.rpo_alpha; 1.x dropped it for loss_type=[...] + loss_weights=[...] where 'sft' is the masked
+    mean NLL of the chosen completion, i.e. the same objective."""
+    if "rpo_alpha" in fields:
+        return {"rpo_alpha": rpo_alpha or None}
+    if "loss_weights" in fields:
+        return ({"loss_type": ["sigmoid", "sft"], "loss_weights": [1.0, float(rpo_alpha)]} if rpo_alpha
+                else {"loss_type": ["sigmoid"]})
+    raise ValueError("this TRL's DPOConfig has neither rpo_alpha nor loss_weights")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/train_dpo.py")
     parser.add_argument("--pairs", type=Path, nargs="+", required=True, help="make_pairs.py outputs (both cross-fit halves)")
@@ -61,11 +73,16 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=20261031)
     args = parser.parse_args(argv)
 
+    import dataclasses
+
     import torch
+    import trl
     from datasets import Dataset
     from peft import LoraConfig
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from trl import DPOConfig, DPOTrainer
+
+    loss_kwargs = dpo_loss_kwargs({f.name for f in dataclasses.fields(DPOConfig)}, args.rpo_alpha)  # fail before loading
 
     from train_planner import LORA_TARGETS
 
@@ -76,12 +93,14 @@ def main(argv=None) -> int:
     render = lambda messages, tools: render_prompt(messages, tools, tokenizer, template_kwargs=config.get("chat_template_kwargs"))
     rows, counts = dpo_rows(pairs, render, max_prompt_tokens=args.max_prompt_tokens,
                             sources={s for s in args.sources.split(",") if s} or None, seed=args.seed)
-    print(json.dumps(counts))
+    print(json.dumps({**counts, "trl": trl.__version__, "loss": loss_kwargs}))
+    if not rows or not rows[0]["prompt"].startswith("<|im_start|>system"):  # system prompt + tools must lead the row
+        raise ValueError("no DPO rows, or a prompt that does not start with the system turn")
     model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)
     torch.backends.cuda.enable_cudnn_sdp(False)  # same as inference (LocalLLM.load)
     training_args = DPOConfig(
         output_dir=str(args.out), learning_rate=args.lr, num_train_epochs=args.epochs, beta=args.beta,
-        rpo_alpha=args.rpo_alpha or None, per_device_train_batch_size=1, gradient_accumulation_steps=args.grad_accum,
+        **loss_kwargs, per_device_train_batch_size=1, gradient_accumulation_steps=args.grad_accum,
         gradient_checkpointing=True, bf16=True, logging_steps=10, save_strategy="no", seed=args.seed, report_to=[],
         max_length=args.max_prompt_tokens + 512)
     trainer = DPOTrainer(model=model, args=training_args, train_dataset=Dataset.from_list(rows),
@@ -93,8 +112,10 @@ def main(argv=None) -> int:
     merged = trainer.model.merge_and_unload()
     merged.save_pretrained(args.out / "merged")
     tokenizer.save_pretrained(args.out / "merged")
-    (args.out / "dpo.json").write_text(json.dumps({**counts, **{k: str(v) for k, v in vars(args).items()}}, indent=1),
-                                       encoding="utf-8")
+    # sft_base: check_eval_ids follows it to the SFT run's split (a DPO run has no train_log.jsonl of its own)
+    (args.out / "dpo.json").write_text(json.dumps({**counts, **{k: str(v) for k, v in vars(args).items()},
+                                                   "sft_base": config["repo"], "trl": trl.__version__,
+                                                   "loss": loss_kwargs}, indent=1), encoding="utf-8")
     return 0
 
 
