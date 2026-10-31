@@ -96,5 +96,13 @@ class ThinkingTests(unittest.TestCase):  # #148: Qwen3.5 thinks briefly, then ca
         self.assertEqual(decode_decisions("\n</think>\n\n" + call)[0].name, "lamp.set")
 
 
+class SplitThinkingTests(unittest.TestCase):  # #177
+    def test_split_thinking_returns_the_trimmed_rationale_and_the_rest(self):
+        from lifemate.decision_decoder import split_thinking
+        self.assertEqual(split_thinking("Cần ID.\n</think>\n\n<x>"), ("Cần ID.", "\n\n<x>"))
+        self.assertEqual(split_thinking("\n</think>\n\n<x>"), ("", "\n\n<x>"))
+        self.assertEqual(split_thinking("<x>"), (None, "<x>"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,7 @@
 # Submit: SPLIT=../data/app_holdout10/split.json ARGS_A="--lr 1e-4 ..." ARGS_B="--prompt-version v3 ..." \
 #         sbatch --chdir=/datastore/$USER/lifemate --export=ALL -J <user>_<issue>_pair src/hpc/planner_pair.sbatch
 # The job fails if either run fails; the other run's output is kept.
+# Cross-fit (#173): a later --split-file inside ARGS_A/ARGS_B overrides SPLIT for that run (argparse keeps the last).
 #SBATCH --job-name=lifemate_planner_pair
 #SBATCH --account=uit
 #SBATCH --partition=normal
@@ -22,7 +23,7 @@ set -euo pipefail
   || { echo 'BLOCKED: run inside Slurm with SPLIT, ARGS_A, ARGS_B' >&2; exit 2; }
 source src/hpc/env.sh
 python -c "import peft" 2>/dev/null || pip install --no-index --no-deps wheels/peft-0.21.2-py3-none-any.whl
-export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH} PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # keep fla/Triton from env.sh (LIFEMATE_FLA_TRAIN)
 cd src
 run() {  # $1 = a|b, rest = train args
   local tag=$1; shift

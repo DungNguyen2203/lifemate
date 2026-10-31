@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from .catalog import SYSTEM_TOOL
-from .context_builder import build_messages, to_chat_tools
+from .context_builder import attach_rationales, build_messages, to_chat_tools
 from .contracts import Observation, Request, ToolCall
-from .decision_decoder import DecisionDecodeError, decode_decisions
+from .decision_decoder import DecisionDecodeError, decode_decisions, split_thinking
 
 
 class PlannerError(ValueError):
@@ -28,9 +28,16 @@ class OfflinePlanner:
     raises with the raw text for the journal. No silent decode repair.
     """
 
-    def __init__(self, llm, *, prompt_version: str = "v1", max_retries: int = 0):
+    def __init__(self, llm, *, prompt_version: str = "v1", max_retries: int = 0, think_max_step: int | None = None):
         if not isinstance(max_retries, int) or max_retries < 0:
             raise ValueError("max_retries must be a non-negative integer")
+        if think_max_step is not None and (not isinstance(think_max_step, int) or think_max_step < 0):
+            raise ValueError("think_max_step must be None or a non-negative integer")
+        # #177: with a limit, only steps <= think_max_step are rendered with enable_thinking and each step's
+        # rationale is kept as reasoning_content of its turn, so later prompts equal what training packed.
+        # None keeps the config's template kwargs for every step and drops rationales (as before).
+        self.think_max_step = think_max_step
+        self._rationales: dict[tuple, str] = {}
         self.llm = llm
         self.prompt_version, self.max_retries = prompt_version, max_retries
         self.generations = 0
@@ -49,14 +56,19 @@ class OfflinePlanner:
         self._queue = []
         if request.sample_id != self._sample:
             self._sample = request.sample_id
+            self._rationales = {}
             reset = getattr(self.llm, "reset_cache", None)
             if reset:
                 reset()
         messages = build_messages(request, observations, self.prompt_version)
         chat_tools = to_chat_tools(tools, self.prompt_version)
         offered = {tool["name"]: tool for tool in tools}
+        step, generate_kwargs = len(observations), {}
+        if self.think_max_step is not None:
+            attach_rationales(messages, [self._rationales.get((request.sample_id, i)) for i in range(step)])
+            generate_kwargs["template_kwargs"] = {"enable_thinking": step <= self.think_max_step}
         for attempt in range(self.max_retries + 1):
-            text = self.llm.generate(messages, chat_tools)
+            text = self.llm.generate(messages, chat_tools, **generate_kwargs)
             self.generations += 1
             try:
                 calls = _checked(decode_decisions(text), offered)
@@ -69,6 +81,9 @@ class OfflinePlanner:
                 self.retries += 1
                 messages = messages + [{"role": "assistant", "content": text},
                                        {"role": "user", "content": RETRY_NOTE.format(error=exc)}]
+        rationale = split_thinking(text)[0]
+        if self.think_max_step is not None and rationale:
+            self._rationales[(request.sample_id, step)] = rationale
         self._queue = calls
         return self._emit(request, observations) if calls else None
 

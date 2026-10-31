@@ -56,12 +56,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 10:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 11:05**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| Code main mới (#165 rail/parser + #168 mặc định), model 7729 (7942) vs 7730 | fold dev291 | 55.29 = 55.29, 291 hoà (1 dòng khác, cùng hash) | trung tính → không chạy lại public | [#165](https://github.com/DungNguyen2203/lifemate/pull/165) |
 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (7784 / 7786) vs α 1 (7730) | fold dev291 | 54.87 / 54.42 vs 55.29; P 0.40 / 0.24 | **WiSE-FT thua** | [#87](https://github.com/DungNguyen2203/lifemate/issues/87) |
 | ASR large + context prompt (7928) | ASR dev291 | entity-error 15.12%, WER 17.2% | kém beam5 (12.71% / 8.80%) → không bật | [#120](https://github.com/DungNguyen2203/lifemate/issues/120) |
 | Qwen3.5 + v3 + D4 0.15 vs Qwen3.5 + v3 (7732 vs 7730, fold lớn) | fold dev291 | 54.18 vs 55.29, Δ −1.11, CI90 [−4.58, 2.38], P 0.30 | **D4 thua** → không làm final v3 | [#104](https://github.com/DungNguyen2203/lifemate/issues/104) |

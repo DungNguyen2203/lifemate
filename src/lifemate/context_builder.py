@@ -186,6 +186,21 @@ def build_messages(request: Request, observations: list[Observation], prompt_ver
     return messages
 
 
+def attach_rationales(messages: list[dict], rationales: list) -> list[dict]:
+    """#177: `rationales[k]` becomes `reasoning_content` of the k-th assistant turn of this sample (the turns
+    after the last user message), so the chat template renders that step's <think> block exactly as it was
+    generated or trained and the record's steps share one prefix again. None leaves the turn without one
+    (the template renders an empty block). Earlier-turn (history) assistant messages are never touched."""
+    last_user = max(i for i, m in enumerate(messages) if m["role"] == "user")
+    turns = [m for m in messages[last_user + 1:] if m["role"] == "assistant"]
+    if len(rationales) > len(turns):
+        raise ValueError(f"{len(rationales)} rationales for {len(turns)} assistant turns of this sample")
+    for turn, text in zip(turns, rationales):
+        if text:
+            turn["reasoning_content"] = text.strip()  # the template applies |trim; keep the target identical
+    return messages
+
+
 def render_prompt(messages: list[dict], chat_tools: list[dict], tokenizer, *,
                   max_context_tokens: int = MAX_CONTEXT_TOKENS, max_new_tokens: int = 256,
                   template_kwargs: dict | None = None) -> tuple[str, int]:

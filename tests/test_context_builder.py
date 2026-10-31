@@ -185,6 +185,24 @@ class RealTokenizerTests(unittest.TestCase):
         self.assertLess(count, 16_384 - 256)
 
 
+class AttachRationalesTests(unittest.TestCase):  # #177: the think block of an earlier step stays in the prompt
+    def test_rationales_land_on_this_samples_assistant_turns_only(self):
+        from lifemate.context_builder import attach_rationales
+        history = [{"role": "user", "text": "chào"},
+                   {"role": "assistant", "text": "ok", "tool_calls": [{"name": "lamp.list", "arguments": {}}],
+                    "tool_results": [{"ok": True}]}]
+        obs = [Observation(ToolCall("lamp.list", {}), {"ok": True}, True),
+               Observation(ToolCall("lamp.set", {"id": "k"}), {"ok": True}, True)]
+        messages = attach_rationales(build_messages(request(history), obs), [" Cần ID đèn.\n", None])
+        assistants = [m for m in messages if m["role"] == "assistant"]
+        self.assertEqual(len(assistants), 3)
+        self.assertNotIn("reasoning_content", assistants[0])  # history turn, never this sample's rationale
+        self.assertEqual(assistants[1]["reasoning_content"], "Cần ID đèn.")  # trimmed like the template does
+        self.assertNotIn("reasoning_content", assistants[2])
+        with self.assertRaises(ValueError):
+            attach_rationales(build_messages(request(), obs), ["a", "b", "c"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
