@@ -103,7 +103,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 **Thước đo chọn model: fold lớn + public** ([#45](https://github.com/DungNguyen2203/lifemate/issues/45), [#64](https://github.com/DungNguyen2203/lifemate/issues/64)), vì dev291 không dự đoán public.
 
-**Baseline v2 Phase 0** ([2910_baseline-v2.md](docs/architecture/2910_baseline-v2.md)) — đã code và merge, đang đo trên HPC:
+**Baseline v2 Phase 0** ([v2_2910_baseline-v2.md](docs/architecture/v2_2910_baseline-v2.md)) — đã code và merge, đang đo trên HPC:
 
 | Mục | Thay đổi | Issue / PR | Đo |
 |---|---|---|---|

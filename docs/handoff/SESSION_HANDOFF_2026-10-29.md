@@ -5,7 +5,7 @@
 > 1. `AGENTS.md`;
 > 2. `docs/STATE.md`;
 > 3. file này;
-> 4. [`docs/architecture/2910_baseline-v2.md`](../architecture/2910_baseline-v2.md): kế hoạch gốc. Mục 6, 8.3, 8.4 là phần cần làm.
+> 4. [`docs/architecture/v2_2910_baseline-v2.md`](../architecture/v2_2910_baseline-v2.md): kế hoạch gốc. Mục 6, 8.3, 8.4 là phần cần làm.
 >
 > Không cần đọc các handoff cũ.
 
@@ -111,7 +111,7 @@ Cả nhóm chỉ được chạy **3 job cùng lúc** (AssocGrpJobsLimit). Khôn
 ## 6. Prompt cho session sau
 
 ```
-Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-29.md, rồi docs/architecture/2910_baseline-v2.md (mục 6, 8.3, 8.4).
+Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-29.md, rồi docs/architecture/v2_2910_baseline-v2.md (mục 6, 8.3, 8.4).
 Tiếp tục theo mục 1 của handoff: E1 (#64) → P0-b → track A (#66: A3, A1, A2) và track D (#65: D1, D4, D5, D2, D3).
 Theo dõi các job HPC ở mục 2. Khi A1 public (7039) xong thì tải file về cho tôi nộp.
 Trả lời tiếng Việt, ngắn. Tự merge PR khi test qua. Cập nhật README "Tiến độ thí nghiệm" mỗi khi có kết quả.

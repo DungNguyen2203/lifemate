@@ -1,6 +1,6 @@
 # Kiến trúc huấn luyện hiện tại
 
-> Cập nhật 28/10/2026, theo `main` `7bcce9e`. Cấu hình đang chọn và số đo mới nhất: [STATE.md](STATE.md). Kế hoạch các thí nghiệm tiếp theo: [training-plan.md](training-plan.md). File này mô tả **cách train đang chạy**, không ghi trạng thái job.
+> Cập nhật 28/10/2026, theo `main` `7bcce9e`. Cấu hình đang chọn và số đo mới nhất: [STATE.md](../STATE.md). Kế hoạch các thí nghiệm tiếp theo: [training-plan.md](../training-plan.md). File này mô tả **cách train đang chạy**, không ghi trạng thái job.
 
 ## 1. Tổng quan
 
