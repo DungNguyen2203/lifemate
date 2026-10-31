@@ -81,14 +81,20 @@ def _infer(args) -> dict:
     from functools import partial
 
     from .batch import Pipeline, run_batch
+    from .arg_normalizer import VALUE_SNAPS
     from .inference import InferenceConfig
     from .models import build_models, run_fingerprint
     from .runtime import ToolEnvFactory
     from .worker import ModelWorker, RemotePlanner, RemoteTranscriber
 
     soft = min(args.soft_reserve_seconds, args.budget_seconds / 2)
-    snap = bool(json.loads(Path(args.llm_config).read_text(encoding="utf-8")).get("snap_queries", False))
-    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds, snap_queries=snap,
+    llm = json.loads(Path(args.llm_config).read_text(encoding="utf-8"))
+    snaps = frozenset(llm.get("value_snaps") or ())
+    unknown = snaps - VALUE_SNAPS
+    if unknown:
+        raise ValueError(f"unknown value_snaps {sorted(unknown)}; known: {sorted(VALUE_SNAPS)}")
+    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds,
+                             snap_queries=bool(llm.get("snap_queries", False)), value_snaps=tuple(sorted(snaps)),
                              soft_reserve_seconds=soft, rails=not args.no_rails)
     for path in (args.asr_config, args.llm_config):
         json.loads(Path(path).read_text(encoding="utf-8"))

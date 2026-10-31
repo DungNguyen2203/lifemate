@@ -10,10 +10,11 @@ R5 (#82): numbers and times said in words go through `vi_itn` (L1 step 1); ambig
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from .vi_itn import parse_vi_number, resolve_vi_time
+from .vi_itn import explicit_days, find_spoken_emails, find_vi_times, interval_minutes, parse_vi_number, resolve_vi_time
 
 EMPTY = (None, "", [], {})
 _DATETIME = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*"
@@ -173,6 +174,132 @@ def snap_query(tool: dict, arguments: dict, utterance: str) -> dict:
     if span is None or best < SNAP_MIN_F1:
         return arguments
     return {**arguments, "query": " ".join(original[span[0]:span[1]])}
+
+
+VALUE_SNAPS = frozenset({"date", "minutes", "free_text", "email"})
+# "sáu giờ chiều hôm trước": the clock belongs to a day counted from another day, not from today
+_RELATIVE_DAY = re.compile(r"(?<!\w)(?:hôm|ngày|bữa)\s+(?:trước|sau|đó|ấy|nớ)(?!\w)|(?<!\w)trước\s+đó(?!\w)", re.IGNORECASE)
+_EMAIL_PARAMS = ("to", "cc", "bcc", "email")
+
+
+def _snap_dates(tool: dict, args: dict, utterance: str, current_time: str | None, events: list) -> dict:
+    """A write's ISO datetime whose clock equals a time the utterance names but whose day differs is moved
+    to that day (the v3 hint already says it; the planner still writes 7/10 for "thứ ba tuần sau" on 1/10).
+    Other datetimes of the call on the same wrong day (e.g. `end`) move with it. Only when the utterance
+    names exactly one calendar day ("mai với thứ bảy" or "chủ nhật, mười một tháng mười" -> 2 days: skip)."""
+    tz = context_timezone(current_time)
+    if tool.get("kind") != "write" or tz is None:
+        return args
+    now = datetime.fromisoformat(current_time)
+    if len(explicit_days(utterance, now)) != 1 or _RELATIVE_DAY.search(utterance):
+        return args
+    said = [t for t in find_vi_times(utterance, now) if t is not None]
+    moments = {k: _datetime(v, tz) for k, v in args.items() if isinstance(v, str)}
+    shift = None
+    for key, moment in moments.items():
+        if moment is None:
+            continue
+        same_clock = {t for t in said if (t.hour, t.minute) == (moment.hour, moment.minute)}
+        if len(same_clock) == 1:
+            target = same_clock.pop()
+            if target.date() != moment.date():
+                shift = (moment.date(), target.date() - moment.date())
+                break
+    if shift is None:
+        return args
+    wrong_day, delta = shift
+    out = dict(args)
+    for key, moment in moments.items():
+        if moment is not None and moment.date() == wrong_day:
+            out[key] = (moment + delta).isoformat(timespec="seconds")
+    events.append("date_snapped")
+    return out
+
+
+def _snap_minutes(tool: dict, args: dict, utterance: str, events: list) -> dict:
+    """A write's integer minutes-param becomes the length of the one "từ X đến Y" interval, unless the user
+    also said a number of minutes outright."""
+    props = (tool.get("parameters") or {}).get("properties") or {}
+    keys = [k for k, spec in props.items() if "minute" in k.lower() and spec.get("type") == "integer" and k in args]
+    if tool.get("kind") != "write" or len(keys) != 1 or re.search(r"\bphút\b", utterance, re.IGNORECASE):
+        return args
+    minutes = interval_minutes(utterance)
+    if minutes is None or args[keys[0]] == minutes:
+        return args
+    events.append("minutes_snapped")
+    return {**args, keys[0]: minutes}
+
+
+def _fold(text: str) -> str:
+    return re.sub(r"\s+", "", text).casefold()
+
+
+def _snap_free_text(tool: dict, args: dict, texts: list[str], sources: str, events: list) -> dict:
+    """A non-fuzzy free-text value that is not the user's words but equals exactly one span of them once
+    whitespace is removed ("Cine Việt" -> "CineViệt") takes that span. Never on case-only differences,
+    values already said or seen in a result, or date/number-like values. Diacritics stay strict."""
+    props = (tool.get("parameters") or {}).get("properties") or {}
+    out = dict(args)
+    for key, value in args.items():
+        spec = props.get(key) or {}
+        if (not isinstance(value, str) or spec.get("x-match") or spec.get("enum") or spec.get("format")
+                or spec.get("type") not in (None, "string") or re.search(r"\d", value) or " " not in value.strip()):
+            continue
+        if any(value in t for t in texts) or json.dumps(value, ensure_ascii=False) in sources:
+            continue
+        target, spans = _fold(value), set()
+        for text in texts:
+            words = _words(text)
+            for i in range(len(words)):
+                for j in range(i + 1, min(len(words), i + 5) + 1):
+                    if _fold(" ".join(words[i:j])) == target:
+                        spans.add(" ".join(words[i:j]))
+        if len(spans) == 1:
+            span = spans.pop()
+            if span.casefold() != value.casefold():
+                out[key] = span
+    if out != args:
+        events.append("text_snapped")
+    return out
+
+
+def _snap_email(tool: dict, args: dict, utterance: str, sources: str, events: list) -> dict:
+    """The one email the user spelled out replaces an address the planner made up (seen in no result)."""
+    emails = find_spoken_emails(utterance)
+    if len(emails) != 1:
+        return args
+    for key in _EMAIL_PARAMS:
+        value = args.get(key)
+        items = value if isinstance(value, list) else [value] if isinstance(value, str) else []
+        unsourced = [i for i, v in enumerate(items)
+                     if isinstance(v, str) and v != emails[0] and json.dumps(v, ensure_ascii=False) not in sources]
+        if emails[0] in items or len(unsourced) != 1:
+            continue
+        items = list(items)
+        items[unsourced[0]] = emails[0]
+        events.append("email_snapped")
+        return {**args, key: items if isinstance(value, list) else items[0]}
+    return args
+
+
+def snap_values(tool: dict, arguments: dict, *, utterance: str, texts: list[str], sources: str,
+                current_time: str | None, enabled=VALUE_SNAPS) -> tuple[dict, list[str]]:
+    """R1 (31/10 audit): deterministic repairs of argument values from the user's words only (never gold).
+    `texts` = the user's turns (latest first) for free-text spans, `sources` = JSON of executed results and
+    history calls/results (agent._id_sources). Each snap is enabled by name; events name what fired."""
+    events: list[str] = []
+    if not isinstance(arguments, dict) or not utterance:
+        return arguments, events
+    args = arguments
+    if "date" in enabled:
+        args = _snap_dates(tool, args, utterance, current_time, events)
+    if "minutes" in enabled:
+        args = _snap_minutes(tool, args, utterance, events)
+    if "free_text" in enabled:
+        args = _snap_free_text(tool, args, [utterance, *texts], sources, events)
+    if "email" in enabled:
+        args = _snap_email(tool, args, utterance, sources, events)
+    return args, events
 
 
 def normalize_arguments(tool: dict, arguments: dict, current_time: str | None = None) -> dict:

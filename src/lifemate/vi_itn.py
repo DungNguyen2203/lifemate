@@ -350,3 +350,132 @@ def resolve_vi_time(text: str, now: datetime) -> datetime | None:
     """The one time the text names, or None when there is none, several, or it is ambiguous."""
     times = find_vi_times(text, now)
     return times[0] if len(times) == 1 and times[0] is not None else None
+
+
+# R1 value snaps (31/10 audit). Strict helpers for arg_normalizer.snap_values only: the prompt hints
+# (find_vi_times/value_hints, locked v3) are untouched, so adapters keep seeing the hints they trained on.
+
+def _bare_dates(tokens, now: datetime) -> list:
+    """Dates said as "N tháng M" (no hôm/ngày prefix) or "mùng/mồng N [tháng M]"."""
+    words = [w for w, _ in tokens]
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    found = []
+    for i, word in enumerate(words):
+        day, end = None, i
+        if word in ("mùng", "mồng"):
+            day, end = _day_number(tokens, i + 1)
+        elif word in ("hôm", "ngày") and len(words) > i + 2 and all(w in DIGITS for w in words[i + 1:i + 3])                 and DIGITS[words[i + 1]] in (1, 2, 3):  # "hôm hai tư" = 24 (_days reads "hai" = 2; v3 hints keep that)
+            day, end = DIGITS[words[i + 1]] * 10 + DIGITS[words[i + 2]], i + 3
+            if not 1 <= day <= 31:
+                continue
+        elif word == "tháng" and i:
+            day = next((v for v in (_parse(words[s:i]) for s in range(max(0, i - 3), i)) if v and 1 <= v <= 31), None)
+            if day is None and i >= 2 and all(w in DIGITS for w in words[i - 2:i]):
+                day, _ = _day_number(tokens, i - 2)
+        if not day:
+            continue
+        named_month = end < len(words) and words[end] == "tháng"
+        month = _number_after(tokens, end + 1, 2)[0] if named_month else now.month
+        if not month or not 1 <= month <= 12:
+            continue
+        if word in ("hôm", "ngày") and not named_month and day < now.day:
+            continue  # a passed day without a month: same rule as _days
+        try:
+            date = today.replace(month=month, day=day)
+            if named_month and date < today - timedelta(days=180):
+                date = date.replace(year=date.year + 1)
+            elif not named_month and date < today:  # "mùng bảy" with the 7th passed: next month
+                date = date.replace(year=date.year + (date.month == 12), month=date.month % 12 + 1)
+        except ValueError:
+            continue
+        found.append(date.date())
+    return found
+
+
+def explicit_days(text: str, now: datetime) -> set:
+    """Every calendar day the text names explicitly (hôm nay/mai/mốt, weekdays, hôm N, N tháng M, mùng N)."""
+    tokens = _tokens(text)
+    return {d.date() for _, d in _days(tokens, now)} | set(_bare_dates(tokens, now))
+
+
+_INTERVAL_STOP = {",", ".", ";", "!", "?", "rồi", "xong", "thì", "em", "anh", "chị", "cô", "con", "ghi", "nhé", "nha"}
+
+
+def interval_minutes(text: str) -> int | None:
+    """Length of the one "từ X đến/tới Y" clock interval ("từ bảy rưỡi tới tám giờ mười" -> 40), else None.
+    Parts of day are ignored (the difference is taken modulo 12 hours); "từ giờ tới ..." and places don't parse."""
+    words = [w for w, _ in _tokens(text)]
+    spans = []
+    for i, word in enumerate(words):
+        if word != "từ":
+            continue
+        cut = next((j for j in range(i + 2, min(len(words), i + 8)) if words[j] in ("đến", "tới")), None)
+        if cut is None:
+            continue
+        start = _clock_of(words[i + 1:cut])
+        tail = []
+        for w in words[cut + 1:cut + 7]:
+            if w in _INTERVAL_STOP:
+                break
+            tail.append(w)
+        end = next((_clock_of(tail[:k]) for k in range(len(tail), 0, -1) if _clock_of(tail[:k])), None)
+        if start and end and words[i + 1] != "giờ":
+            spans.append((start, end))
+    if len(spans) != 1:
+        return None
+    (h1, m1), (h2, m2) = spans[0]
+    minutes = ((h2 * 60 + m2) - (h1 * 60 + m1)) % 720
+    return minutes if 0 < minutes <= 360 else None
+
+
+_AT = ("a còng", "acòng", "a cong", "a-còng")
+_EMAIL_LEAD = {"gửi", "cho", "là", "thành", "chỉ", "tới", "đến", "mail", "email", "thư", "địa"}
+
+
+def _ascii_word(word: str) -> bool:
+    return bool(re.fullmatch(r"[a-z0-9]+", word))
+
+
+def find_spoken_emails(text: str) -> list[str]:
+    """Emails spelled out loud: "team chấm data a còng example chấm test" -> team.data@example.test.
+    Local part: ASCII words / spoken numbers right before "a còng", glued, "chấm" = "."; it stops at a
+    lead word (gửi, cho, ...) or any accented word. Domain: words joined by "chấm"."""
+    lowered = text.lower()
+    for variant in _AT:
+        lowered = lowered.replace(variant, " @ ")
+    words = [w for w, _ in _tokens(lowered)]
+    emails = []
+    for i, word in enumerate(words):
+        if word != "@":
+            continue
+        local, j = [], i - 1
+        while j >= 0 and words[j] not in _EMAIL_LEAD:
+            w = words[j]
+            if w == "chấm":
+                local.insert(0, ".")
+            elif _ascii_word(w):
+                local.insert(0, w)
+            elif w in DIGITS or w in ("mươi", "mười"):
+                k = j
+                while k - 1 >= 0 and (words[k - 1] in DIGITS or words[k - 1] in ("mươi", "mười")):
+                    k -= 1
+                value = _parse(words[k:j + 1])
+                if value is None:
+                    break
+                local.insert(0, str(value))
+                j = k
+            else:
+                break
+            j -= 1
+        domain, k = [], i + 1
+        while k < len(words) and _ascii_word(words[k]):
+            domain.append(words[k])
+            if k + 1 < len(words) and words[k + 1] == "chấm" and k + 2 < len(words) and _ascii_word(words[k + 2]):
+                domain.append(".")
+                k += 2
+            else:
+                break
+        address = "".join(local).strip(".") + "@" + "".join(domain)
+        if local and "." in domain and re.fullmatch(r"[a-z0-9][a-z0-9.]*@[a-z0-9]+(\.[a-z0-9]+)+", address):
+            emails.append(address)
+    return emails
