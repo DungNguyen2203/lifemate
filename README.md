@@ -56,13 +56,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 22:50**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 01:50**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
 | **Hướng 3: nghĩ ngắn trước tool call** (lý do teacher, 7911 → 7912) vs 7730 | fold dev291 | **60.63** vs 55.29, Δ **+5.33**, CI90 [+1.54, +9.04], P 0.99; max 21.4s | **thắng** → final think (8007 → 8008) | [#148](https://github.com/DungNguyen2203/lifemate/issues/148) |
+| **Prompt v5** (#181) vs v3, Qwen3.5 không nghĩ (7986 → 7987 vs 7989, cùng lát normal) | fold dev291 | **58.95** vs 54.96, Δ **+3.99**, CI90 [+0.73, +7.22], P 0.98, W/L/T 39/28/224; max 22.9s | **thắng** → thử ghép với think0 (8130 → 8132, đối chứng 8131) trước khi làm final | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
 | Đối chứng lát GPU: model 7729 chạy lại trên normal 2g (7989) vs small 1g (7942) | fold dev291 | 54.96 vs 55.29, Δ −0.33, CI90 [−1.19, +0.47], 1/2/288 | **lát GPU đổi kết quả** (3 mẫu) → mốc cho job normal là **7989**, không phải 7942 | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
 | Code main mới (#165 rail/parser + #168 mặc định), model 7729 (7942) vs 7730 | fold dev291 | 55.29 = 55.29, 291 hoà (1 dòng khác, cùng hash) | trung tính → không chạy lại public | [#165](https://github.com/DungNguyen2203/lifemate/pull/165) |
 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (7784 / 7786) vs α 1 (7730) | fold dev291 | 54.87 / 54.42 vs 55.29; P 0.40 / 0.24 | **WiSE-FT thua** | [#87](https://github.com/DungNguyen2203/lifemate/issues/87) |
