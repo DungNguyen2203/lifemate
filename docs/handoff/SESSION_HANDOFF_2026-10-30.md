@@ -47,7 +47,7 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 
 ## 2. Job HPC (cập nhật 30/10 22:20) và việc phải làm khi từng job xong
 
-**31/10 03:00:** 7729/7731 bị TIMEOUT (TimeLimit 4.5h tôi hạ xuống ở 30/10 cho dễ xếp lịch, train cần ~5.2h); 7727 sẽ TIMEOUT lúc ~06:11 (limit 8h, cần ~9.6h; operator chưa cho scancel). Đã nộp lại **có fla** (nhanh ~1.57×, PR #149): 7907 (v3), 7908 (v3 + D4), 7898 (final v2). **7896/7897 nộp thiếu SPLIT (train split persona, rò dev fold) → 7897 đang hold, 7896 vẫn chạy: chờ operator `scancel 7896 7897`, không dùng kết quả của chúng.** `runs/planner_7729` → symlink `planner_7907`, `planner_7731` → `planner_7908` (bản timeout: `*_timeout`); dependency của 7730/7783/7785 → 7907, 7732 → 7908, 7728 → `afterany:7727,afterok:7898`. **Khi 7727 dừng:** `mv runs/planner_7727 runs/planner_7727_timeout && ln -s planner_7898 runs/planner_7727` (7728 đọc `runs/planner_7727/merged`). Nhóm tối đa 3 job cùng lúc. Lưu ý: so 7730 với 7463 giờ có thêm biến fla (7274 train fallback).
+**31/10 03:00:** 7729/7731 bị TIMEOUT (TimeLimit 4.5h tôi hạ xuống ở 30/10 cho dễ xếp lịch, train cần ~5.2h); 7727 sẽ TIMEOUT lúc ~06:11 (limit 8h, cần ~9.6h; operator chưa cho scancel). Đã nộp lại **có fla** (nhanh ~1.57×, PR #149): 7907 (v3), 7908 (v3 + D4), 7898 (final v2). **7896/7897 nộp thiếu SPLIT (train split persona, rò dev fold) → 7897 đang hold, 7896 vẫn chạy: không dùng kết quả của chúng.** 7896 FAILED 06:32 ở bước dev eval (không SPLIT → nạp base Qwen3-4B, lệch shape; job có SPLIT không chạm bước này); đã xoá trọng số. 7897 chờ operator `scancel 7897`. **06:14 đã làm** `planner_7727` → symlink `planner_7898` (bản dở: `planner_7727_timeout`). 7911 TimeLimit nâng lên 1 ngày (07:20). `runs/planner_7729` → symlink `planner_7907`, `planner_7731` → `planner_7908` (bản timeout: `*_timeout`); dependency của 7730/7783/7785 → 7907, 7732 → 7908, 7728 → `afterany:7727,afterok:7898`. **Khi 7727 dừng:** `mv runs/planner_7727 runs/planner_7727_timeout && ln -s planner_7898 runs/planner_7727` (7728 đọc `runs/planner_7727/merged`). Nhóm tối đa 3 job cùng lúc. Lưu ý: so 7730 với 7463 giờ có thêm biến fla (7274 train fallback).
 
 | Job | Việc | Khi xong thì làm |
 |---|---|---|
@@ -59,10 +59,10 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | 7776 | ASR large + context prompt (`asr_sweep_7776/rank.json`): **FAILED 31/10 03:47, OOM trên small (16GB)**; nộp lại trên normal khi có slot (`sacct -j 7776 -o SubmitLine` để lấy lệnh, đổi `-p normal --qos=mig2-35 --gres=gpu:2g.35gb:1`) | Entity-error < 12.71% thì bật `context_prompt` cho ASR (#120) |
 | 7777 | Public: Qwen3.5 bản fold lớn (7274, chỉ train 801) + ASR large | Không phải bản nộp chính; dùng để kiểm tham khảo Qwen3.5 trên public nếu operator muốn |
 | 7098, 7234 | A/B phụ: chặn token lặp (#53), NO_RAILS (#56) | **Đang hold** (31/10 00:45) cùng 7777 để nhường slot; release (`scontrol release 7098 7234 7777`) khi hàng đợi rảnh. Xong thì ghi kết quả vào issue |
-| ~~7733 → 7734~~ xong 31/10 03:27 | D5 pilot: Qwen3.5-35B-A3B sinh 200 → Gemma verify 109 (54.5%) | **G0 KHÔNG ĐẠT** (#65): 36/109 lặp câu hiện tại vào history, đọc tay 9/15 bản sạch đúng (5/15 audio_text giọng trợ lý). Đã sửa prompt/bộ lọc (#154, #155). **Chưa** re-skin/P2b; chờ operator chọn: pilot lại 200 (`sbatch ... synth.sbatch` với COUNT=200, TEACHER như 7733, rồi STAGE=verify Gemma) hoặc dồn sức cho hướng 3/WiSE-FT. Gemma vẫn trong cache (xoá khi bỏ D5) |
+| ~~7733 → 7734~~ xong 31/10 03:27 | D5 pilot: Qwen3.5-35B-A3B sinh 200 → Gemma verify 109 (54.5%) | **G0 KHÔNG ĐẠT** (#65): 36/109 lặp câu hiện tại vào history, 5/15 audio_text giọng trợ lý. **Operator chọn bỏ D5 (31/10 07:20)**, dồn sức cho hướng 3 và WiSE-FT. Đã xoá Gemma khỏi HF cache (22GB; blobs chung không còn mồ côi) |
 | 7783 → 7784, 7785 → 7786 | WiSE-FT α 0.6 / 0.8 trên adapter 7729 (Qwen3.5 + v3, fold lớn) → e2e (#87) | So ghép cặp với 7730 (α=1). Thắng (P ≥ 0.8) thì bản cuối merge bằng `wise_ft.py --alpha <best>` trên adapter của 7727 (`src/hpc/wise_ft.sbatch`, `LLM_BASE_CONFIG=configs/llm-qwen35-4b.json`), rồi public_run với `LLM_RUN=runs/wise_<job>` |
 | 7910 → 7911 → 7912 | Hướng 3 (#148): sinh lại lý do (parser #160; gate đạt: 29/30, p99 45 token) → train fold Qwen3.5 + v3 + think (`--rationale-max-step 0`, fla) → e2e fold, config think, không ASR_CACHE | `compare_runs.py --a runs/e2e_7730/eval.json --b runs/e2e_7912/eval.json`; thắng (P ≥ 0.8) **và** `timing.json` max ≤ 25s thì final = recipe final v2 + `--config configs/llm-qwen35-4b-think.json --rationales ../runs/synth_7910/rationales.json --rationale-max-step 0`, public_run với `LLM_BASE_CONFIG=src/configs/llm-qwen35-4b-think.json`. Bản 7895 cũ bỏ |
-| 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên large | **Hold theo operator** (dung lượng); không release khi chưa được phép |
+| 7385 | Synth 8K bằng Qwen3.6-35B-A3B-FP8 trên large | D5 đã bỏ → **chờ operator `scancel 7385`**; không release |
 
 **Lệnh bản gộp cuối** (chạy từ `/datastore/hangdv/lifemate`, chỉ sbatch nên chạy trên login được):
 
@@ -114,7 +114,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 ## 5. Việc còn lại
 
 1. Nộp final v2 (Qwen3.5), rồi v3 nếu D4 thắng trên Qwen3.5.
-2. Distillation: pilot D5 → re-skin 2K → P2b. Lô synth lớn trên large (7385) chờ operator.
+2. Distillation D5 đã bỏ (31/10). Tập trung hướng 3 (#148: 7910 → 7911 → 7912) và WiSE-FT (#87: 7783–7786).
 3. Bản Docker #1 (hạn 11/11 theo 2910):
    - build image với Qwen3.5 + ASR large;
    - chạy offline đủ 634 mẫu;
@@ -128,7 +128,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md (mục 2 là bảng job và việc phải làm khi từng job xong), rồi issue #123 (sổ quy luật L1–L10) và #128 (quy tắc chọn model).
 Kiểm hàng đợi HPC (sacct/squeue cho hangdv). Với mỗi job đã xong, làm đúng cột "Khi xong thì làm" ở mục 2: so ghép cặp bằng training/compare_runs.py, ghi kết quả vào issue, cập nhật README "Tiến độ thí nghiệm", STATE và file handoff trong cùng một PR, rồi tự merge khi test qua.
 Khi final v2 (7728) xong: tải file public về outputs/public/submission_final_v2.jsonl, validate, kiểm thời gian, báo tôi nộp (so với final v1 = 53.66). Nếu Qwen3.5 + v3 + D4 0.15 (7732) thắng thì nộp final v3 bằng src/hpc/submit_final.sh.
-Tiếp tục distillation theo mục 2 (pilot D5 → re-skin → P2b). Không release job 7385 khi tôi chưa cho phép.
+D5 đã bỏ; theo dõi hướng 3 (7910 → 7911 → 7912) và WiSE-FT. Không release job 7385.
 Tự chọn small/normal/large theo kích thước job; chạy check_plan trước sbatch. Theo dõi Datastore (~300GB cho cả tài khoản, đo bằng du) và tự dọn theo mục 3; không đụng thư mục của người khác.
 Trả lời tiếng Việt, ngắn.
 ```
