@@ -223,6 +223,29 @@ class RailTests(unittest.TestCase):
         self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "old"}}])
         self.assertFalse(planner.observations[-1][-1].executed)
         self.assertIn("rail_veto", events)
+        self.env = MemoryEnvironment()
+        again, _, again_events = self.rails([ToolCall("lamp.set", {"id": "old"})] * 3 + [None])
+        self.assertEqual(len(again["tool_calls"]), 1)  # never re-sent after done=false
+        self.assertIn("repeated_rejection_stop", again_events)
+
+    def test_integer_and_array_ids_are_checked(self):
+        from lifemate.agent import _rail_veto
+        from lifemate.contracts import Request
+        tool = {"parameters": {"properties": {"ids": {"type": "array", "items": {"type": "integer", "x-ref": "a.b"}},
+                                              "n": {"type": "integer", "x-ref": "a.c"}}}}
+        request = Request("s", "t", {}, [{"role": "assistant", "tool_results": [{"rows": [{"id": 123}, {"id": 7}]}]}])
+        veto = lambda args: _rail_veto(ToolCall("a.x", args), tool, ("a.x", ""), request, [], set())
+        self.assertIsNone(veto({"ids": [123, 7], "n": 7}))
+        self.assertIn("12", veto({"n": 12}))  # 12 is not the number 123
+        self.assertIn("99", veto({"ids": [7, 99]}))
+        self.assertIsNone(veto({"ids": [True]}))  # booleans are not IDs
+
+    def test_insisting_after_a_veto_goes_to_validate_instead_of_stopping(self):
+        result, _, events = self.rails([ToolCall("lamp.set", {"id": "ghost"}), ToolCall("lamp.set", {"id": "ghost"}), None])
+        self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "ghost"}}])
+        self.assertEqual(events.count("rail_veto"), 1)
+        self.assertIn("rail_override", events)
+        self.assertNotIn("repeated_rejection_stop", events)
 
     def test_rails_off_by_default(self):
         result = self.run_agent(SequencePlanner([ToolCall("lamp.set", {"id": "ghost"}), None]))

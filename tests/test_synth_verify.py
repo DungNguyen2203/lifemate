@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from training.generate_synth import verify_records
+from training.generate_synth import agreement, verify_records
 from training.synth_data import verify_prompt
 
 
@@ -79,6 +79,21 @@ class VerifyTests(unittest.TestCase):  # D3 (#65)
             self.assertEqual([(b["id"], b["step"]) for b in bad], [("synth_00001", 0)])
             with self.assertRaises(FileExistsError):
                 verify_records(args, FakeB())
+
+
+class AgreementTests(unittest.TestCase):  # 2910 audit: a malformed teacher-B reply must not crash D3
+    GOLD = {"name": "pet.book", "arguments": {"pet_id": "p1"}}
+
+    def test_match_and_stop(self):
+        self.assertTrue(agreement('{"name": "pet.book", "arguments": {"pet_id": "p1"}}', self.GOLD, {})[0])
+        self.assertTrue(agreement('{"done": true}', None, {})[0])
+        self.assertFalse(agreement('{"name": "pet.book", "arguments": {}}', None, {})[0])
+
+    def test_malformed_replies_are_disagreements(self):
+        for reply in ('{"arguments": {"pet_id": "p1"}}', '{"name": 3, "arguments": {}}', '{"name": "pet.book", "arguments": []}',
+                      "không có json", '["pet.book"]'):
+            with self.subTest(reply=reply):
+                self.assertFalse(agreement(reply, self.GOLD, {})[0])
 
 
 class VllmVenvTests(unittest.TestCase):  # #108

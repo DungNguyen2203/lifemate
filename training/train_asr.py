@@ -77,6 +77,15 @@ def speed_perturb(samples, factor: float):
     return np.interp(np.linspace(0, len(samples) - 1, length), np.arange(len(samples)), samples).astype(np.float32)
 
 
+def make_optimizer(params, name: str, lr: float):
+    """AdamW, or bitsandbytes' 8-bit AdamW (imported only when asked; not a core dependency)."""
+    if name == "adamw8bit":
+        import bitsandbytes as bnb
+        return bnb.optim.AdamW8bit(params, lr=lr, weight_decay=0.0)
+    import torch
+    return torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/train_asr.py")
     parser.add_argument("--data-root", type=Path, required=True, help="folder holding train/train.jsonl + train/audio")
@@ -101,6 +110,10 @@ def main(argv=None) -> int:
     parser.add_argument("--save-from-epoch", type=int, default=3,
                         help="with --save-every-epoch: skip earlier epochs (never selected; large = 3 GB each, Datastore quota)")
     parser.add_argument("--prefetch", type=int, default=3, help="batches prepared ahead on CPU threads")
+    parser.add_argument("--optim", choices=("adamw", "adamw8bit"), default="adamw",
+                        help="2910 §6.7: adamw8bit (bitsandbytes) cuts optimizer memory ~4x for PhoWhisper-large on 32GB")
+    parser.add_argument("--bf16-weights", action="store_true",
+                        help="2910 §6.7: keep weights in bf16 instead of fp32 (halves weight + gradient memory)")
     args = parser.parse_args(argv)
     factors = [float(f) for f in args.speed_perturb.split(",") if f]
 
@@ -125,7 +138,8 @@ def main(argv=None) -> int:
     processor = WhisperProcessor.from_pretrained(config["repo"], revision=config["revision"], local_files_only=True)
     processor.tokenizer.set_prefix_tokens(language=config["language"], task=config["task"])
     model = WhisperForConditionalGeneration.from_pretrained(
-        config["repo"], revision=config["revision"], local_files_only=True, dtype=torch.float32).cuda()
+        config["repo"], revision=config["revision"], local_files_only=True,
+        dtype=torch.bfloat16 if args.bf16_weights else torch.float32).cuda()
     model.config.use_cache = False
     if args.spec_augment:  # applied by Whisper only in train mode
         model.config.update({"apply_spec_augment": True, "mask_time_prob": 0.05, "mask_time_length": 10,
@@ -149,7 +163,7 @@ def main(argv=None) -> int:
         return features.pin_memory(), labels.pin_memory()
 
     params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
+    optimizer = make_optimizer(params, args.optim, args.lr)
     rng = random.Random(args.seed)
     epoch_size = len(epoch_pairs(pairs, extra, args.extra_max_share, random.Random(0)))
     per_epoch = -(-epoch_size // (args.batch_size * args.grad_accum))

@@ -10,7 +10,6 @@ from .asr_context import build_prompt
 from .text_normalize import format_nbest, spoken_digits_to_numerals
 
 SAMPLE_RATE = 16000
-MAX_SECONDS = 30
 
 
 def read_wav(path: Path) -> bytes:
@@ -31,20 +30,21 @@ def read_wav(path: Path) -> bytes:
 
 
 def split_frames(frames: bytes, piece_seconds: float = 28.0, search_seconds: float = 2.0) -> list[bytes]:
-    """Baseline v2 R4: a clip longer than one Whisper window (30s) is cut into pieces, each cut at the
-    quietest 100 ms within +-`search_seconds` of `piece_seconds`, so no piece exceeds 30s and no
-    audio is dropped. Shorter clips come back unchanged."""
+    """Baseline v2 R4: a clip longer than `piece_seconds` is cut at the quietest 100 ms within the
+    last `search_seconds` before each `piece_seconds` mark, so every piece is at most `piece_seconds`
+    (28s, a 2s margin inside one 30s Whisper window) and no audio is dropped. Shorter clips come back
+    unchanged."""
     import array
 
     samples = array.array("h")
     samples.frombytes(frames)
     window, step = SAMPLE_RATE // 10, SAMPLE_RATE // 100
-    limit = MAX_SECONDS * SAMPLE_RATE
+    limit = int(piece_seconds * SAMPLE_RATE)
     cuts, start = [], 0
     while len(samples) - start > limit:
-        target = start + int(piece_seconds * SAMPLE_RATE)
+        target = start + limit
         lo = target - int(search_seconds * SAMPLE_RATE)
-        hi = min(target + int(search_seconds * SAMPLE_RATE), start + limit) - window
+        hi = target - window
         quietest = min(range(lo, hi + 1, step), key=lambda a: sum(abs(x) for x in samples[a:a + window]))
         start = quietest + window // 2
         cuts.append(start)

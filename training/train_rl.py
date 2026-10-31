@@ -30,7 +30,13 @@ from train_asr import _clips  # noqa: E402
 from train_planner import LORA_TARGETS, load_transcripts  # noqa: E402
 
 
+RETIRED = ("train_rl.py is retired (2910 §2.5/§8.9, #25): it opens a fresh ToolEnv for every rollout, i.e. "
+           "several environments for one train sample, which the 'one ToolEnv per sample' rule forbids; it also "
+           "did not improve (dev291 63.84 vs 63.52). Kept only so the history and rollout tests stay readable.")
+
+
 def main(argv=None) -> int:
+    raise SystemExit(RETIRED)
     parser = argparse.ArgumentParser(prog="python training/train_rl.py")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--split-file", type=Path, required=True, help="only its train IDs are used")

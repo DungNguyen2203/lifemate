@@ -192,6 +192,22 @@ def make_records(args, teacher) -> None:
     print(json.dumps({"records": kept, "rejected": rejected}))
 
 
+def agreement(reply: str, gold: dict | None, fuzzy: dict) -> tuple[bool, object]:
+    """(teacher B agrees with gold, parsed answer). Any malformed reply (no JSON, a list, missing
+    or non-string name, non-object arguments) is a disagreement, never a crash of the whole stage."""
+    try:
+        answer = extract_json(reply)
+    except ValueError:
+        return False, None
+    if not isinstance(answer, dict):
+        return False, answer
+    if gold is None:
+        return answer.get("done") is True, answer
+    if not isinstance(answer.get("name"), str) or not isinstance(answer.get("arguments"), dict):
+        return False, answer
+    return _matches(gold, answer, fuzzy), answer
+
+
 def verify_records(args, teacher) -> None:
     """D3: two-teacher agreement. Teacher B answers every step of each record teacher-forced on A's
     earlier calls/results; a record is kept only if B's call matches A's (`evaluation._matches`,
@@ -214,12 +230,7 @@ def verify_records(args, teacher) -> None:
         chunk = jobs[start:start + args.batch]
         for (record, step, _), reply in zip(chunk, teacher([j[-1] for j in chunk])):
             gold = record["label"]["tool_calls"][step] if step < len(record["label"]["tool_calls"]) else None
-            try:
-                answer = extract_json(reply)
-            except ValueError:
-                answer = {}
-            ok = (answer.get("done") is True if gold is None
-                  else isinstance(answer.get("arguments"), dict) and _matches(gold, answer, fuzzy))
+            ok, answer = agreement(reply, gold, fuzzy)
             if not ok and record["id"] not in failed:
                 failed[record["id"]] = {"id": record["id"], "step": step, "gold": gold, "teacher_b": answer}
     with (args.out / "verified.jsonl").open("x", encoding="utf-8") as sink, \

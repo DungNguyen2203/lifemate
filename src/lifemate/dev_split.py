@@ -70,7 +70,7 @@ def _holdout_main(args) -> int:
         records = [json.loads(line) for line in stream if line.strip()]
     base = json.loads(args.base_split.read_text(encoding="utf-8")) if args.base_split else None
     train_ids = base["train"] if base else [r["id"] for r in records]
-    apps = [a for a in args.holdout_apps.split(",") if a]
+    apps = list(HOLDOUT10_APPS) if args.holdout_apps == "holdout10" else [a for a in args.holdout_apps.split(",") if a]
     split = app_holdout_split(records, train_ids, apps)
     path = args.out / args.name / "split.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +92,8 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=20261027)
     parser.add_argument("--dev-fraction", type=float, default=0.2)
     parser.add_argument("--holdout-apps", nargs="?", const=",".join(DEFAULT_HOLDOUT_APPS),
-                        help="P31 app hold-out split instead of the persona split (default list if no value)")
+                        help="P31 app hold-out split instead of the persona split (default 5-app list if no value; "
+                             "'holdout10' = the 10-app large fold of #70)")
     parser.add_argument("--base-split", type=Path, help="with --holdout-apps: keep only this split's train IDs")
     parser.add_argument("--name", default="app_holdout", help="with --holdout-apps: output folder under --out")
     args = parser.parse_args(argv)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import math
 import time
 from typing import Callable
@@ -52,11 +53,26 @@ def _rail_veto(call: ToolCall, tool: dict, key: tuple, request: Request, observa
     properties = tool.get("parameters", {}).get("properties", {})
     sources = None
     for name, value in call.arguments.items():
-        if "x-ref" in properties.get(name, {}) and isinstance(value, str):
+        spec = properties.get(name, {})
+        items = spec.get("items") if isinstance(spec.get("items"), dict) else {}
+        if "x-ref" not in spec and "x-ref" not in items:
+            continue
+        for item in (value if isinstance(value, list) else [value]):
+            if isinstance(item, dict):  # e.g. [{"id": ..., "quantity": ...}]: check the id-like strings
+                item = item.get("id")
+            if isinstance(item, bool) or not isinstance(item, (str, int)):
+                continue
             sources = _id_sources(request, observations) if sources is None else sources
-            if json.dumps(value, ensure_ascii=False) not in sources:
-                return f"ID {value} chưa xuất hiện trong kết quả nào; hãy tra cứu bằng công cụ đọc phù hợp"
+            if not _appears(item, sources):
+                return f"ID {item} chưa xuất hiện trong kết quả nào; hãy tra cứu bằng công cụ đọc phù hợp"
     return None
+
+
+def _appears(value, sources: str) -> bool:
+    """A string ID appears quoted; an integer ID appears as a whole JSON number (12 is not in 123)."""
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False) in sources
+    return re.search(rf"(?<![\w.]){value}(?![\w.])", sources) is not None
 
 
 def _key(call: ToolCall) -> tuple:
@@ -104,6 +120,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
     observations: list[Observation] = []
     reads: dict[tuple, dict] = {}  # identical read -> earlier result, until a write executes
     rejected: set[tuple] = set()
+    vetoed: set[tuple] = set()  # rail vetoes: a repeat goes to validate instead of stopping
     done_false: set[tuple] = set()
     wasted = 0
     for _ in range(max_steps):
@@ -129,6 +146,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
         if key in rejected:
             events.append("repeated_rejection_stop")
             break
+        overridden = key in vetoed  # the model insisted after the rail's feedback: let the SDK decide
         if key in reads:
             events.append("cached_read")
             observations.append(Observation(call, copy.deepcopy(reads[key]), True))
@@ -137,10 +155,12 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
                 events.append("wasted_steps_stop")
                 break
             continue
-        veto = rails and _rail_veto(call, allowed[call.name], key, request, observations, done_false)
+        veto = rails and not overridden and _rail_veto(call, allowed[call.name], key, request, observations, done_false)
+        if overridden:
+            events.append("rail_override")
         if veto:
             events.append("rail_veto")
-            rejected.add(key)
+            (rejected if key in done_false else vetoed).add(key)  # a done=false repeat never goes through
             observations.append(Observation(call, {"ok": False, "error": veto}, False))
             continue
         validation = env.validate(call.name, copy.deepcopy(call.arguments))

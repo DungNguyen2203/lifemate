@@ -4,7 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from training.train_asr import asr_pairs, epoch_pairs, load_extra_pairs, prefetched
+import importlib.util
+
+from training.train_asr import asr_pairs, epoch_pairs, load_extra_pairs, make_optimizer, prefetched
 from tests.helpers import record_fixture
 
 
@@ -44,12 +46,26 @@ class AsrTrainingDataTests(unittest.TestCase):
             asr_pairs(rows, train_ids={"a"}, dev_ids=set())
 
 
+@unittest.skipUnless(importlib.util.find_spec("torch"), "torch is an ML extra")
+class OptimizerTests(unittest.TestCase):  # 2910 §6.7
+    def test_plain_adamw(self):
+        import torch
+        self.assertIsInstance(make_optimizer([torch.nn.Parameter(torch.zeros(2))], "adamw", 1e-5), torch.optim.AdamW)
+
+    @unittest.skipUnless(importlib.util.find_spec("bitsandbytes"), "bitsandbytes not installed")
+    def test_adamw8bit(self):
+        import torch
+        opt = make_optimizer([torch.nn.Parameter(torch.zeros(2))], "adamw8bit", 1e-5)
+        self.assertEqual(type(opt).__name__, "AdamW8bit")
+
+
 class ExtraPairsTests(unittest.TestCase):  # A2 (#73)
     def test_extra_paths_resolve_next_to_the_jsonl(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "pairs.jsonl"
             path.write_text(json.dumps({"audio": "train/x.wav", "text": " xin chào "}) + "\n", encoding="utf-8")
-            self.assertEqual(load_extra_pairs(path), [(str(Path(tmp) / "train" / "x.wav"), "xin chào")])
+            # resolve(): on Windows the temp dir may be an 8.3 short path (VIETDU~1) that resolve() expands
+            self.assertEqual(load_extra_pairs(path), [(str(Path(tmp).resolve() / "train" / "x.wav"), "xin chào")])
 
     def test_extra_paths_are_absolute_so_the_train_folder_never_prefixes_them(self):  # 7245 failed on this
         import os

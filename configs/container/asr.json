@@ -25,7 +25,8 @@
  "normalize_digits_note": "P32: enable together with planner data built with --normalize-digits",
  "do_sample": false,
  "max_new_tokens": 225,
- "max_audio_seconds": 30,
+ "chunk_seconds": 28,
+ "chunk_seconds_note": "R4: clips longer than 28s are split at the quietest point and transcribed piece by piece (asr.split_frames); nothing is rejected or truncated",
  "offline": "local_files_only=True; weights baked into image at /models/asr",
  "revision_note": "revision = base commit; repo is a local directory baked into the image",
  "num_beams_note": "P22.d job 6767: dev WER 10.66% -> 10.34% (25 clips better / 11 worse); ASR latency/clip p95 0.63s -> 1.35s on MIG 2g.35gb"

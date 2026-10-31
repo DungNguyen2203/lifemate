@@ -68,12 +68,12 @@ def tone_with_gaps(seconds: float, gaps: list[float]) -> bytes:
 
 
 class LongClipTests(unittest.TestCase):
-    def test_65s_clip_is_cut_in_silence_into_three_pieces_of_at_most_30s(self):
+    def test_65s_clip_is_cut_in_silence_into_three_pieces_of_at_most_28s(self):
         frames = tone_with_gaps(65, [27.0, 55.0])
         chunks = split_frames(frames)
         self.assertEqual(len(chunks), 3)
         self.assertEqual(b"".join(chunks), frames)  # nothing lost or reordered
-        self.assertTrue(all(len(c) <= 2 * SAMPLE_RATE * 30 for c in chunks))
+        self.assertTrue(all(len(c) <= 2 * SAMPLE_RATE * 28 for c in chunks))
         first = len(chunks[0]) / 2 / SAMPLE_RATE
         self.assertTrue(27.0 <= first <= 27.3, first)
 

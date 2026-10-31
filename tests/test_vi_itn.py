@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from lifemate.vi_itn import find_vi_numbers, find_vi_times, parse_vi_number, resolve_vi_time
+from lifemate.vi_itn import elapsed_minutes, find_vi_numbers, find_vi_times, parse_vi_number, resolve_vi_time
 
 TZ = timezone(timedelta(hours=7))
 NOW = datetime(2026, 9, 25, 9, 0, tzinfo=TZ)  # a Friday
@@ -65,6 +65,36 @@ class TimeTests(unittest.TestCase):
     def test_day_only(self):
         self.assertEqual(resolve_vi_time("ngày mai", NOW), at(2026, 9, 26, 0, 0))
         self.assertEqual(resolve_vi_time("thứ bảy tuần này", NOW), at(2026, 9, 26, 0, 0))
+
+
+class ArgumentValueTests(unittest.TestCase):  # 2910 audit: money phrasing for arg_normalizer
+    def test_trailing_currency_and_implicit_one(self):
+        cases = {"tám trăm ngàn đồng": 800000, "năm trăm nghìn VND": 500000, "hai triệu vnđ": 2000000,
+                 "trăm nghìn": 100000, "triệu rưỡi": 1500000, "nghìn hai": 1200}
+        for text, value in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(parse_vi_number(text), value)
+        self.assertIsNone(parse_vi_number("đồng"))
+        self.assertIsNone(parse_vi_number("trăm"))
+
+    def test_prompt_hint_finder_unchanged(self):
+        # adapters trained on v3 hints must see the same hints: the finder still skips "trăm nghìn"
+        self.assertEqual(find_vi_numbers("trăm nghìn"), [])
+
+
+class ElapsedTests(unittest.TestCase):
+    NOW = datetime(2026, 10, 31, 17, 5, tzinfo=timezone(timedelta(hours=7)))
+
+    def test_since_until_now(self):
+        cases = {"chạy từ bốn rưỡi đến giờ": 35, "từ 3 giờ chiều tới giờ": 125, "từ tám giờ sáng đến nay": 545,
+                 "từ 9h đến bây giờ": 485, "từ 8 giờ kém 10 đến giờ": 555}
+        for text, minutes in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(elapsed_minutes(text, self.NOW), minutes)
+
+    def test_future_or_absent_is_none(self):
+        self.assertIsNone(elapsed_minutes("từ sáu giờ tối đến giờ", self.NOW))
+        self.assertIsNone(elapsed_minutes("bật đèn", self.NOW))
 
 
 if __name__ == "__main__":

@@ -26,9 +26,20 @@ def _numeral(token: str) -> int | None:
     return int(token.replace(".", "")) if _NUMERAL.match(token) else None
 
 
+CURRENCY = {"đồng", "vnd", "vnđ", "đ"}
+
+
 def parse_vi_number(text: str):
-    """Whole text as one number ("hai trăm năm mươi nghìn" -> 250000), else None."""
+    """Whole text as one number ("hai trăm năm mươi nghìn đồng" -> 250000), else None.
+
+    Only for argument values (arg_normalizer): a trailing currency word is dropped and a leading
+    "trăm"/scale means one of it ("trăm nghìn" = 100000, "triệu rưỡi" = 1500000). The prompt-hint
+    finders (`find_vi_numbers`) are unchanged, so adapters trained on v3 hints see the same hints."""
     words = [t for t, _ in _tokens(text)]
+    while words and words[-1] in CURRENCY:
+        words.pop()
+    if len(words) >= 2 and words[0] in ("trăm",) + tuple(s for s in SCALES if s not in ("k", "tr")):
+        words.insert(0, "một")
     return _parse(words) if words else None
 
 
@@ -283,6 +294,56 @@ def find_vi_times(text: str, now: datetime) -> list[datetime]:
     if not found and len({d for _, d in days}) == 1:
         return [days[0][1]]
     return times
+
+
+_SINCE = re.compile(r"(?<!\w)từ\s+(.+?)\s+(?:đến|tới)\s+(?:bây\s+)?(?:giờ|nay)(?!\w)", re.IGNORECASE)
+
+
+def _clock_of(words: list[str]):
+    """(hour, minute) of a short clock phrase without its day: "bốn rưỡi", "3 giờ 15", "8 giờ kém 10"."""
+    words = [w for w in words if w not in PERIODS and w != "phút"]
+    if len(words) == 2 and words[1] == "h" and _numeral(words[0]) is not None:  # "9h" tokenizes as 9, h
+        return _numeral(words[0]), 0
+    for word in words:
+        clock = _CLOCK.match(word)
+        if clock:
+            return (int(clock.group(1)), int(clock.group(2))) if clock.group(1) else (int(clock.group(3)), 0)
+    if "rưỡi" in words:
+        hour = _parse([w for w in words[:words.index("rưỡi")] if w != "giờ"])
+        return (hour, 30) if hour is not None else None
+    if "kém" in words:
+        cut = words.index("kém")
+        hour, less = _parse([w for w in words[:cut] if w != "giờ"]), _parse(words[cut + 1:])
+        return (hour - 1, 60 - less) if hour and less and 0 < less < 60 else None
+    if "giờ" in words:
+        cut = words.index("giờ")
+        hour = _parse(words[:cut])
+        minute = _parse(words[cut + 1:]) if words[cut + 1:] else 0
+        return (hour, minute) if hour is not None and minute is not None and minute < 60 else None
+    return None
+
+
+def elapsed_minutes(text: str, now: datetime) -> int | None:
+    """Minutes from "từ X đến giờ" until now ("từ bốn rưỡi đến giờ" at 17:05 -> 35). Without a
+    part of day the latest past occurrence of X today is used. None when absent or not in the past."""
+    match = _SINCE.search(text)
+    if not match:
+        return None
+    words = [w for w, _ in _tokens(match.group(1))]
+    clock = _clock_of(words)
+    if clock is None or not 0 <= clock[0] <= 24 or not 0 <= clock[1] < 60:
+        return None
+    hour, minute = clock
+    period = next((w for w in words if w in PERIODS), None)
+    today = now.replace(second=0, microsecond=0)
+    if period:
+        hour24 = _hour24(hour, period)
+        candidates = [hour24] if hour24 is not None else []
+    else:
+        candidates = [hour % 24, (hour + 12) % 24] if 1 <= hour <= 12 else [hour % 24]
+    starts = [today.replace(hour=h, minute=minute) for h in candidates]
+    past = [s for s in starts if s <= now]
+    return int((now - max(past)).total_seconds() // 60) if past else None
 
 
 def resolve_vi_time(text: str, now: datetime) -> datetime | None:
