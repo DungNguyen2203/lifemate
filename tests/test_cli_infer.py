@@ -64,9 +64,9 @@ class CliInferPreflightTests(unittest.TestCase):
 
     def test_planner_options_default_to_trained_prompt(self):
         from lifemate.models import planner_options
-        self.assertEqual(planner_options({}), {"prompt_version": "v1", "max_retries": 1})
-        self.assertEqual(planner_options({"prompt_version": "v2", "planner_retries": 0}),
-                         {"prompt_version": "v2", "max_retries": 0})
+        self.assertEqual(planner_options({}), {"prompt_version": "v1", "max_retries": 1, "think_max_step": None})
+        self.assertEqual(planner_options({"prompt_version": "v2", "planner_retries": 0, "think_max_step": 0}),
+                         {"prompt_version": "v2", "max_retries": 0, "think_max_step": 0})
 
 
 if __name__ == "__main__":

@@ -96,11 +96,19 @@ def _unclosed_tail(text: str) -> tuple[str, list[ToolCall]]:
 THINK_CLOSE = "</think>"
 
 
+def split_thinking(text):
+    """#177: (rationale, rest) of a turn generated after a <think> prompt: the text before the last </think>,
+    whitespace-trimmed like the chat template renders it; (None, text) when the turn never closed a think."""
+    if isinstance(text, str) and THINK_CLOSE in text:
+        head, tail = text.rsplit(THINK_CLOSE, 1)
+        return head.split("<think>")[-1].strip(), tail
+    return None, text
+
+
 def decode_decisions(text: str) -> list[ToolCall]:
     """Ordered calls of one model turn; [] means the model chose to stop. With thinking on (#148) the
     prompt ends with <think>, so the turn starts with a rationale; everything up to </think> is dropped."""
-    if isinstance(text, str) and THINK_CLOSE in text:
-        text = text.rsplit(THINK_CLOSE, 1)[1]
+    text = split_thinking(text)[1]
     if not isinstance(text, str) or not text.strip():
         raise DecisionDecodeError("empty model response")
     if text.count(OPEN) != text.count(CLOSE):

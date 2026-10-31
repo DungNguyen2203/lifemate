@@ -94,6 +94,29 @@ class CacheResetTests(unittest.TestCase):
         self.assertEqual(CountingLLM.resets, 3)  # a, b, a again; never between steps of one sample
 
 
+class ThinkMaxStepTests(unittest.TestCase):  # #177: think only at steps <= N, rationale kept in history
+    class KwargLLM(ScriptedLLM):
+        def generate(self, messages, chat_tools, template_kwargs=None):
+            self.seen.append((messages, template_kwargs))
+            return self.replies.pop(0)
+
+    def test_only_steps_up_to_the_limit_think_and_the_rationale_stays_in_history(self):
+        llm = self.KwargLLM("Cần danh sách đèn.\n</think>\n\n" + call("lamp.list", {}), call("lamp.set", {"id": "k"}))
+        planner = OfflinePlanner(llm, think_max_step=0)
+        first = planner.next_call(request(), TOOLS, [])
+        self.assertEqual(first.name, "lamp.list")
+        planner.next_call(request(), TOOLS, [Observation(first, {"ok": True, "items": [{"id": "k"}]}, True)])
+        (_, kw0), (messages, kw1) = llm.seen
+        self.assertEqual((kw0, kw1), ({"enable_thinking": True}, {"enable_thinking": False}))
+        turn = [m for m in messages if m["role"] == "assistant"][-1]
+        self.assertEqual(turn["reasoning_content"], "Cần danh sách đèn.")
+
+    def test_without_the_limit_the_llm_is_called_as_before(self):
+        llm = ScriptedLLM(call("lamp.list", {}))
+        OfflinePlanner(llm).next_call(request(), TOOLS, [])  # ScriptedLLM.generate takes no keyword
+        self.assertNotIn("reasoning_content", json.dumps(llm.seen[0][0]))
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lifemate.catalog import tools_for_sample  # noqa: E402
-from lifemate.context_builder import PROMPT_VERSIONS, ContextBudgetError, render_prompt, to_chat_tools  # noqa: E402
+from lifemate.context_builder import PROMPT_VERSIONS, ContextBudgetError, attach_rationales, render_prompt, to_chat_tools  # noqa: E402
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 from augment import (AugmentConfig, augment_record, empty_read_counterfactual,  # noqa: E402
@@ -37,11 +37,15 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                    noisy_fraction: float = 0.0, seed: int = 20261027, prompt_version: str = "v1",
                    normalize_digits: bool = False, augment: AugmentConfig | None = None,
                    target_format: str = "json", thinking: bool = False,
-                   rationales: dict | None = None) -> list[dict]:
+                   rationales: dict | None = None, think_max_step: int | None = None) -> list[dict]:
     """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts.
     `augment` (P33, training only) transforms each record and its offered tools before rendering.
     `thinking` (#148): the prompt ends with <think>, so each target starts with the step's rationale
-    (`rationales["<id>#<step>"]`, empty if none) and </think>."""
+    (`rationales["<id>#<step>"]`, empty if none) and </think>.
+    `think_max_step` (#177): only steps <= N think (`example["thinks"]`; later steps are rendered with
+    enable_thinking off and a plain target) and the rationale of each earlier thinking step is kept as
+    reasoning_content of its turn, so the chat template renders the history exactly as the earlier target
+    was trained and `pack_examples` chains the record again (7911 without this: 3006 chains, 3x tokens)."""
     rng = random.Random(seed)
     augment = augment or AugmentConfig()
     examples = []
@@ -65,9 +69,15 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                                                recovery_prob=augment.recovery_prob, rng=rng,
                                                target_format=target_format):
                 target = example["target"] or STOP_TEXT
-                if thinking:
+                thinks = thinking and (think_max_step is None or example["step"] <= think_max_step)
+                if thinks:
                     target = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END + target
-                examples.append({**example, "tools": tools, "target": target, "noisy": noisy is not None})
+                if thinking and think_max_step is not None:
+                    earlier = [(rationales or {}).get(f"{example['id']}#{k}") if k <= think_max_step else None
+                               for k in range(example["step"])]
+                    attach_rationales(example["messages"], earlier + ([None] if example.get("recovery") else []))
+                examples.append({**example, "tools": tools, "target": target, "noisy": noisy is not None,
+                                 "thinks": thinks})
     return examples
 
 
@@ -101,6 +111,13 @@ def packed_loss(model, seq: list[int], spans, device: str = "cuda"):
                    logits_to_keep=torch.tensor(positions, device=device)).logits[0].float()
     per_token = torch.nn.functional.cross_entropy(logits, labels, reduction="none")
     return sum(part.mean() for part in per_token.split([n for _, n in spans]))
+
+
+def chain_stats(chains) -> dict:
+    """Token length p50/p90/max of the packed chains: pick --ckpt-min-tokens from it (#177)."""
+    lengths = sorted(len(ids) for ids, _ in chains)
+    pick = lambda q: lengths[min(len(lengths) - 1, round(q * (len(lengths) - 1)))]
+    return {"p50": pick(0.5), "p90": pick(0.9), "max": lengths[-1]}
 
 
 def step_flags(chains, grad_accum: int) -> list[bool]:
@@ -195,13 +212,22 @@ def _thinking(config: dict) -> bool:
     return bool((config.get("chat_template_kwargs") or {}).get("enable_thinking"))
 
 
+def load_rationales(path: Path, max_step: int | None) -> dict:
+    """`{"<id>#<step>": text}` for steps <= max_step, whitespace-trimmed: the chat template trims
+    reasoning_content, so a stray newline would break the packed chain of that record (#177)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {k: v.strip() for k, v in data.items() if max_step is None or int(k.rsplit("#", 1)[1]) <= max_step}
+
+
 def _rationales(args) -> dict | None:
-    if not args.rationales:
-        return None
-    data = json.loads(args.rationales.read_text(encoding="utf-8"))
-    if args.rationale_max_step is None:
-        return data
-    return {k: v for k, v in data.items() if int(k.rsplit("#", 1)[1]) <= args.rationale_max_step}
+    return load_rationales(args.rationales, args.rationale_max_step) if args.rationales else None
+
+
+def _template_kwargs(config: dict, example: dict, think_max_step: int | None) -> dict | None:
+    base = config.get("chat_template_kwargs")
+    if think_max_step is None:
+        return base
+    return {**(base or {}), "enable_thinking": example["thinks"]}
 
 
 def train(args) -> None:
@@ -222,11 +248,12 @@ def train(args) -> None:
                             empty_read_prob=args.empty_read_prob, mask_prob=args.mask_prob)
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
                                   noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
-                                  thinking=_thinking(config), rationales=_rationales(args), **_options(args)):
+                                  thinking=_thinking(config), rationales=_rationales(args),
+                                  think_max_step=args.think_max_step, **_options(args)):
         noisy += example["noisy"]
         try:
             text, _ = render_prompt(example["messages"], example["tools"], tokenizer,
-                                    template_kwargs=config.get("chat_template_kwargs"))
+                                    template_kwargs=_template_kwargs(config, example, args.think_max_step))
         except ContextBudgetError:
             skipped += 1
             continue
@@ -236,7 +263,7 @@ def train(args) -> None:
     data = data[:args.limit]  # smoke runs only
     chains = pack_examples(data)
     print(json.dumps({"packed_sequences": len(chains), "tokens_before": sum(len(p) + len(t) for _, p, t in data),
-                      "tokens_after": sum(len(ids) for ids, _ in chains)}))
+                      "tokens_after": sum(len(ids) for ids, _ in chains), "chain_tokens": chain_stats(chains)}))
 
     args.out.mkdir(parents=True, exist_ok=False)
     random.seed(args.seed)
@@ -307,8 +334,11 @@ def evaluate(args) -> None:
     model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs).cuda()
     model = PeftModel.from_pretrained(model, str(args.adapter)).eval()
     transcripts = _transcripts(args, records, set(split["dev"]))  # ASR text of dev clips, all records
+    limited = args.think_max_step is not None  # #177: without a limit, eval renders every step as before
     examples = build_examples(records, catalog, set(split["dev"]), transcripts=transcripts,
-                              noisy_fraction=1.0 if transcripts else 0.0, **_options(args))
+                              noisy_fraction=1.0 if transcripts else 0.0, thinking=limited and _thinking(config),
+                              rationales=_rationales(args) if limited else None,
+                              think_max_step=args.think_max_step, **_options(args))
     if not args.all:  # --all (v2.1 #1): every dev step, e.g. to collect the model's mistakes for DPO pairs
         examples = random.Random(args.seed).sample(examples, min(args.limit or 400, len(examples)))
     args.out.mkdir(parents=True, exist_ok=False)
@@ -317,7 +347,7 @@ def evaluate(args) -> None:
         for example in examples:
             try:
                 text, count = render_prompt(example["messages"], example["tools"], tokenizer,
-                                            template_kwargs=config.get("chat_template_kwargs"))
+                                            template_kwargs=_template_kwargs(config, example, args.think_max_step))
             except ContextBudgetError:
                 continue
             ids = tokenizer(text, return_tensors="pt", add_special_tokens=False).to("cuda")
@@ -383,6 +413,9 @@ def main(argv=None) -> int:
     parser.add_argument("--empty-read-prob", type=float, default=0.0, help="D4: + copy with empty search -> list")
     parser.add_argument("--rationale-max-step", type=int, help="#148: only steps <= N think (0: first step; time budget)")
     parser.add_argument("--rationales", type=Path, help="#148: JSON {\"<id>#<step>\": text}; config with enable_thinking")
+    parser.add_argument("--think-max-step", type=int,
+                        help="#177: think only at steps <= N (later steps: enable_thinking off, plain target), keep each "
+                             "step's rationale in its turn; packs the record again (~3x fewer tokens than thinking everywhere)")
     parser.add_argument("--extra-records", type=Path, help="P34: synthetic records (train format), train mode only")
     parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
     parser.add_argument("--ckpt-min-tokens", type=int, default=0,
@@ -394,6 +427,11 @@ def main(argv=None) -> int:
         parser.error("--extra-records and --extra-catalog go together")
     if args.mode == "train" and _thinking(json.loads(args.config.read_text(encoding="utf-8"))) != bool(args.rationales):
         parser.error("--rationales goes with a config whose chat_template_kwargs has enable_thinking (#148)")
+    if args.think_max_step is not None:
+        if args.think_max_step < 0 or not args.rationales:
+            parser.error("--think-max-step needs --rationales and a non-negative step (#177)")
+        if args.rationale_max_step is not None and args.rationale_max_step > args.think_max_step:
+            parser.error("--rationale-max-step above --think-max-step: those rationales would never be trained")
     (train if args.mode == "train" else evaluate)(args)
     return 0
 
