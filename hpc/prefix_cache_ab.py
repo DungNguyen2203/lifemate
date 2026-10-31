@@ -24,6 +24,9 @@ parser.add_argument("--split-file", type=Path, required=True)
 parser.add_argument("--config", type=Path, default=root / "configs" / "llm-model.example.json")
 parser.add_argument("--samples", type=int, default=30)
 parser.add_argument("--seed", type=int, default=20261027)
+parser.add_argument("--modes", default="off,cache", help="#183: off, cache (KV crop) or snapshot (hybrid models)")
+parser.add_argument("--prompt-version", default="v1")
+parser.add_argument("--target-format", default="json")
 args = parser.parse_args()
 
 folder = args.data_root / "train"
@@ -31,7 +34,8 @@ records = [json.loads(line) for line in (folder / "train.jsonl").open(encoding="
 catalog = json.loads((folder / "train_tools_catalog.json").read_text(encoding="utf-8"))
 dev = json.loads(args.split_file.read_text(encoding="utf-8"))["dev"]
 chosen = set(random.Random(args.seed).sample(sorted(dev), args.samples))
-examples = build_examples(records, catalog, chosen)
+examples = build_examples(records, catalog, chosen, prompt_version=args.prompt_version,
+                          target_format=args.target_format)
 
 llm = LocalLLM.from_config(args.config)
 llm.load()
@@ -39,10 +43,14 @@ llm.generate(examples[0]["messages"], examples[0]["tools"])  # warm-up, not time
 result = {"gpu": __import__("torch").cuda.get_device_name(0), "samples": len(chosen),
           "generations": len(examples), "modes": {}}
 outputs = {}
-for mode in (False, True):
-    llm.prefix_cache, llm._cache, llm._cached_ids = mode, None, []
+modes = args.modes.split(",")
+for mode in modes:
+    llm.prefix_cache, llm.prefix_snapshot = mode == "cache", mode == "snapshot"
+    llm.reset_cache()
     per_sample, per_call, texts, out_tokens = {}, [], [], []
-    for example in examples:
+    for index, example in enumerate(examples):
+        if index and example["id"] != examples[index - 1]["id"]:
+            llm.reset_cache()  # as the agent does per sample (R1)
         start = time.perf_counter()
         texts.append(llm.generate(example["messages"], example["tools"]))
         seconds = time.perf_counter() - start
@@ -51,7 +59,7 @@ for mode in (False, True):
         per_sample[example["id"]] = per_sample.get(example["id"], 0.0) + seconds
     outputs[mode] = texts
     totals = sorted(per_sample.values())
-    result["modes"]["cache_on" if mode else "cache_off"] = {
+    result["modes"][mode] = {
         "call_s_p50": round(statistics.median(per_call), 3), "call_s_max": round(max(per_call), 3),
         "sample_llm_s_p50": round(statistics.median(totals), 3),
         "sample_llm_s_p95": round(totals[min(len(totals) - 1, int(0.95 * len(totals)))], 3),
@@ -59,10 +67,10 @@ for mode in (False, True):
         "out_tokens_p50": statistics.median(out_tokens), "out_tokens_max": max(out_tokens),
         "stop_turn_s_p50": round(statistics.median([t for t, x in zip(per_call, texts) if "<tool_call>" not in x] or [0]), 3)}
     print(json.dumps(result["modes"]), flush=True)
-same = [a == b for a, b in zip(outputs[False], outputs[True])]
+same = [a == b for a, b in zip(outputs[modes[0]], outputs[modes[-1]])]
 result["identical_outputs"] = f"{sum(same)}/{len(same)}"
 result["first_mismatch"] = next((i for i, ok in enumerate(same) if not ok), None)
-for mode in (False, True):  # dev gold only scores the two modes against each other
+for mode in modes:  # dev gold only scores the two modes against each other
     scores = [score_next_call(t, e["target"]) for t, e in zip(outputs[mode], examples)]
-    result["modes"]["cache_on" if mode else "cache_off"]["next_call_exact"] = sum(x["exact"] for x in scores)
+    result["modes"][mode]["next_call_exact"] = sum(x["exact"] for x in scores)
 print(json.dumps(result, indent=1))

@@ -3,7 +3,8 @@ import os
 import unittest
 from pathlib import Path
 
-from lifemate.llm_backend import LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, stop_token_ids
+from lifemate.llm_backend import (LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, snapshot_plan,
+                                  stop_token_ids)
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "llm-model.example.json"
 
@@ -51,6 +52,15 @@ class LocalLLMConfigTests(unittest.TestCase):
         self.assertEqual(reusable_prefix([1, 2, 3], [1, 2, 3, 4], cached=4), 2)  # identical prompt: recompute last
         self.assertEqual(reusable_prefix([1, 2, 3, 4], [1, 2], cached=1), 1)   # never beyond what is cached
         self.assertEqual(reusable_prefix([7, 2], [1, 2], cached=2), 0)
+
+    def test_snapshot_plan_extends_only_a_still_valid_prefix(self):  # #183
+        self.assertEqual(snapshot_plan([1, 2, 3, 4, 5, 6], [1, 2, 3, 4], snap_ids=[1, 2]), (4, 2))
+        self.assertEqual(snapshot_plan([1, 2, 3, 4, 5], [1, 2, 3], snap_ids=[1, 2, 3]), (3, 3))  # retry: reuse as is
+        self.assertEqual(snapshot_plan([1, 9, 3, 4, 5], [1, 9, 3], snap_ids=[1, 2]), (3, 0))  # stale: fresh prefill
+        self.assertEqual(snapshot_plan([1, 2, 3, 4], [1, 2, 7], snap_ids=[]), (0, 0))  # rendered prefix differs
+        self.assertEqual(snapshot_plan([1, 2, 3], [1, 2, 3], snap_ids=[]), (0, 0))  # nothing left to generate from
+        self.assertFalse(LocalLLM.from_mapping(config()).prefix_snapshot)
+        self.assertTrue(LocalLLM.from_mapping(config(prefix_snapshot=True)).prefix_snapshot)
 
     def test_rejects_context_over_limit(self):
         with self.assertRaisesRegex(ValueError, "16384"):
