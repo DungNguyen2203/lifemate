@@ -158,5 +158,23 @@ class ThinkPackingTests(unittest.TestCase):  # #177: think only at steps <= N so
             self.assertEqual(load_rationales(path, None), {"a#0": "x", "a#1": "y"})
 
 
+class EvalDecodeTests(unittest.TestCase):  # 31/10: the eval decode must stop at <|im_end|> like inference (#104)
+    def test_generation_stops_at_the_turn_end(self):
+        from training.train_planner import generation_kwargs
+
+        class Tok:
+            eos_token_id = 248044
+
+            def convert_tokens_to_ids(self, token):
+                return {"<|im_end|>": 248046}.get(token)
+
+        class Model:
+            generation_config = type("G", (), {"eos_token_id": 248044})()
+
+        kw = generation_kwargs(Tok(), Model())
+        self.assertEqual(kw["eos_token_id"], [248044, 248046])
+        self.assertEqual((kw["do_sample"], kw["max_new_tokens"], kw["pad_token_id"]), (False, 256, 248044))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,7 @@ from lifemate.catalog import tools_for_sample  # noqa: E402
 from lifemate.context_builder import PROMPT_VERSIONS, ContextBudgetError, attach_rationales, render_prompt, to_chat_tools  # noqa: E402
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
+from lifemate.llm_backend import stop_token_ids  # noqa: E402
 from augment import (AugmentConfig, augment_record, empty_read_counterfactual,  # noqa: E402
                      two_candidates_counterfactual, uninstall_counterfactual)
 from prepare_planner_data import examples_for_record  # noqa: E402
@@ -321,6 +322,14 @@ def train(args) -> None:
     log.close()
 
 
+def generation_kwargs(tokenizer, model) -> dict:
+    """Greedy next-call decode that stops at the turn end, like inference (#104, 31/10: Qwen3.5's
+    generation_config only lists <|endoftext|>, so 7961's decode wrote the right call and then
+    "user\nuser\n..." for 256 tokens; 1059/1072 steps counted as invalid and the DPO pairs were noise)."""
+    return dict(do_sample=False, max_new_tokens=256, pad_token_id=tokenizer.eos_token_id,
+                eos_token_id=stop_token_ids(tokenizer, model.generation_config.eos_token_id))
+
+
 def evaluate(args) -> None:
     import torch
     from peft import PeftModel
@@ -354,7 +363,7 @@ def evaluate(args) -> None:
             row = {"id": example["id"], "step": example["step"], "prompt_tokens": count,
                    "kind": "stop" if example["target"] == STOP_TEXT else "call"}
             for variant in (("lora",) if args.skip_base else ("base", "lora")):
-                kw = dict(do_sample=False, max_new_tokens=256)
+                kw = generation_kwargs(tokenizer, model)
                 with torch.inference_mode():
                     if variant == "base":
                         with model.disable_adapter():
