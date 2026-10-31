@@ -40,6 +40,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | B0 + ASR 7121 (29/10) | B0, chỉ đổi ASR sang A2 medium (dev291 +2.38) | 49.11 |
 | B0 + ASR large 7244 (29/10) | B0, chỉ đổi ASR sang A2 large (WER 8.80%, entity-error 12.71%) | 50.93 |
 | **Final v1 (30/10)** | Qwen3 + prompt v3 + augmentation, train toàn bộ dữ liệu, ASR large | **53.66** |
+| Final v2 (31/10, job 7898→7728) | **Qwen3.5-4B** + prompt v3 + augmentation, toàn bộ 1545, ASR large; 634 dòng, validate OK; thời gian p50/p95/max 9.6 / 19.7 / 25.6s (MIG), 0 timeout, 1 sample hết bước | chờ nộp |
 
 **Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
 
@@ -55,12 +56,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 07:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **31/10/2026 09:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| Qwen3.5 + v3 vs Qwen3.5 + v1 (7730 vs 7463, fold lớn, fla) | fold dev291 | 55.29 vs 55.79, Δ −0.49, CI90 [−4.16, 3.11], P 0.41 | v3 không thêm điểm trên Qwen3.5 (nhiễu) | [#104](https://github.com/DungNguyen2203/lifemate/issues/104) |
 | D5 pilot: Qwen3.5-35B sinh 200 → Gemma verify (7733/7734) | đọc tay | **G0 không đạt**: 36/109 lặp câu hiện tại vào history, 5/15 audio_text giọng trợ lý → **bỏ D5** (31/10) | — | [#65](https://github.com/DungNguyen2203/lifemate/issues/65) |
 | Tất định Qwen3.5 + ASR large: dev291 thứ tự ngược (7775) vs xuôi (7464) | dev291 | **291/291 giống từng byte** | R1/R2 đạt | [#55](https://github.com/DungNguyen2203/lifemate/issues/55) |
 | Audit tham số Qwen3.5 (7274) + ASR large 7244 (job 7774) | safetensors | **5.815B** (LLM 4.206B + ASR 1.610B) | dưới giới hạn <6B, LLM <5B | [#92](https://github.com/DungNguyen2203/lifemate/issues/92) |
