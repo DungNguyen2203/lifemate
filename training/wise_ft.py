@@ -69,11 +69,24 @@ def merge_into(weights: dict, delta: dict) -> None:
         weight.copy_((weight.float() + value).to(weight.dtype))
 
 
+def parse_alphas(text: str) -> list[float]:
+    alphas = [float(a) for a in str(text).split(",") if a.strip()]
+    if not alphas or any(not 0 < a <= 2 for a in alphas):
+        raise ValueError("alpha must be in (0, 2]")
+    return alphas
+
+
+def alpha_outputs(alphas: list[float], out: Path) -> list[tuple[float, Path]]:
+    """A single alpha keeps the old layout (<out> itself); several go to <out>/alpha_<a>."""
+    return [(alphas[0], out)] if len(alphas) == 1 else [(a, out / f"alpha_{a:g}") for a in alphas]
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/wise_ft.py")
     parser.add_argument("--config", type=Path, required=True, help="base LLM config (repo + revision)")
     parser.add_argument("--adapters", type=Path, nargs="+", required=True)
-    parser.add_argument("--alpha", type=float, required=True)
+    parser.add_argument("--alpha", type=parse_alphas, required=True,
+                        help="one value, or a comma list (0.6,0.8,1.0): one merged model per alpha in <out>/alpha_<a>")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--check-against", type=Path, help="a PEFT-merged model; prints the max abs weight difference")
     args = parser.parse_args(argv)
@@ -84,23 +97,24 @@ def main(argv=None) -> int:
     config = json.loads(args.config.read_text(encoding="utf-8"))
     kwargs = dict(revision=config["revision"], local_files_only=True)
 
-    model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)
-    with torch.no_grad():
-        modules = stream_merge(dict(model.named_parameters()), args.adapters, args.alpha)
-    model.config.use_cache = True
-    args.out.mkdir(parents=True, exist_ok=False)
-    model.save_pretrained(args.out)
-    AutoTokenizer.from_pretrained(config["repo"], **kwargs).save_pretrained(args.out)
-    (args.out / "wise_ft.json").write_text(json.dumps({
-        "base": f"{config['repo']}@{config['revision']}", "alpha": args.alpha,
-        "adapters": [str(a) for a in args.adapters], "modules": modules,
-        "params": sum(p.numel() for p in model.parameters())}, indent=1), encoding="utf-8")
-    if args.check_against:  # alpha 1 with one adapter must reproduce merge_and_unload up to bf16 rounding
+    for alpha, out in alpha_outputs(args.alpha, args.out):
+        model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)  # fresh base
+        with torch.no_grad():
+            modules = stream_merge(dict(model.named_parameters()), args.adapters, alpha)
+        model.config.use_cache = True
+        out.mkdir(parents=True, exist_ok=False)
+        model.save_pretrained(out)
+        AutoTokenizer.from_pretrained(config["repo"], **kwargs).save_pretrained(out)
+        (out / "wise_ft.json").write_text(json.dumps({
+            "base": f"{config['repo']}@{config['revision']}", "alpha": alpha,
+            "adapters": [str(a) for a in args.adapters], "modules": modules,
+            "params": sum(p.numel() for p in model.parameters())}, indent=1), encoding="utf-8")
+        print(json.dumps({"out": str(out), "alpha": alpha, "adapters": len(args.adapters)}))
+    if args.check_against and len(args.alpha) == 1:  # alpha 1 with one adapter must reproduce merge_and_unload up to bf16 rounding
         ref = AutoModelForCausalLM.from_pretrained(args.check_against, dtype=torch.bfloat16, local_files_only=True)
         ref_params = dict(ref.named_parameters())
         diff = max((p.float() - ref_params[k].float()).abs().max().item() for k, p in model.named_parameters())
         print(json.dumps({"check_against": str(args.check_against), "max_abs_diff": diff}))
-    print(json.dumps({"out": str(args.out), "alpha": args.alpha, "adapters": len(args.adapters)}))
     return 0
 
 

@@ -1,12 +1,17 @@
+from __future__ import annotations
+
+import importlib.util
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-import torch
-from safetensors.torch import load_file, save_file
+ML = all(importlib.util.find_spec(m) for m in ("torch", "safetensors"))
+if ML:  # ML extras are not installed in CI (pip install -e .)
+    import torch
+    from safetensors.torch import load_file, save_file
 
-from training.average_asr import average_checkpoints
+    from training.average_asr import average_checkpoints
 
 
 def ckpt(folder: Path, value: float, extra: str = "x"):
@@ -18,6 +23,7 @@ def ckpt(folder: Path, value: float, extra: str = "x"):
     return folder
 
 
+@unittest.skipUnless(ML, "torch/safetensors are ML extras")
 class AverageAsrTests(unittest.TestCase):  # #120: weight averaging of the last ASR checkpoints
     def test_float_tensors_are_averaged_other_files_copied_from_the_last(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -19,7 +19,8 @@
   "num_beams": 1,
   "do_sample": false,
   "max_new_tokens": 225,
-  "max_audio_seconds": 30,
+  "chunk_seconds": 28,
+ "chunk_seconds_note": "R4: clips longer than 28s are split at the quietest point and transcribed piece by piece (asr.split_frames); nothing is rejected or truncated",
   "offline": "local_files_only=True; HF_HOME on E:/AI-Cache/huggingface locally",
   "note": "candidate for P21 v3; total with Qwen3-4B must stay <6B"
 }

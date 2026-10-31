@@ -82,5 +82,13 @@ class RolloutTests(unittest.TestCase):
         self.assertAlmostEqual(adv[1], -1.0, places=3)
 
 
+class RetiredTests(unittest.TestCase):  # 2910 §8.9
+    def test_train_rl_refuses_to_run(self):
+        from training.train_rl import main
+        with self.assertRaises(SystemExit) as stop:
+            main(["--data-root", "x", "--split-file", "y"])
+        self.assertIn("retired", str(stop.exception.code))
+
+
 if __name__ == "__main__":
     unittest.main()

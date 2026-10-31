@@ -16,6 +16,7 @@
 #SBATCH --error=/datastore/%u/lifemate/logs/rl_%j.err
 
 set -euo pipefail
+echo 'RETIRED: multi-env RL breaks the one-ToolEnv-per-sample rule (2910 §8.9, #25); this job must not be submitted' >&2; exit 2
 [[ -n "${SLURM_JOB_ID:-}" && -d "${BASE_RUN:-}/merged" ]] || { echo 'BLOCKED: run inside Slurm with BASE_RUN=<run with merged/>' >&2; exit 2; }
 source src/hpc/env.sh
 python -c "import peft" 2>/dev/null || pip install --no-index --no-deps wheels/peft-0.21.2-py3-none-any.whl

@@ -1,12 +1,17 @@
+from __future__ import annotations
+
+import importlib.util
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-import torch
-from safetensors.torch import save_file
+ML = all(importlib.util.find_spec(m) for m in ("torch", "safetensors"))
+if ML:  # ML extras are not installed in CI (pip install -e .)
+    import torch
+    from safetensors.torch import save_file
 
-from training.wise_ft import combine, lora_deltas, merge_into, stream_merge
+    from training.wise_ft import combine, lora_deltas, merge_into, stream_merge
 
 
 def adapter(folder: Path, a: torch.Tensor, b: torch.Tensor, r=2, alpha=4, **extra):
@@ -18,6 +23,17 @@ def adapter(folder: Path, a: torch.Tensor, b: torch.Tensor, r=2, alpha=4, **extr
     return folder
 
 
+class AlphaListTests(unittest.TestCase):  # 2910 P3: one run merges several alphas
+    def test_parse_and_output_layout(self):
+        from training.wise_ft import alpha_outputs, parse_alphas
+        self.assertEqual(parse_alphas("0.6,0.8,1.0"), [0.6, 0.8, 1.0])
+        self.assertEqual(alpha_outputs([0.8], Path("o")), [(0.8, Path("o"))])
+        self.assertEqual(alpha_outputs([0.6, 1.0], Path("o")), [(0.6, Path("o/alpha_0.6")), (1.0, Path("o/alpha_1"))])
+        with self.assertRaises(ValueError):
+            parse_alphas("0,1")
+
+
+@unittest.skipUnless(ML, "torch/safetensors are ML extras")
 class WiseFtTests(unittest.TestCase):  # P3 (#87)
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -119,6 +119,20 @@ class AppHoldoutTests(unittest.TestCase):
         self.assertLessEqual({"podcast_radio", "home_energy", "package_tracking", "household_chores",
                               "subscriptions"}, set(HOLDOUT10_APPS))
 
+    def test_holdout10_keyword_selects_the_ten_app_list(self):
+        from unittest import mock
+        seen = {}
+
+        def fake(records, train_ids, apps):
+            seen["apps"] = list(apps)
+            return {"train": [], "dev": ["invented_1"]}
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("lifemate.dev_split.app_holdout_split", fake):
+            root = Path(tmp)
+            make_dataset(root / "data", rows=[record_fixture()])
+            main(["--data-root", str(root / "data"), "--out", str(root / "out"), "--holdout-apps", "holdout10"])
+        self.assertEqual(seen["apps"], list(HOLDOUT10_APPS))
+
     def test_name_sets_output_folder_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

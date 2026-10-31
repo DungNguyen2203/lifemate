@@ -20,10 +20,10 @@ Status 27/10/2026: chưa có hướng dẫn Docker chính thức của BTC (port
 | Split | tự phát hiện duy nhất một split; nhiều split → lỗi rõ | không đoán | `LIFEMATE_SPLIT` |
 | Output | `/app/result/submission.jsonl` (+ journal `/app/result/run/`) | `result/` tương đối WORKDIR `/app` | `LIFEMATE_RESULT_DIR` |
 | Entry | `ENTRYPOINT python -m lifemate.container`, không tham số | chạy một lệnh | — |
-| GPU | `docker run --gpus all`; torch 2.11.0+cu128 (driver ≥570) | A30 hỗ trợ CUDA 12.8; driver BTC chưa biết | `--build-arg TORCH_INDEX=…/whl/cu126` khi build (R7, #92) |
+| GPU | `docker run --gpus all`; torch 2.11.0+**cu126** mặc định (dải driver rộng hơn cu128, vốn cần ≥570) | Driver A30 của BTC chưa biết | `--build-arg TORCH_INDEX=…/whl/cu128` khi đã biết driver ≥570 (R7, #92, 2910) |
 | Cache ghi được | `HF_HOME`, `TRITON_CACHE_DIR`, `TORCHINDUCTOR_CACHE_DIR`, `XDG_CACHE_HOME` đều ở `/tmp`; offline (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`) | chạy được kể cả khi image read-only + tmpfs | env khi `docker run` |
 | Đếm tham số | lúc build chạy `python -m lifemate.model_audit` → `/app/model_audit.json` (tham số từ header safetensors, sha256 từng file); vượt <6B / LLM <5B thì build lỗi | checklist §8.7 | — |
-| Base image | `python:3.12-slim` + wheels cu128 (CUDA runtime đi kèm wheel) | nhỏ, không cần CUDA toolkit | — |
+| Base image | `python:3.12-slim` + wheels cu126 (CUDA runtime đi kèm wheel); `--build-arg EXTRA_PIP=...` để bake thêm wheel (ví dụ flash-linear-attention cho Qwen3.5) | nhỏ, không cần CUDA toolkit | — |
 | Mẫu timeout/lỗi | vẫn có dòng: tool calls + hash **thật** mà môi trường SDK duy nhất của mẫu đã ghi (`--partial-rows`) | thiếu dòng có thể làm file bị loại; không bịa | bỏ cờ trong `container.py` |
 | Mẫu mất (crash giữa mẫu) | chặn file cuối | không có hash thật | — |
 | Warm-up | nạp model một lần trong worker trước mẫu đầu; deadline 30s tính từng mẫu | chưa biết BTC tính thế nào | — |
