@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timedelta
 
 from .contracts import Observation, Request
-from .vi_itn import NUMBER_WORDS, find_vi_numbers, find_vi_times
+from .vi_itn import NUMBER_WORDS, elapsed_minutes, find_vi_numbers, find_vi_times
 
 MAX_CONTEXT_TOKENS = 16_384  # competition ceiling
 # v1: prompt of LoRA v1-v3 (P22), kept byte-identical so those adapters see their training prompt.
@@ -16,7 +16,10 @@ MAX_CONTEXT_TOKENS = 16_384  # competition ceiling
 # Training data must be rendered with the same version the deployed adapter uses.
 # v4 (decision #124): v3 + one rule in the v1 system prompt: search with the user's exact words, list without
 # arguments when there is nothing to filter (264/279 train gold queries are verbatim, 60% of reads take none).
-PROMPT_VERSIONS = ("v1", "v2", "v3", "v4")
+# v5 (v2.1 #8, needs a decision issue before a submission uses it): v3 + description-first tool rendering
+# ("[GHI]"/"[ĐỌC]" tags, "<param>: ID lấy từ kết quả <x-ref>" notes) + an elapsed-minutes hint ("từ X đến giờ").
+PROMPT_VERSIONS = ("v1", "v2", "v3", "v4", "v5")
+KIND_TAGS_V5 = {"read": "[ĐỌC] ", "write": "[GHI] ", "meta": ""}
 WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
 KIND_TAGS = {"read": "[đọc] ", "write": "[ghi] ", "meta": ""}
 
@@ -97,7 +100,7 @@ def calendar_facts(current_time: str) -> dict:
             "this_week": week(monday), "next_week": week(monday + timedelta(days=7)), "example_time": example}
 
 
-def value_hints(text: str, current_time: str) -> str:
+def value_hints(text: str, current_time: str, elapsed: bool = False) -> str:
     """v3: numbers said in words and every resolvable time in `text`; "" when there is nothing to add.
     A number already written as digits adds nothing; an ambiguous clock ("tám giờ") is left out.
     Numbers inside time phrases ("tám giờ", "kém mười lăm", "hôm hai chín") belong to the time hint."""
@@ -116,11 +119,15 @@ def value_hints(text: str, current_time: str) -> str:
     times = [t for t in (find_vi_times(text, now) if now else []) if t is not None and (t.hour, t.minute) != (0, 0)]
     parts = [f"số {n}" for n in dict.fromkeys(numbers)]
     parts += [f"giờ {t.isoformat(timespec='seconds')}" for t in dict.fromkeys(times)]
+    if elapsed and now is not None:  # v5: "từ X đến giờ" as minutes (v3/v4 hints stay byte-identical)
+        minutes = elapsed_minutes(text, now)
+        if minutes is not None:
+            parts.append(f"đã {minutes} phút")
     return f"[gợi ý: {'; '.join(parts)}]" if parts else ""
 
 
 def _user(text: str, current_time: str, prompt_version: str) -> str:
-    hint = value_hints(text, current_time) if prompt_version in ("v3", "v4") else ""
+    hint = value_hints(text, current_time, elapsed=prompt_version == "v5") if prompt_version in ("v3", "v4", "v5") else ""
     return f"{text}\n{hint}" if hint else text
 
 
@@ -132,6 +139,13 @@ def to_chat_tools(tools: list[dict], prompt_version: str = "v1") -> list[dict]:
         description = tool.get("description", "")
         if prompt_version == "v2":
             description = KIND_TAGS.get(tool.get("kind"), "") + description
+        elif prompt_version == "v5":
+            description = KIND_TAGS_V5.get(tool.get("kind"), "") + description
+            refs = [f"{name}: ID lấy từ kết quả {spec['x-ref']}"
+                    for name, spec in ((tool.get("parameters") or {}).get("properties") or {}).items()
+                    if isinstance(spec, dict) and spec.get("x-ref")]
+            if refs:
+                description += " (" + "; ".join(refs) + ")"
         if tool.get("returns"):
             description += f" (trả về: {tool['returns']})"
         chat.append({"type": "function", "function": {

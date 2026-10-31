@@ -46,10 +46,11 @@ class AugmentConfig:
     uninstall_prob: float = 0.0
     ask_cf_prob: float = 0.0
     empty_read_prob: float = 0.0
+    mask_prob: float = 0.0  # v2.1 #3 (Hammer): names become meaningless strings, only descriptions carry meaning
 
     @property
     def active(self) -> bool:
-        return bool(self.rename_prob or self.shuffle_tools or self.drop_app_prob)
+        return bool(self.rename_prob or self.shuffle_tools or self.drop_app_prob or self.mask_prob)
 
 
 def _app(name: str) -> str:
@@ -70,13 +71,18 @@ def _rename_word(word: str, rng: random.Random) -> str:
     return rng.choice(VERB_SYNONYMS[word]) if word in VERB_SYNONYMS else word
 
 
-def _name_maps(tools: list[dict], rng: random.Random) -> tuple[dict, dict]:
+def _token(prefix: str, rng: random.Random) -> str:
+    return f"{prefix}{rng.getrandbits(24):06x}"
+
+
+def _name_maps(tools: list[dict], rng: random.Random, mask: bool = False) -> tuple[dict, dict]:
     apps = sorted({_app(t["name"]) for t in tools if t["name"] != SYSTEM_TOOL})
     taken: set[str] = set()
     app_map = {}
     for app in apps:
         for _ in range(20):
-            new = f"{rng.choice(APP_WORDS)}_{app.split('_')[0][:4]}{rng.choice(APP_WORDS)}"
+            new = (_token("app_", rng) if mask else
+                   f"{rng.choice(APP_WORDS)}_{app.split('_')[0][:4]}{rng.choice(APP_WORDS)}")
             if new not in taken and new not in apps:
                 break
         taken.add(new)
@@ -86,7 +92,7 @@ def _name_maps(tools: list[dict], rng: random.Random) -> tuple[dict, dict]:
         if tool["name"] == SYSTEM_TOOL:
             continue
         app, suffix = tool["name"].split(".", 1)
-        new_suffix = "_".join(_rename_word(w, rng) for w in suffix.split("_"))
+        new_suffix = _token("fn_", rng) if mask else "_".join(_rename_word(w, rng) for w in suffix.split("_"))
         new = f"{app_map[app]}.{new_suffix}"
         if new in tool_map.values():
             new = f"{app_map[app]}.{suffix}"
@@ -94,8 +100,16 @@ def _name_maps(tools: list[dict], rng: random.Random) -> tuple[dict, dict]:
     return app_map, tool_map
 
 
-def _param_map(tool: dict) -> dict:
+def _param_map(tool: dict, rng: random.Random | None = None) -> dict:
+    """Synonym renaming, or (with `rng`, Hammer masking) a meaningless name for every parameter."""
     props = (tool.get("parameters") or {}).get("properties") or {}
+    if rng is not None:
+        names: list[str] = []
+        while len(names) < len(props):
+            new = _token("arg_", rng)
+            if new not in names and new not in props:
+                names.append(new)
+        return dict(zip(props, names))
     mapping = {}
     for name in props:
         parts = name.split("_")
@@ -138,10 +152,11 @@ def _rename_call(call: dict, tool_map: dict, param_maps: dict) -> dict:
     return {**call, "name": tool_map[name], "arguments": {params.get(k, k): v for k, v in arguments.items()}}
 
 
-def rename_record(item: dict, tools: list[dict], rng: random.Random) -> tuple[dict, list[dict]]:
-    """Consistently renamed copy of (record, offered tools)."""
-    app_map, tool_map = _name_maps(tools, rng)
-    param_maps = {t["name"]: _param_map(t) for t in tools if t["name"] != SYSTEM_TOOL}
+def rename_record(item: dict, tools: list[dict], rng: random.Random, mask: bool = False) -> tuple[dict, list[dict]]:
+    """Consistently renamed copy of (record, offered tools). `mask` (Hammer, v2.1 #3): app, tool and
+    parameter names become random strings, so only descriptions and "ID from tool X" carry meaning."""
+    app_map, tool_map = _name_maps(tools, rng, mask)
+    param_maps = {t["name"]: _param_map(t, rng if mask else None) for t in tools if t["name"] != SYSTEM_TOOL}
     new_tools = [t if t["name"] == SYSTEM_TOOL else _rename_schema(t, tool_map[t["name"]], param_maps[t["name"]], tool_map)
                  for t in tools]
     item = copy.deepcopy(item)
@@ -169,7 +184,9 @@ def augment_record(item: dict, tools: list[dict], rng: random.Random, config: Au
     """Apply the configured transforms; the original objects are never mutated."""
     if config.drop_app_prob:
         item, tools = drop_unused_apps(item, tools, rng, config.drop_app_prob)
-    if config.rename_prob and rng.random() < config.rename_prob:
+    if config.mask_prob and rng.random() < config.mask_prob:
+        item, tools = rename_record(item, tools, rng, mask=True)
+    elif config.rename_prob and rng.random() < config.rename_prob:
         item, tools = rename_record(item, tools, rng)
     if config.shuffle_tools:
         system = [t for t in tools if t["name"] == SYSTEM_TOOL]

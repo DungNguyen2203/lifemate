@@ -19,7 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lifemate.context_builder import ContextBudgetError, render_prompt  # noqa: E402
 from lifemate.evaluation import fuzzy_fields  # noqa: E402
-from rewards import batch_rewards  # noqa: E402
+from augment import AugmentConfig  # noqa: E402
+from lifemate.context_builder import PROMPT_VERSIONS  # noqa: E402
+from rewards import batch_rewards, group_variance_share  # noqa: E402
 from train_planner import LORA_TARGETS, STOP_TEXT, _load, build_examples  # noqa: E402
 
 
@@ -37,7 +39,16 @@ def main(argv=None) -> int:
     parser.add_argument("--split-file", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True, help="LLM config whose repo is the merged SFT model")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1")
+    parser.add_argument("--target-format", choices=("json", "xml"), default="json", help="xml for Qwen3.5")
+    parser.add_argument("--reward", choices=("partial", "exact"), default="exact",
+                        help="v2.1 #2: exact = Tool-N1 binary reward (default); partial = the old ToolRL shaping")
+    parser.add_argument("--rename-prob", type=float, default=0.0, help="share of prompts with renamed tools")
+    parser.add_argument("--mask-prob", type=float, default=0.5,
+                        help="v2.1 #2/#3: share of prompts with random-string tool names (fresh per prompt)")
+    parser.add_argument("--smoke", type=int, default=0,
+                        help="v2.1 #2: sample this many prompts x num_generations, print the share of groups with "
+                             "reward variance (gate before the long run) and exit")
     parser.add_argument("--normalize-digits", action="store_true")
     parser.add_argument("--extra-records", type=Path)
     parser.add_argument("--extra-catalog", type=Path)
@@ -67,7 +78,9 @@ def main(argv=None) -> int:
     tokenizer = AutoTokenizer.from_pretrained(config["repo"], **kwargs)
     rows, skipped = [], 0
     examples = build_examples(records, catalog, set(split["train"]), seed=args.seed,
-                              prompt_version=args.prompt_version, normalize_digits=args.normalize_digits)
+                              prompt_version=args.prompt_version, normalize_digits=args.normalize_digits,
+                              target_format=args.target_format,
+                              augment=AugmentConfig(rename_prob=args.rename_prob, mask_prob=args.mask_prob))
     for example in select_prompts(examples, stop_share=args.stop_share, limit=args.limit, seed=args.seed):
         try:
             text, count = render_prompt(example["messages"], example["tools"], tokenizer,
@@ -83,10 +96,25 @@ def main(argv=None) -> int:
     fuzzy = fuzzy_fields(catalog)
 
     def reward(completions, target, **_):
-        return batch_rewards(completions, target, fuzzy)
+        return batch_rewards(completions, target, fuzzy, args.reward)
 
     model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)
     torch.backends.cuda.enable_cudnn_sdp(False)  # same as inference (LocalLLM.load)
+    if args.smoke:
+        model = model.cuda().eval()
+        rewards = []
+        for row in rows[:args.smoke]:
+            ids = tokenizer(row["prompt"], return_tensors="pt", add_special_tokens=False).to("cuda")
+            with torch.inference_mode():
+                out = model.generate(**ids, do_sample=True, temperature=args.temperature,
+                                     num_return_sequences=args.num_generations, max_new_tokens=256)
+            texts = tokenizer.batch_decode(out[:, ids["input_ids"].shape[1]:], skip_special_tokens=True)
+            rewards += batch_rewards(texts, [row["target"]] * len(texts), fuzzy, args.reward)
+        share = group_variance_share(rewards, args.num_generations)
+        print(json.dumps({"smoke_prompts": min(args.smoke, len(rows)), "mean_reward": round(sum(rewards) / len(rewards), 3),
+                          "groups_with_variance": round(share, 3),
+                          "gate": "pass" if share >= 0.3 else "FAIL: most groups score the same, GRPO has little to learn"}))
+        return 0
     training_args = GRPOConfig(
         output_dir=str(args.out), learning_rate=args.lr, num_train_epochs=args.epochs, beta=args.beta,
         num_generations=args.num_generations, temperature=args.temperature,

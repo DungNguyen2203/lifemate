@@ -132,6 +132,49 @@ def _value(name: str, value, spec: dict, tz, now=None):
     return value
 
 
+SNAP_MIN_F1 = 0.8
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text)
+
+
+def _f1(a: list[str], b: list[str]) -> float:
+    common = sum(min(a.count(w), b.count(w)) for w in set(a))
+    if not common:
+        return 0.0
+    precision, recall = common / len(b), common / len(a)
+    return 2 * precision * recall / (precision + recall)
+
+
+def snap_query(tool: dict, arguments: dict, utterance: str) -> dict:
+    """v2.1 #4 (L4): gold search queries are the user's own words (256/279 train reads), and `query`
+    is not fuzzy in either catalog, so one changed word loses the call. A read tool's `query` that is
+    not already a span of the utterance is replaced by the utterance span with the highest token F1,
+    when that F1 is >= 0.8. On train gold this changes 7/279 queries (2.5%). Never raises."""
+    if tool.get("kind") != "read" or not isinstance(arguments, dict) or not utterance:
+        return arguments
+    query = arguments.get("query")
+    spec = ((tool.get("parameters") or {}).get("properties") or {}).get("query", {})
+    if not isinstance(query, str) or not query.strip() or spec.get("x-match") or spec.get("enum") or spec.get("format"):
+        return arguments
+    target = [w.lower() for w in _words(query)]
+    original = _words(utterance)
+    lowered = [w.lower() for w in original]
+    if not target or f" {' '.join(target)} " in f" {' '.join(lowered)} ":
+        return arguments  # already the user's words; case is left alone (case-sensitive snapping would
+        # change 38/279 train gold queries, whose casing often differs from the transcript)
+    best, span = 0.0, None
+    for i in range(len(lowered)):
+        for j in range(i + 1, min(len(lowered), i + len(target) + 3) + 1):
+            score = _f1(target, lowered[i:j])
+            if score > best:
+                best, span = score, (i, j)
+    if span is None or best < SNAP_MIN_F1:
+        return arguments
+    return {**arguments, "query": " ".join(original[span[0]:span[1]])}
+
+
 def normalize_arguments(tool: dict, arguments: dict, current_time: str | None = None) -> dict:
     """Return a cleaned copy; never raises (anything unrecognized is passed through unchanged)."""
     if not isinstance(arguments, dict):

@@ -187,3 +187,22 @@ class RealTokenizerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PromptV5Tests(unittest.TestCase):  # v2.1 #8
+    def test_v5_tags_kind_and_id_provenance(self):
+        tool = {"name": "pet.book", "kind": "write", "description": "Đặt lịch",
+                "parameters": {"type": "object", "properties": {"pet_id": {"type": "string", "x-ref": "pet.pets"}}}}
+        description = to_chat_tools([tool], "v5")[0]["function"]["description"]
+        self.assertTrue(description.startswith("[GHI] Đặt lịch"))
+        self.assertIn("pet_id: ID lấy từ kết quả pet.pets", description)
+        self.assertEqual(to_chat_tools([tool], "v3")[0]["function"]["description"], "Đặt lịch")
+
+    def test_v5_adds_elapsed_minutes_and_v3_hints_are_unchanged(self):
+        from lifemate.context_builder import value_hints
+        now = "2026-10-31T17:05:00+07:00"
+        self.assertIn("đã 35 phút", value_hints("chạy từ bốn rưỡi đến giờ", now, elapsed=True))
+        self.assertNotIn("phút", value_hints("chạy từ bốn rưỡi đến giờ", now))
+        v3 = build_messages(request(), [], "v3")
+        v5 = build_messages(request(), [], "v5")
+        self.assertEqual(v3[0], v5[0])  # same (v1) system prompt
