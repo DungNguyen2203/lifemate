@@ -49,6 +49,40 @@ class ThinkBudget:
         return scores
 
 
+NAME_SLOTS = ('"name": "', '"name":"', "<function=")
+
+
+def at_name_slot(text: str) -> bool:
+    """The model is about to write a tool name (JSON `"name": "` or Qwen3.5 XML `<function=`)."""
+    return text.endswith(NAME_SLOTS)
+
+
+class AskBias:
+    """v2.1 #5: add `bias` to the logits of the first token(s) of `sys.ask_missing_info` exactly where
+    a tool name starts. bias > 0 asks more, < 0 asks less (on the large fold the model over-asks, on
+    dev291/public it under-asks, L3). Deterministic; bias 0 is never installed."""
+
+    def __init__(self, prompt_len: int, bias: float, token_ids: list[int], decode, window: int = 8):
+        self.prompt_len, self.bias, self.token_ids, self.decode, self.window = prompt_len, bias, token_ids, decode, window
+
+    def __call__(self, input_ids, scores):
+        generated = input_ids[0, self.prompt_len:]
+        if len(generated) and at_name_slot(self.decode(generated[-self.window:])):
+            for token_id in self.token_ids:
+                scores[0, token_id] = scores[0, token_id] + self.bias
+        return scores
+
+
+def ask_token_ids(tokenizer) -> list[int]:
+    """First token of the ask tool name as it follows a name slot (with and without a leading space)."""
+    ids = set()
+    for text in ("sys.ask_missing_info", " sys.ask_missing_info"):
+        encoded = tokenizer(text, add_special_tokens=False).input_ids
+        if encoded:
+            ids.add(encoded[0])
+    return sorted(ids)
+
+
 def stop_token_ids(tokenizer, configured) -> list[int]:
     """Generation must stop at the chat turn end. Qwen3.5's saved generation_config lists only <|endoftext|>,
     so the model wrote a correct call, then <|im_end|>, then invented further turns (#104, e2e 7275 = 0)."""
@@ -66,7 +100,7 @@ class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
                  prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
-                 think_budget: int | None = None):
+                 think_budget: int | None = None, ask_bias: float = 0.0):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -85,6 +119,7 @@ class LocalLLM:
         # e.g. {"enable_thinking": false} for hybrid-thinking models (Qwen3.5); None for Qwen3-2507
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
         self.think_budget = think_budget  # #148: max rationale tokens when enable_thinking is on
+        self.ask_bias = float(ask_bias or 0.0)  # v2.1 #5: logit bias on starting an ask
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -100,7 +135,7 @@ class LocalLLM:
                    max_new_tokens=config["max_new_tokens"], seed=generation["seed"],
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
                    chat_template_kwargs=config.get("chat_template_kwargs"),
-                   think_budget=config.get("think_budget"), **overrides)
+                   think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0), **overrides)
 
     @classmethod
     def from_config(cls, path: Path, **overrides) -> "LocalLLM":
@@ -141,6 +176,9 @@ class LocalLLM:
         if self.think_budget:
             processors.append(ThinkBudget(prompt_len, self.think_budget,
                                           self.tokenizer.convert_tokens_to_ids("</think>")))
+        if self.ask_bias:
+            processors.append(AskBias(prompt_len, self.ask_bias, ask_token_ids(self.tokenizer),
+                                      lambda ids: self.tokenizer.decode(ids, skip_special_tokens=False)))
         return processors
 
     def generate(self, messages: list[dict], chat_tools: list[dict]) -> str:

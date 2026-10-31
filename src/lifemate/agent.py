@@ -8,7 +8,7 @@ import math
 import time
 from typing import Callable
 
-from .arg_normalizer import normalize_arguments
+from .arg_normalizer import normalize_arguments, snap_query
 from .catalog import SYSTEM_TOOL, tools_for_sample
 from .contracts import EnvironmentFactory, Observation, Planner, Request, Sample, ToolCall, Transcriber
 
@@ -83,6 +83,7 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
                env_factory: EnvironmentFactory, *, max_steps: int = 8,
                budget_seconds: float = 30.0, clock: Callable[[], float] = time.monotonic,
                soft_reserve_seconds: float = 0.0, normalize_args: bool = True, rails: bool = False,
+               snap_queries: bool = False,
                events: list | None = None) -> dict:
     """One environment, ordered observations, SDK-owned output.
 
@@ -139,6 +140,11 @@ def run_sample(sample: Sample, catalog: dict, transcriber: Transcriber, planner:
         call = copy.deepcopy(decision)
         if normalize_args:
             arguments = normalize_arguments(allowed[call.name], call.arguments, sample.context.get("current_time"))
+            if snap_queries:  # v2.1 #4
+                snapped = snap_query(allowed[call.name], arguments, request.text)
+                if snapped != arguments:
+                    events.append("query_snapped")
+                    arguments = snapped
             if arguments != call.arguments:
                 events.append("normalized")
                 call = ToolCall(call.name, arguments)

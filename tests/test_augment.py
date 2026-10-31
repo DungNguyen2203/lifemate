@@ -1,6 +1,7 @@
 import copy
 import json
 import random
+import re
 import unittest
 
 from lifemate.catalog import tools_for_sample
@@ -37,6 +38,30 @@ def record():
                                      {"name": "sys.ask_missing_info",
                                       "arguments": {"tool_name": "radio.play_station", "params": ["station_id"]}}],
                       "tool_results": [{"ok": True}, {"ok": True}], "final_state": {}}}
+
+
+class MaskTests(unittest.TestCase):  # v2.1 #3 (Hammer function masking)
+    def test_masked_names_are_meaningless_and_consistent(self):
+        from training.augment import rename_record
+        item, tools = rename_record(record(), tools_for_sample(catalog(), record()["context"]), random.Random(1), mask=True)
+        names = {t["name"] for t in tools}
+        self.assertIn("sys.ask_missing_info", names)
+        others = [n for n in names if n != "sys.ask_missing_info"]
+        self.assertTrue(all(re.fullmatch(r"app_[0-9a-f]{6}\.fn_[0-9a-f]{6}", n) for n in others), others)
+        for t in tools:
+            if t["name"] != "sys.ask_missing_info":
+                self.assertTrue(all(k.startswith("arg_") for k in (t["parameters"].get("properties") or {})))
+        set_call, ask = item["label"]["tool_calls"]
+        self.assertIn(set_call["name"], names)
+        target = next(t for t in tools if t["name"] == ask["arguments"]["tool_name"])
+        self.assertTrue(set(ask["arguments"]["params"]) <= set(target["parameters"]["properties"]))
+        self.assertEqual(sorted(set_call["arguments"].values()), ["bếp", "k"])  # values never change
+
+    def test_mask_prob_in_augment(self):
+        _, tools = augment_record(record(), tools_for_sample(catalog(), record()["context"]), random.Random(0),
+                                  AugmentConfig(mask_prob=1.0))
+        self.assertTrue(any(t["name"].startswith("app_") for t in tools))
+        self.assertTrue(AugmentConfig(mask_prob=0.5).active)
 
 
 class AugmentTests(unittest.TestCase):

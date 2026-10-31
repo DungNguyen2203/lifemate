@@ -21,6 +21,8 @@ class InferenceConfig:
     soft_reserve_seconds: float = 0.0
     # Baseline v2 R6: x-ref source and done=false rails (agent.run_sample); `lifemate infer` turns them on.
     rails: bool = False
+    # v2.1 #4: snap a read tool's `query` to the user's own words (llm config key `snap_queries`)
+    snap_queries: bool = False
 
     def __post_init__(self):
         if (not isinstance(self.max_steps, int) or isinstance(self.max_steps, bool) or self.max_steps <= 0
@@ -84,7 +86,7 @@ def infer_one(sample, catalog, transcriber, planner, factory, config: InferenceC
     try:
         result["row"] = run_sample(sample, catalog, recorder, recorder, holding_factory,
                                    max_steps=config.max_steps, budget_seconds=config.budget_seconds,
-                                   soft_reserve_seconds=config.soft_reserve_seconds, rails=config.rails,
+                                   soft_reserve_seconds=config.soft_reserve_seconds, rails=config.rails, snap_queries=config.snap_queries,
                                    events=events)
         result["status"] = "ok"
     except TimeoutError as exc:

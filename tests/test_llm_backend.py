@@ -124,3 +124,31 @@ class TokenRunGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AskBiasTests(unittest.TestCase):  # v2.1 #5
+    def test_name_slot_detection(self):
+        from lifemate.llm_backend import at_name_slot
+        self.assertTrue(at_name_slot('<tool_call>\n{"name": "'))
+        self.assertTrue(at_name_slot("<tool_call>\n<function="))
+        self.assertFalse(at_name_slot('{"name": "sys'))
+        self.assertFalse(at_name_slot('"arguments": {"'))
+
+    def test_bias_only_at_the_name_slot(self):
+        from lifemate.llm_backend import AskBias
+
+        class Grid(dict):
+            def __getitem__(self, key):
+                return dict.get(self, key, 0.0)
+
+        class Ids(list):
+            def __getitem__(self, key):
+                if isinstance(key, tuple):
+                    return Ids(list.__getitem__(self, key[0])[key[1]])
+                return list.__getitem__(self, key) if not isinstance(key, slice) else Ids(list.__getitem__(self, key))
+
+        texts = {"slot": '{"name": "', "other": '"query": "'}
+        for state, expected in (("slot", 2.5), ("other", 0.0)):
+            scores = Grid()
+            AskBias(1, 2.5, [7], lambda ids: texts[state])(Ids([[0, 1, 2]]), scores)
+            self.assertEqual(scores[0, 7], expected)

@@ -51,7 +51,24 @@ def next_call_reward(completion: str, target: str, fuzzy: dict[str, set[str]]) -
     return max(0.0, 0.1 + 0.2 + 0.2 * jaccard + 0.5 * values - 0.1 - penalty)  # -0.1: not exact
 
 
-def batch_rewards(completions: list, target: list[str], fuzzy: dict[str, set[str]]) -> list[float]:
+def exact_reward(completion: str, target: str, fuzzy: dict[str, set[str]]) -> float:
+    """v2.1 #2 (Tool-N1): 1 only when the turn is exactly right (the gold call matched with nothing extra,
+    or a stop where gold stops), else 0. The hash is all-or-nothing, so partial credit can reward calls
+    that still zero the sample."""
+    return 1.0 if next_call_reward(completion, target, fuzzy) == 1.0 else 0.0
+
+
+REWARDS = {"partial": next_call_reward, "exact": exact_reward}
+
+
+def batch_rewards(completions: list, target: list[str], fuzzy: dict[str, set[str]], kind: str = "partial") -> list[float]:
     """TRL reward-function shape: completions are strings or chat message lists."""
     texts = [c if isinstance(c, str) else c[-1]["content"] for c in completions]
-    return [next_call_reward(text, gold, fuzzy) for text, gold in zip(texts, target)]
+    return [REWARDS[kind](text, gold, fuzzy) for text, gold in zip(texts, target)]
+
+
+def group_variance_share(rewards: list[float], group: int) -> float:
+    """v2.1 #2 smoke gate: share of rollout groups whose rewards differ. Equal groups give GRPO no
+    gradient (why #25 did not learn)."""
+    groups = [rewards[i:i + group] for i in range(0, len(rewards) - group + 1, group)]
+    return sum(len(set(g)) > 1 for g in groups) / len(groups) if groups else 0.0

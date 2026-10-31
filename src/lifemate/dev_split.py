@@ -63,6 +63,32 @@ def app_holdout_split(records: list[dict], train_ids, holdout_apps) -> dict[str,
     return {"train": train, "dev": dev}
 
 
+def persona_halves(ids, groups: dict[str, str], seed: int) -> tuple[list[str], list[str]]:
+    """v2.1: split `ids` into two persona-disjoint halves (cross-fit for DPO pairs, #1; tune/gate halves
+    of the fold dev for the ask bias, #5). Same greedy group packing as `make_dev_split`."""
+    split = make_dev_split(ids, {i: groups[i] for i in ids}, seed, 0.5)
+    return split["dev"], split["train"]
+
+
+def _halves_main(args) -> int:
+    from .data import Dataset
+
+    base = json.loads(args.halves.read_text(encoding="utf-8"))
+    groups = {s.id: profile_group(s.context) for s in Dataset(args.data_root, "train").load_samples()}
+    a, b = persona_halves(base[args.side], groups, args.seed)
+    written = []
+    for name, (train, dev) in (("half_a", (a, b)), ("half_b", (b, a))):
+        path = args.out / f"{args.name}_{args.side}_{name}" / "split.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as stream:  # never overwrite a locked split
+            json.dump({"kind": "persona_halves", "base_split": str(args.halves), "side": args.side, "seed": args.seed,
+                       "counts": {"train": len(train), "dev": len(dev)}, "train": sorted(train), "dev": sorted(dev)},
+                      stream, indent=1)
+        written.append(str(path))
+    print(json.dumps({"written": written, "halves": [len(a), len(b)]}))
+    return 0
+
+
 def _holdout_main(args) -> int:
     from .data import Dataset
 
@@ -96,7 +122,12 @@ def main(argv=None) -> int:
                              "'holdout10' = the 10-app large fold of #70)")
     parser.add_argument("--base-split", type=Path, help="with --holdout-apps: keep only this split's train IDs")
     parser.add_argument("--name", default="app_holdout", help="with --holdout-apps: output folder under --out")
+    parser.add_argument("--halves", type=Path,
+                        help="v2.1: split this split.json's --side into two persona-disjoint halves (half_a/half_b)")
+    parser.add_argument("--side", choices=("train", "dev"), default="train", help="with --halves")
     args = parser.parse_args(argv)
+    if args.halves:
+        return _halves_main(args)
     if args.holdout_apps:
         return _holdout_main(args)
     samples = Dataset(args.data_root, "train").load_samples()

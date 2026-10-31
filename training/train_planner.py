@@ -219,7 +219,7 @@ def train(args) -> None:
     augment = AugmentConfig(rename_prob=args.rename_prob, shuffle_tools=args.shuffle_tools,
                             drop_app_prob=args.drop_app_prob, recovery_prob=args.recovery_prob,
                             uninstall_prob=args.uninstall_prob, ask_cf_prob=args.ask_cf_prob,
-                            empty_read_prob=args.empty_read_prob)
+                            empty_read_prob=args.empty_read_prob, mask_prob=args.mask_prob)
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
                                   noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
                                   thinking=_thinking(config), rationales=_rationales(args), **_options(args)):
@@ -309,7 +309,8 @@ def evaluate(args) -> None:
     transcripts = _transcripts(args, records, set(split["dev"]))  # ASR text of dev clips, all records
     examples = build_examples(records, catalog, set(split["dev"]), transcripts=transcripts,
                               noisy_fraction=1.0 if transcripts else 0.0, **_options(args))
-    examples = random.Random(args.seed).sample(examples, min(args.limit or 400, len(examples)))
+    if not args.all:  # --all (v2.1 #1): every dev step, e.g. to collect the model's mistakes for DPO pairs
+        examples = random.Random(args.seed).sample(examples, min(args.limit or 400, len(examples)))
     args.out.mkdir(parents=True, exist_ok=False)
     totals, fuzzy = {}, fuzzy_fields(catalog)
     with (args.out / "per_example.jsonl").open("x", encoding="utf-8") as sink:
@@ -322,7 +323,7 @@ def evaluate(args) -> None:
             ids = tokenizer(text, return_tensors="pt", add_special_tokens=False).to("cuda")
             row = {"id": example["id"], "step": example["step"], "prompt_tokens": count,
                    "kind": "stop" if example["target"] == STOP_TEXT else "call"}
-            for variant in ("base", "lora"):
+            for variant in (("lora",) if args.skip_base else ("base", "lora")):
                 kw = dict(do_sample=False, max_new_tokens=256)
                 with torch.inference_mode():
                     if variant == "base":
@@ -370,6 +371,10 @@ def main(argv=None) -> int:
     parser.add_argument("--target-format", choices=("json", "xml"), default="json",
                         help="tool-call text the model's chat template uses: json (Qwen3-2507), xml (Qwen3.5, #33)")
     parser.add_argument("--rename-prob", type=float, default=0.0, help="P33: share of records with renamed apps/tools/params")
+    parser.add_argument("--all", action="store_true", help="eval: every dev step instead of a 400-step sample")
+    parser.add_argument("--skip-base", action="store_true", help="eval: decode only the adapter (no base pass)")
+    parser.add_argument("--mask-prob", type=float, default=0.0,
+                        help="v2.1 #3 (Hammer): share of records whose app/tool/param names become random strings")
     parser.add_argument("--shuffle-tools", action="store_true", help="P33: shuffle offered tool order")
     parser.add_argument("--drop-app-prob", type=float, default=0.0, help="P33: drop each unused installed app")
     parser.add_argument("--recovery-prob", type=float, default=0.0, help="P33: add rejected-then-correct steps")

@@ -119,6 +119,14 @@ class AppHoldoutTests(unittest.TestCase):
         self.assertLessEqual({"podcast_radio", "home_energy", "package_tracking", "household_chores",
                               "subscriptions"}, set(HOLDOUT10_APPS))
 
+    def test_persona_halves_are_disjoint_by_group(self):
+        from lifemate.dev_split import persona_halves
+        ids, groups = fixture()
+        a, b = persona_halves(ids, groups, seed=1)
+        self.assertEqual(sorted(a + b), sorted(ids))
+        self.assertFalse({groups[i] for i in a} & {groups[i] for i in b})
+        self.assertTrue(0.3 * len(ids) <= len(a) <= 0.5 * len(ids))
+
     def test_holdout10_keyword_selects_the_ten_app_list(self):
         from unittest import mock
         seen = {}

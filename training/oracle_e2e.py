@@ -50,7 +50,9 @@ def main(argv=None) -> int:
     planner = OfflinePlanner(llm, **planner_options(json.loads(args.llm_config.read_text(encoding="utf-8"))))
     report = run_batch(samples, dataset.load_catalog(), Pipeline(transcriber, planner, ToolEnvFactory(dataset)),
                        args.out, InferenceConfig(max_steps=8, budget_seconds=args.budget_seconds,
-                                         soft_reserve_seconds=min(3.0, args.budget_seconds / 2), rails=True),
+                                         soft_reserve_seconds=min(3.0, args.budget_seconds / 2), rails=True,
+                                         snap_queries=bool(json.loads(args.llm_config.read_text(encoding="utf-8"))
+                                                           .get("snap_queries", False))),
                        fingerprint_parts={"oracle": "gold transcripts", "llm_config": str(args.llm_config)},
                        forbidden_root=dataset.root, partial_rows=True)
     print(json.dumps(report))

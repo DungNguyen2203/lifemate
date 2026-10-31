@@ -86,3 +86,24 @@ class ArgNormalizerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SnapQueryTests(unittest.TestCase):  # v2.1 #4
+    SEARCH = {"name": "contacts.search", "kind": "read",
+              "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}}
+
+    def snap(self, query, utterance, tool=None):
+        from lifemate.arg_normalizer import snap_query
+        return snap_query(tool or self.SEARCH, {"query": query}, utterance)["query"]
+
+    def test_close_query_snaps_to_the_users_words(self):
+        self.assertEqual(self.snap("chị lan anh xóm", "nhắn cho chị Lan Anh hàng xóm là mai qua"), "chị Lan Anh hàng xóm")
+        self.assertEqual(self.snap("chị lan anh hàng xóm", "nhắn cho chị Lan Anh hàng xóm"), "chị lan anh hàng xóm")  # case only
+
+    def test_verbatim_far_or_non_read_queries_are_untouched(self):
+        self.assertEqual(self.snap("Lan Anh", "gọi Lan Anh"), "Lan Anh")
+        self.assertEqual(self.snap("quán phở gần nhà", "đặt bàn cho hai người"), "quán phở gần nhà")
+        write = {**self.SEARCH, "kind": "write"}
+        self.assertEqual(self.snap("chị lan anh hàng xóm", "nhắn chị Lan Anh hàng xóm", write), "chị lan anh hàng xóm")
+        fuzzy = {**self.SEARCH, "parameters": {"properties": {"query": {"type": "string", "x-match": "fuzzy"}}}}
+        self.assertEqual(self.snap("chị lan anh hàng xóm", "nhắn chị Lan Anh hàng xóm", fuzzy), "chị lan anh hàng xóm")

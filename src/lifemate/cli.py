@@ -87,7 +87,8 @@ def _infer(args) -> dict:
     from .worker import ModelWorker, RemotePlanner, RemoteTranscriber
 
     soft = min(args.soft_reserve_seconds, args.budget_seconds / 2)
-    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds,
+    snap = bool(json.loads(Path(args.llm_config).read_text(encoding="utf-8")).get("snap_queries", False))
+    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds, snap_queries=snap,
                              soft_reserve_seconds=soft, rails=not args.no_rails)
     for path in (args.asr_config, args.llm_config):
         json.loads(Path(path).read_text(encoding="utf-8"))

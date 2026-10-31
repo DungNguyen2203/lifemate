@@ -33,6 +33,10 @@ a.update(num_beams=int(beams), history_num_beams=int(history_beams), normalize_d
 json.dump(a, open(out + "/asr.json", "w"), indent=1)
 l = json.load(open(os.environ.get("LLM_BASE_CONFIG", "src/configs/container/llm.json")))
 l.update(repo=llm_run + "/merged", prompt_version=version)
+if os.environ.get("SNAP") == "1":  # v2.1 #4: query snapping
+    l["snap_queries"] = True
+if os.environ.get("ASK_BIAS"):  # v2.1 #5: logit bias on starting an ask (tune on fold half 1, gate on half 2)
+    l["ask_bias"] = float(os.environ["ASK_BIAS"])
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY
 cd src

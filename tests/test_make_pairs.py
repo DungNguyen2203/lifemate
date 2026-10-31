@@ -1,0 +1,88 @@
+import json
+import random
+import unittest
+
+from lifemate.context_builder import ContextBudgetError
+from training.make_pairs import build_pairs, hard_negatives, seen_ids
+from training.prepare_planner_data import _target
+from training.rewards import exact_reward, group_variance_share
+from training.train_dpo import dpo_rows
+
+
+def chat_tool(name, props, required=(), kind_xref=None):
+    properties = {p: {"type": "string", **({"x-ref": kind_xref} if p == "pet_id" and kind_xref else {})} for p in props}
+    return {"type": "function", "function": {"name": name, "description": name,
+                                             "parameters": {"type": "object", "properties": properties,
+                                                            "required": list(required)}}}
+
+
+TOOLS = [chat_tool("pet.list", []), chat_tool("pet.search", ["query"]),
+         chat_tool("pet.book", ["pet_id", "time"], ["pet_id", "time"], kind_xref="pet.pets"),
+         chat_tool("sys.ask_missing_info", ["tool_name", "params"], ["tool_name", "params"])]
+MESSAGES = [{"role": "user", "content": "đặt lịch tắm cho bé Mực"},
+            {"role": "tool", "content": json.dumps({"ok": True, "pets": [{"id": "p1", "name": "Mực"}, {"id": "p2"}]})}]
+BOOK = {"name": "pet.book", "arguments": {"pet_id": "p1", "time": "2026-11-01T17:00:00+07:00"}}
+
+
+class PairTests(unittest.TestCase):  # v2.1 #1
+    def test_seen_ids_from_tool_results_only(self):
+        self.assertEqual(seen_ids(MESSAGES + [{"role": "user", "content": '{"id": "x9"}'}]), ["p1", "p2"])
+
+    def test_hard_negatives_are_wrong_in_one_way_each(self):
+        target = _target(BOOK, "xml")
+        negatives = dict(hard_negatives(target, TOOLS, MESSAGES, "xml", random.Random(0)))
+        self.assertEqual(set(negatives), {"wrong_tool", "swap_id", "over_ask"})
+        self.assertIn("p2", negatives["swap_id"])
+        self.assertIn("sys.ask_missing_info", negatives["over_ask"])
+        self.assertNotIn("<function=pet.book>", negatives["wrong_tool"])
+        query = _target({"name": "pet.search", "arguments": {"query": "bé Mực nhà"}}, "json")
+        drift = dict(hard_negatives(query, TOOLS, MESSAGES, "json", random.Random(0)))["query_drift"]
+        self.assertIn('"query": "bé Mực"', drift)
+        self.assertEqual(hard_negatives("Đã xong.", TOOLS, MESSAGES, "xml", random.Random(0)), [])
+
+    def test_on_policy_pairs_and_error_rate(self):
+        target = _target(BOOK, "xml")
+        examples = [{"id": "a", "step": 0, "messages": MESSAGES, "tools": TOOLS, "target": target},
+                    {"id": "b", "step": 1, "messages": MESSAGES, "tools": TOOLS, "target": target}]
+        per_example = {("a", 0): {"lora": {"match": False}, "lora_text": "Đã xong."},
+                       ("b", 1): {"lora": {"match": True}, "lora_text": target}}
+        pairs, counts = build_pairs(examples, per_example, "xml", random.Random(0), max_negatives=1)
+        self.assertEqual(counts["on_policy_errors"], 1)
+        self.assertEqual(counts["errors_per_100_steps"], 50.0)
+        self.assertEqual(sum(p["source"] == "on_policy" for p in pairs), 1)
+        self.assertTrue(all(p["chosen"] == target and p["rejected"] != target for p in pairs))
+
+
+class DpoRowTests(unittest.TestCase):
+    def test_rows_render_filter_and_end_token(self):
+        pairs = [{"messages": [], "tools": [], "chosen": "c", "rejected": "r", "source": s}
+                 for s in ("on_policy", "swap_id", "long", "budget")]
+
+        def render(messages, tools, state={"n": 0}):
+            state["n"] += 1
+            if state["n"] == 4:
+                raise ContextBudgetError("too long")
+            return "PROMPT", 9999 if state["n"] == 3 else 10
+
+        rows, counts = dpo_rows(pairs, render, max_prompt_tokens=100)
+        self.assertEqual(counts, {"skipped_long": 2, "skipped_source": 0, "rows": 2})
+        self.assertTrue(all(r["chosen"].endswith("<|im_end|>") for r in rows))
+        rows, counts = dpo_rows(pairs[:2], lambda m, t: ("P", 1), max_prompt_tokens=100, sources={"swap_id"})
+        self.assertEqual([r["source"] for r in rows], ["swap_id"])
+
+
+class GrpoRewardTests(unittest.TestCase):  # v2.1 #2
+    def test_exact_reward_is_binary(self):
+        target = _target(BOOK, "xml")
+        self.assertEqual(exact_reward(target, target, {}), 1.0)
+        near = _target({**BOOK, "arguments": {**BOOK["arguments"], "pet_id": "p2"}}, "xml")
+        self.assertEqual(exact_reward(near, target, {}), 0.0)
+        self.assertEqual(exact_reward("Đã xong.", "Đã xong.", {}), 1.0)
+
+    def test_group_variance_share(self):
+        self.assertEqual(group_variance_share([1, 1, 0, 1, 0, 0, 0, 0], 4), 0.5)
+        self.assertEqual(group_variance_share([], 4), 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
