@@ -49,6 +49,16 @@ class ThinkBudget:
         return scores
 
 
+def template_kwargs_for(base: dict, override) -> dict:
+    """#177: the config's chat template kwargs, with a per-turn override (e.g. think only at step 0)."""
+    return {**(base or {}), **(override or {})}
+
+
+def thinking_on(kwargs: dict) -> bool:
+    """Qwen3.5's template thinks unless enable_thinking is false."""
+    return kwargs.get("enable_thinking") is not False
+
+
 NAME_SLOTS = ('"name": "', '"name":"', "<function=")
 
 
@@ -171,9 +181,9 @@ class LocalLLM:
         the cache is still reused between steps."""
         self._cache, self._cached_ids = None, []
 
-    def _processors(self, prompt_len: int) -> list:
+    def _processors(self, prompt_len: int, thinking: bool = True) -> list:
         processors = [TokenRunGuard(prompt_len)]
-        if self.think_budget:
+        if self.think_budget and thinking:  # on a turn that does not think, </think> is already in the prompt
             processors.append(ThinkBudget(prompt_len, self.think_budget,
                                           self.tokenizer.convert_tokens_to_ids("</think>")))
         if self.ask_bias:
@@ -181,11 +191,13 @@ class LocalLLM:
                                       lambda ids: self.tokenizer.decode(ids, skip_special_tokens=False)))
         return processors
 
-    def generate(self, messages: list[dict], chat_tools: list[dict]) -> str:
-        """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating."""
+    def generate(self, messages: list[dict], chat_tools: list[dict], template_kwargs: dict | None = None) -> str:
+        """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating.
+        `template_kwargs` (#177) override the config's for this turn, e.g. {"enable_thinking": False}."""
+        kwargs = template_kwargs_for(self.chat_template_kwargs, template_kwargs)
         text, _ = render_prompt(messages, chat_tools, self.tokenizer,
                                 max_context_tokens=self.max_context_tokens, max_new_tokens=self.max_new_tokens,
-                                template_kwargs=self.chat_template_kwargs)
+                                template_kwargs=kwargs)
         self.load()
         import torch
         from transformers import LogitsProcessorList
@@ -212,7 +224,8 @@ class LocalLLM:
                                           pad_token_id=self.tokenizer.eos_token_id,
                                           eos_token_id=stop_token_ids(self.tokenizer,
                                                                       self._model.generation_config.eos_token_id),
-                                          logits_processor=LogitsProcessorList(self._processors(inputs["input_ids"].shape[1])),
+                                          logits_processor=LogitsProcessorList(
+                                              self._processors(inputs["input_ids"].shape[1], thinking_on(kwargs))),
                                           **extra)
         if self.prefix_cache:
             self._cached_ids = output[0].tolist()

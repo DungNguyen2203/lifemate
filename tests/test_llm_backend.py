@@ -122,6 +122,24 @@ class TokenRunGuardTests(unittest.TestCase):
         self.assertTrue(torch.isfinite(out[0, :5]).all())
 
 
+class ThinkingSwitchTests(unittest.TestCase):  # #177
+    def test_step_override_decides_whether_the_turn_thinks(self):
+        from lifemate.llm_backend import template_kwargs_for, thinking_on
+        base = {"enable_thinking": True}
+        self.assertTrue(thinking_on(template_kwargs_for(base, None)))
+        self.assertFalse(thinking_on(template_kwargs_for(base, {"enable_thinking": False})))
+        self.assertEqual(template_kwargs_for({}, {"enable_thinking": False}), {"enable_thinking": False})
+        self.assertEqual(template_kwargs_for(base, None), base)
+
+    def test_think_budget_is_not_installed_on_a_turn_that_does_not_think(self):
+        from lifemate.llm_backend import LocalLLM, ThinkBudget
+        llm = LocalLLM.__new__(LocalLLM)
+        llm.think_budget, llm.ask_bias = 64, 0.0
+        llm._tokenizer = type("Tok", (), {"convert_tokens_to_ids": lambda self, t: 9})()
+        self.assertTrue(any(isinstance(p, ThinkBudget) for p in llm._processors(5, thinking=True)))
+        self.assertFalse(any(isinstance(p, ThinkBudget) for p in llm._processors(5, thinking=False)))
+
+
 if __name__ == "__main__":
     unittest.main()
 

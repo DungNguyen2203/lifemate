@@ -128,5 +128,35 @@ class PlannerTrainingTests(unittest.TestCase):
         self.assertAlmostEqual(packed.item(), unpacked.item(), places=4)
 
 
+class ThinkPackingTests(unittest.TestCase):  # #177: think only at steps <= N so the record packs again
+    def test_think_max_step_thinks_only_early_and_keeps_the_rationale_in_history(self):
+        from training.train_planner import THINK_END
+        rows = [record("a", [{"name": "lamp.list", "arguments": {}}, {"name": "lamp.set", "arguments": {"id": "k"}}])]
+        rationales = {"a#0": "Cần danh sách đèn.", "a#1": "không dùng"}
+        new = build_examples(rows, catalog_fixture(), {"a"}, thinking=True, rationales=rationales, think_max_step=0)
+        self.assertEqual([e["thinks"] for e in new], [True, False, False])
+        self.assertTrue(new[0]["target"].startswith("Cần danh sách đèn." + THINK_END))
+        self.assertNotIn("</think>", new[1]["target"])
+        self.assertEqual(new[2]["target"], STOP_TEXT)
+        turns = [m for m in new[2]["messages"] if m["role"] == "assistant"]
+        self.assertEqual([t.get("reasoning_content") for t in turns[-2:]], ["Cần danh sách đèn.", None])
+        old = build_examples(rows, catalog_fixture(), {"a"}, thinking=True, rationales=rationales)
+        self.assertTrue(all(e["thinks"] and THINK_END in e["target"] for e in old))
+        self.assertNotIn("reasoning_content", json.dumps(old[2]["messages"]))
+        plain = build_examples(rows, catalog_fixture(), {"a"})
+        self.assertFalse(any(e["thinks"] for e in plain))
+
+    def test_chain_stats_and_rationale_trimming(self):
+        import tempfile
+        from pathlib import Path
+        from training.train_planner import chain_stats, load_rationales
+        self.assertEqual(chain_stats([([0] * 10, []), ([0] * 30, []), ([0] * 20, [])]), {"p50": 20, "p90": 30, "max": 30})
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "r.json")
+            path.write_text(json.dumps({"a#0": " x \n", "a#1": "y"}), encoding="utf-8")
+            self.assertEqual(load_rationales(path, 0), {"a#0": "x"})
+            self.assertEqual(load_rationales(path, None), {"a#0": "x", "a#1": "y"})
+
+
 if __name__ == "__main__":
     unittest.main()
