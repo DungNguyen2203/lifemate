@@ -146,13 +146,13 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
-| #218 seed 2 | think0 + augfix seed 20261028 → e2e 453 | 8424 → 8426 | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
-| #219 KD | học sinh KD từ 9B → e2e 453 | 8425 → 8427 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
+| #218 seed 2 | think0 + augfix seed 20261028 → e2e 453 (8424 huỷ: không fla, sẽ timeout) | 8504 → 8505 | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
+| #219 KD | học sinh KD từ 9B → e2e 453 (8425 huỷ: không fla, sẽ timeout) | 8491 → 8492 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
 | v5 T0-a pass@k | K=4 e2e 453 lấy mẫu (T 0.7) cho 7972 và 8000a | 8454–8457, 8459–8462 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | v5 T0-b oracle | transcript gold, 7972, 453 / 291 | 8458 / 8463 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | v5 T2-a soup | trung bình 8000a + 8267 (wise_ft α 1) → e2e 453 | 8464 → 8465 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8466, 8467; 8468; 8469–8476; 8477, 8478 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
-| v5 T6-a lịch 14 ngày | prompt v6, recipe think0 + augfix, 2 seed → e2e 453 | 8480 → 8481, 8482 → 8483 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
+| v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8506, 8512; 8468; 8507–8510, 8513–8516; 8511, 8517 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
+| v5 T6-a lịch 14 ngày | prompt v6, recipe think0 + augfix, 2 seed → e2e 453 | 8518 → 8519, 8520 → 8521 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
 
 ## 1. Cài đặt và chạy thử
 
