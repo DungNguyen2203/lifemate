@@ -7,7 +7,7 @@ from pathlib import Path
 import json
 import tempfile
 
-from lifemate.dev_split import (DEFAULT_HOLDOUT_APPS, HOLDOUT10_APPS, app_holdout_split, main,
+from lifemate.dev_split import (DEFAULT_HOLDOUT_APPS, HOLDOUT10_APPS, app_holdout_split, holdout_rest, main,
                                  make_dev_split, profile_group)
 from tests.helpers import make_dataset, record_fixture
 
@@ -112,6 +112,13 @@ class AppHoldoutTests(unittest.TestCase):
             app_holdout_split(self.RECORDS, ["a"], [])
         with self.assertRaises(ValueError):
             app_holdout_split(self.RECORDS, ["a"], ["radio"])
+
+    def test_rest_is_every_record_the_fold_left_out(self):  # #208 M-a: fold-744 = dev + rest
+        fold = app_holdout_split(self.RECORDS, ["a", "b", "c", "d", "e"], ["novel"])
+        rest = holdout_rest(self.RECORDS, fold)
+        self.assertEqual(rest, {"train": ["a", "e"], "dev": ["b"]})  # b installs "novel" but never calls it
+        with self.assertRaises(ValueError):
+            holdout_rest(self.RECORDS, {"train": ["a"], "dev": ["a"]})
 
     def test_holdout10_extends_the_five_app_fold(self):  # E1 (#64)
         self.assertEqual(len(set(HOLDOUT10_APPS)), 10)
