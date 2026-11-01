@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -115,7 +116,7 @@ class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
                  prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
-                 think_budget: int | None = None, ask_bias: float = 0.0):
+                 think_budget: int | None = None, ask_bias: float = 0.0, temperature: float | None = None):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -135,6 +136,7 @@ class LocalLLM:
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
         self.think_budget = think_budget  # #148: max rationale tokens when enable_thinking is on
         self.ask_bias = float(ask_bias or 0.0)  # v2.1 #5: logit bias on starting an ask
+        self.temperature = temperature  # v5 T0-a: dev-only sampling (pass@k); None = greedy, the scored config
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -146,8 +148,15 @@ class LocalLLM:
         generation = config["generation"]
         if generation.get("do_sample") is not False or generation.get("num_beams") != 1:
             raise ValueError("decoding must be greedy: do_sample=false, num_beams=1")
+        seed, temperature = generation["seed"], None
+        if "dev_sampling" in config:  # v5 T0-a: K sampled dev runs for pass@k; e2e_dev.sbatch sets the env, the image never does
+            if os.environ.get("LIFEMATE_DEV_SAMPLING") != "1":
+                raise ValueError("dev_sampling is dev-only: needs LIFEMATE_DEV_SAMPLING=1 (submissions are greedy)")
+            temperature, seed = config["dev_sampling"]["temperature"], int(config["dev_sampling"]["seed"])
+            if not isinstance(temperature, (int, float)) or temperature <= 0:
+                raise ValueError("dev_sampling temperature must be a number > 0")
         return cls(config["repo"], config["revision"], max_context_tokens=config["max_context_tokens"],
-                   max_new_tokens=config["max_new_tokens"], seed=generation["seed"],
+                   max_new_tokens=config["max_new_tokens"], seed=seed, temperature=temperature,
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
                    chat_template_kwargs=config.get("chat_template_kwargs"),
                    think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0), **overrides)
@@ -196,6 +205,12 @@ class LocalLLM:
                                       lambda ids: self.tokenizer.decode(ids, skip_special_tokens=False)))
         return processors
 
+    def decoding(self) -> dict:
+        """Greedy unless dev sampling is on; sampling is plain temperature (no top-p/top-k truncation)."""
+        if self.temperature is None:
+            return {"do_sample": False, "temperature": None, "top_p": None, "top_k": None}
+        return {"do_sample": True, "temperature": float(self.temperature), "top_p": 1.0, "top_k": 0}
+
     def generate(self, messages: list[dict], chat_tools: list[dict], template_kwargs: dict | None = None) -> str:
         """Greedy completion of one assistant turn; raises ContextBudgetError instead of truncating.
         `template_kwargs` (#177) override the config's for this turn, e.g. {"enable_thinking": False}."""
@@ -223,9 +238,8 @@ class LocalLLM:
                 self._cache = DynamicCache(config=self._model.config)
             extra["past_key_values"] = self._cache
         with torch.inference_mode():
-            output = self._model.generate(**inputs, do_sample=False, num_beams=1,
-                                          max_new_tokens=self.max_new_tokens,
-                                          temperature=None, top_p=None, top_k=None,
+            output = self._model.generate(**inputs, num_beams=1, max_new_tokens=self.max_new_tokens,
+                                          **self.decoding(),
                                           pad_token_id=self.tokenizer.eos_token_id,
                                           eos_token_id=stop_token_ids(self.tokenizer,
                                                                       self._model.generation_config.eos_token_id),
