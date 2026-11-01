@@ -102,4 +102,7 @@ def infer_one(sample, catalog, transcriber, planner, factory, config: InferenceC
     result["trace"] = {"request_text": recorder.request_text, "decisions": recorder.decisions,
                        "asr_seconds": round(recorder.asr_seconds, 3), "llm_step_seconds": recorder.llm_seconds,
                        "events": events}
+    rationales = getattr(planner, "rationales", None)
+    if rationales and (kept := rationales(sample.id)):
+        result["trace"]["rationales"] = {str(step): text for step, text in sorted(kept.items())}
     return result

@@ -36,6 +36,8 @@ def main(argv=None) -> int:
     parser.add_argument("--llm-config", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--budget-seconds", type=float, default=30.0)
+    parser.add_argument("--transcripts", type=Path, nargs="*", default=[],
+                        help="v5 T3: ASR text files {audio path: text} (e.g. cross-fit) used before gold")
     args = parser.parse_args(argv)
     dataset = Dataset(args.data_root, "train")  # gold exists only for train
     listed = json.loads(args.ids_file.read_text(encoding="utf-8"))
@@ -44,7 +46,8 @@ def main(argv=None) -> int:
         records = [json.loads(line) for line in stream if line.strip()]
     index = {s.id: s for s in dataset.load_samples()}
     samples = [index[i] for i in wanted]
-    transcriber = TextTranscriber({}, dataset.folder, fallback=gold_texts(r for r in records if r["id"] in set(wanted)))
+    texts = {k: v for path in args.transcripts for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+    transcriber = TextTranscriber(texts, dataset.folder, fallback=gold_texts(r for r in records if r["id"] in set(wanted)))
     llm = LocalLLM.from_config(args.llm_config)
     llm.load()
     planner = OfflinePlanner(llm, **planner_options(json.loads(args.llm_config.read_text(encoding="utf-8"))))
@@ -53,7 +56,7 @@ def main(argv=None) -> int:
                                          soft_reserve_seconds=min(3.0, args.budget_seconds / 2), rails=True,
                                          snap_queries=bool(json.loads(args.llm_config.read_text(encoding="utf-8"))
                                                            .get("snap_queries", False))),
-                       fingerprint_parts={"oracle": "gold transcripts", "llm_config": str(args.llm_config)},
+                       fingerprint_parts={"oracle": "gold transcripts", "transcripts": [str(p) for p in args.transcripts], "llm_config": str(args.llm_config)},
                        forbidden_root=dataset.root, partial_rows=True)
     print(json.dumps(report))
     return 0

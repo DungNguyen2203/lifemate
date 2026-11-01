@@ -96,6 +96,10 @@ class OfflinePlanner:
         self._queue = calls
         return self._emit(request, observations) if calls else None
 
+    def rationales(self, sample_id: str) -> dict[int, str]:
+        """{step: rationale} kept for this sample (only with think_max_step); v5 T3 turns verified ones into SFT data."""
+        return {step: text for (sid, step), text in self._rationales.items() if sid == sample_id}
+
     def _emit(self, request: Request, observations: list[Observation]) -> ToolCall:
         decision = self._queue.pop(0)
         self._key = (request.sample_id, len(observations) + 1, decision.name)
