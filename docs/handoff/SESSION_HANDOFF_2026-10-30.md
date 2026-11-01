@@ -158,7 +158,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 
 ```
 Dự án LifeMate Zalo AI Challenge (giọng nói tiếng Việt → tool call). Trả lời tiếng Việt, ngắn.
-Đầu session: git switch main && git pull --ff-only; đọc AGENTS.md, docs/STATE.md, file này (mục 2 = bảng job, cột cuối = việc khi job xong), rồi docs/architecture/v5_0111_plan.md (plan v5: §3 thước đo, §4 hạng mục P1–P7, §5 lịch).
+Đầu session: git switch main && git pull --ff-only; đọc AGENTS.md, docs/STATE.md, file này (mục 2 = bảng job, cột cuối = việc khi job xong), rồi docs/architecture/v5_0111_plan.md (plan v5 bản 2: §3 thước đo, §4 hạng mục T0–T7, §5 lịch, §6 mốc, §7 duyệt).
 Đọc đủ .agents/skills/run-uit-hpc/SKILL.md và references/uit-policy.md trước mọi thao tác HPC.
 SSH: /c/Windows/System32/OpenSSH/ssh.exe -o BatchMode=yes hangdv@hpc.uit.edu.vn 'bash -lc "..."'. Watcher: bash outputs/watch/watch.sh (chạy nền, thoát khi có job đổi trạng thái; bật lại sau mỗi lần).
 
