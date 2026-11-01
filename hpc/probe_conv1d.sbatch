@@ -8,7 +8,7 @@
 #SBATCH --partition=small
 #SBATCH --qos=mig1-18
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=01:30:00
 #SBATCH --gres=gpu:1g.18gb:1
@@ -26,7 +26,7 @@ if [[ ! -d $C/causal_conv1d ]]; then
   export CUDA_HOME=/cm/shared/apps/cuda12.9/toolkit/12.9.1  # nvcc for the source build (torch is cu128: same major)
   [[ -x $B/bin/ninja ]] || pip install -q --target "$B" ninja
   # A30 (sm_80) for the container, H200 (sm_90) here; uses the prebuilt wheel when one matches torch.
-  PATH=$B/bin:$CUDA_HOME/bin:$PATH PYTHONPATH=$B TORCH_CUDA_ARCH_LIST="8.0;9.0" MAX_JOBS=8 \
+  PATH=$B/bin:$CUDA_HOME/bin:$PATH PYTHONPATH=$B TORCH_CUDA_ARCH_LIST="8.0;9.0" MAX_JOBS=4 \
     pip install --no-build-isolation --no-deps --target "$C" causal-conv1d 2>&1 | tail -20
 fi
 PYTHONPATH=$C python -c "import causal_conv1d, causal_conv1d_cuda; print(causal_conv1d.__version__)" | tee "$out/version.txt"
