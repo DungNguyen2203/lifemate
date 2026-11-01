@@ -45,3 +45,19 @@ class ContainerLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BundledConfigTests(unittest.TestCase):  # #211: the image ships the submitted planner (think0, public 62.14)
+    def test_container_configs_match_the_submitted_run(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        llm = json.loads((root / "configs/container/llm.json").read_text(encoding="utf-8"))
+        asr = json.loads((root / "configs/container/asr.json").read_text(encoding="utf-8"))
+        self.assertEqual((llm["repo"], llm["prompt_version"], llm["think_max_step"], llm["think_budget"]),
+                         ("/models/llm", "v3", 0, 64))
+        self.assertEqual((llm["chat_template_kwargs"], llm["prefix_cache"], llm["parameters"]),
+                         ({"enable_thinking": True}, False, 4205751296))
+        self.assertEqual(llm["value_snaps"], ["date", "minutes", "free_text", "email"])
+        self.assertEqual((asr["repo"], asr["parameters"], asr["source"]),
+                         ("/models/asr", 1609692160, "https://huggingface.co/vinai/PhoWhisper-large"))
+        self.assertLess(llm["parameters"] + asr["parameters"], 6_000_000_000)
