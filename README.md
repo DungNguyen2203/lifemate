@@ -156,7 +156,7 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 | v5 T2 soup think0 fold | soup 8326 + 8504 (think0+augfix 2 seed fold) → e2e 453, so với soup augfix 64.00 để chọn bản final A/B | 8620 → 8621 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T2-a soup final | soup 2 seed trên 1545 → public (A augfix, B think0+augfix) | 8571, 8572 → 8573 → 8574; 8575 → 8576 → 8577 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8506, 8512; 8468; 8507–8510, 8513–8516; 8511, 8517 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
-| v5 T4 thầy 27B | Qwen3.8-27B NF4 think0 → gate 453 → vết trên 1545 mẫu train → học sinh 4B 2 seed | 8529 → 8530 → 8531; 8532–8535 → 8536 → 8537→8538, 8539→8540 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| v5 T4 thầy 27B | Qwen3.8-27B NF4 think0 → gate 453 → vết trên 1545 mẫu train → học sinh 4B 2 seed | 8623 → 8624 → 8625; 8626–8629 → 8630 → 8631→8632, 8633→8634 (8529 OOM chuỗi 9.6k → `--max-chain-tokens 8192` + expandable_segments) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | v5 T6-a lịch 14 ngày | prompt v6, recipe think0 + augfix, 2 seed → e2e 453 | 8518 → 8519, 8520 → 8521 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
 
 ## 1. Cài đặt và chạy thử
