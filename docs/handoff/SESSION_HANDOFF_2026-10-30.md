@@ -75,6 +75,10 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | ~~8262 → 8266; 8263, 8264, 8265~~ xong 12:41 → 453: think0 +0.51, v5 +1.47, augfix +6.98 (vs 7907); 744 không qua kiểm ngược, 453 qua | **M2 (#208)**: e2e trên 453 mẫu \"bị loại\" (`data/app_holdout10_rest453`, SHA `61874492`) cho 7907 (v3), 7972 (think0), 8000a (augfix), 7986 (v5; merged lại bằng wise_ft α=1 → `runs/wise_8262`), cây `lifemate208` = main 88540d8 | Kiểm ngược: Δ744(think0 − 7907) trong +0.25 ± 1.5 **và** Δ744(v5 − 7907) ≤ +1.5 → gate #208 áp dụng. **Sau 8266: xoá `runs/wise_8262/merged`** (8GB) trước khi 8267 ghi model |
 | 8267 → 8268, 8269 | **M1 (#208)**: recipe 8000a seed 20261028 (afterany:8266) → e2e fold 291 + 453 | σ seed = so 8268 với 8001 (seed 20261027, cùng recipe) |
 | 8270, 8271 | L1 (#204): model 7972 trên 453, SNAPS 4 loại vs + clock (cây `lifemate204`); kèm lọc nửa B từ 8244/8245 | clock chỉ được bật nếu thắng trên 453 + nửa B (M-c) |
+| 8320 → 8321 | #218 **final think0 + augfix** trên 1545 (đầu cơ, recipe 8005) → public small, SNAPS 4 loại | chỉ nộp portal nếu 8304 > 8264 trên 453; 634 dòng → `outputs/public/submission_final_v4_think0aug.jsonl`, validate, timing |
+| 8315 → 8316 → 8318 | #219 KD: kd-dump teacher 9B (top-20) → học sinh recipe 8000a + KD 0.5 → e2e 453 | so 8265 (8000a) |
+| 8317 → 8319 | #214 L3: think0 + augfix + lý do không gold (8274) + rationale-weight 0.2 → e2e 453 | so 8304; huỷ nếu độ phủ 8274 < 85% |
+| ~~8270, 8271~~ xong | #204 clock trên 453: 0 lần bắn, 453 hoà → không bật, #204 đóng | — |
 | 8302 → 8303, 8304 | #218 think0 + augfix: recipe 7972 trên main (c431d14), fold → e2e 291 + 453 | so 7972 (8131/8264); thắng → final think0 + augfix trên 1545 → public |
 | 8308 → 8309 → 8310, 8311 | #219 teacher Qwen3.5-9B: fetch 19GB → LoRA recipe 8000a (fold) → e2e 291 + 453, BUDGET 90 | teacher − 8000a ≥ +5 trên 453/744 → KD; không thì dừng |
 | 8274 | L3 R1 (#214): lý do bước 0 không thấy gold, K=4, lọc bằng code, fold train 801 | độ phủ ≥ 85% → train think0 với lý do mới ± `--rationale-weight 0.2`, 2 seed |
