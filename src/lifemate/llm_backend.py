@@ -112,11 +112,25 @@ def stop_token_ids(tokenizer, configured) -> list[int]:
     return sorted(ids)
 
 
+def load_kwargs(load_4bit: bool, dtype: str) -> dict:
+    """from_pretrained kwargs: bf16 as scored, or NF4 for a teacher too big for a 2g.35gb slice (T4: Qwen3.8-27B
+    is 55.6GB in bf16 and 30.9GB in FP8; never the submitted planner, which must stay < 5B)."""
+    import torch
+
+    if not load_4bit:
+        return {"dtype": getattr(torch, dtype)}
+    from transformers import BitsAndBytesConfig
+    return {"dtype": torch.bfloat16, "quantization_config": BitsAndBytesConfig(
+        load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16,
+        bnb_4bit_use_double_quant=True)}
+
+
 class LocalLLM:
     def __init__(self, repo: str, revision: str, *, max_context_tokens: int, max_new_tokens: int,
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
                  prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
-                 think_budget: int | None = None, ask_bias: float = 0.0, temperature: float | None = None):
+                 think_budget: int | None = None, ask_bias: float = 0.0, temperature: float | None = None,
+                 load_4bit: bool = False, adapter: str | None = None):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -137,6 +151,7 @@ class LocalLLM:
         self.think_budget = think_budget  # #148: max rationale tokens when enable_thinking is on
         self.ask_bias = float(ask_bias or 0.0)  # v2.1 #5: logit bias on starting an ask
         self.temperature = temperature  # v5 T0-a: dev-only sampling (pass@k); None = greedy, the scored config
+        self.load_4bit, self.adapter = bool(load_4bit), adapter  # T4 teacher: NF4 base + unmerged LoRA
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -159,7 +174,8 @@ class LocalLLM:
                    max_new_tokens=config["max_new_tokens"], seed=seed, temperature=temperature,
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
                    chat_template_kwargs=config.get("chat_template_kwargs"),
-                   think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0), **overrides)
+                   think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0),
+                   load_4bit=config.get("load_4bit", False), adapter=config.get("adapter"), **overrides)
 
     @classmethod
     def from_config(cls, path: Path, **overrides) -> "LocalLLM":
@@ -179,12 +195,15 @@ class LocalLLM:
         import torch
         from transformers import AutoModelForCausalLM
 
-        kwargs = dict(revision=self.revision, local_files_only=True, dtype=getattr(torch, self.dtype))
+        kwargs = dict(revision=self.revision, local_files_only=True, **load_kwargs(self.load_4bit, self.dtype))
         if self.max_memory:  # same artifact, CPU offload; slow but real
             kwargs.update(device_map="auto", max_memory=self.max_memory)
         else:
             kwargs.update(device_map="cuda" if torch.cuda.is_available() else "cpu")
         self._model = AutoModelForCausalLM.from_pretrained(self.repo, **kwargs).eval()
+        if self.adapter:
+            from peft import PeftModel
+            self._model = PeftModel.from_pretrained(self._model, self.adapter).eval()
         # cuDNN SDPA builds a new plan for every KV length, i.e. every decoded token (measured on
         # MIG 1g.18gb: 32 tokens @5.3K prompt 11.9s with it, 1.8s without). Flash/mem-efficient stay on.
         torch.backends.cuda.enable_cudnn_sdp(False)

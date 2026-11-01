@@ -19,8 +19,9 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'BLOCKED: run inside Slurm' >&2; exit 2; }
 # 01/11: Qwen3.5 runs submitted without these fell back to torch kernels (29 vs 11 s/step: 8424/8425 would time out).
 # Default them on for Qwen3.5 configs; LIFEMATE_FLA=0 still opts out.
-if [[ " $* " == *qwen35* ]]; then export LIFEMATE_FLA=${LIFEMATE_FLA:-1} LIFEMATE_FLA_TRAIN=${LIFEMATE_FLA_TRAIN:-1}; fi
+if [[ " $* " == *qwen35* || " $* " == *qwen38* ]]; then export LIFEMATE_FLA=${LIFEMATE_FLA:-1} LIFEMATE_FLA_TRAIN=${LIFEMATE_FLA_TRAIN:-1}; fi
 source src/hpc/env.sh
+python -c "import bitsandbytes" 2>/dev/null || pip install -q --no-index --no-deps wheels/bitsandbytes-0.50.2-py3-none-manylinux_2_24_x86_64.whl  # T4 NF4 teacher
 python -c "import peft" 2>/dev/null || { pip install --no-index --no-deps wheels/peft-0.21.2-py3-none-any.whl && pip freeze > logs/planner_${SLURM_JOB_ID}.freeze; }
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}  # keep fla/Triton from env.sh (LIFEMATE_FLA_TRAIN)
 out=$PWD/runs/planner_$SLURM_JOB_ID

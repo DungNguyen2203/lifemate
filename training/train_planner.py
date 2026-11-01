@@ -20,7 +20,7 @@ from lifemate.catalog import tools_for_sample  # noqa: E402
 from lifemate.context_builder import PROMPT_VERSIONS, ContextBudgetError, attach_rationales, render_prompt, to_chat_tools  # noqa: E402
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
-from lifemate.llm_backend import stop_token_ids  # noqa: E402
+from lifemate.llm_backend import load_kwargs, stop_token_ids  # noqa: E402
 from augment import (AugmentConfig, augment_record, empty_read_counterfactual,  # noqa: E402
                      two_candidates_counterfactual, uninstall_counterfactual)
 from prepare_planner_data import examples_for_record  # noqa: E402
@@ -317,8 +317,16 @@ def train(args) -> None:
     fingerprint = {"chains": len(chains), "tokens": sum(len(ids) for ids, _ in chains),
                    "targets": sum(n for _, spans in chains for _, n, *_ in spans)}
     if args.mode == "kd-dump":  # #219: teacher top-k on exactly these chains (same args as the student run)
-        teacher = AutoModelForCausalLM.from_pretrained(str(args.kd_teacher), dtype=torch.bfloat16,
-                                                       local_files_only=True).cuda().eval()
+        if args.kd_teacher_config:  # T4: NF4 base (e.g. Qwen3.8-27B) + the teacher's unmerged adapter dir
+            from peft import PeftModel
+            tconf = json.loads(args.kd_teacher_config.read_text(encoding="utf-8"))
+            teacher = AutoModelForCausalLM.from_pretrained(
+                tconf["repo"], revision=tconf["revision"], local_files_only=True, device_map={"": 0},
+                **load_kwargs(bool(tconf.get("load_4bit")), "bfloat16"))
+            teacher = PeftModel.from_pretrained(teacher, str(args.kd_teacher)).eval()
+        else:
+            teacher = AutoModelForCausalLM.from_pretrained(str(args.kd_teacher), dtype=torch.bfloat16,
+                                                           local_files_only=True).cuda().eval()
         with torch.inference_mode():
             dump = [kd_targets(teacher, seq, spans, args.kd_topk) for seq, spans in chains]
         args.out.mkdir(parents=True, exist_ok=True)
@@ -334,7 +342,15 @@ def train(args) -> None:
     args.out.mkdir(parents=True, exist_ok=False)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
-    model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs).cuda()
+    four_bit = bool(config.get("load_4bit"))  # T4: NF4 teacher (Qwen3.8-27B) on a 2g.35gb slice; adapter only
+    if four_bit:
+        model = AutoModelForCausalLM.from_pretrained(config["repo"], device_map={"": 0}, **kwargs,
+                                                     **load_kwargs(True, "bfloat16"))
+    else:
+        model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs).cuda()
+    if args.probe:  # T4: the N longest chains, one optimizer step each: peak VRAM and s/step before a real run
+        chains = sorted(chains, key=lambda c: len(c[0]))[-args.probe:]
+        args.epochs, args.grad_accum = 1, 1
     checkpointing = None  # toggled per sequence, see --ckpt-min-tokens
     model.enable_input_require_grads()
     model.config.use_cache = False
@@ -379,7 +395,18 @@ def train(args) -> None:
                     running, counted = 0.0, 0
         if args.save_every_epoch and epoch + 1 < len(orders):  # P3: epoch adapters to average (wise_ft.py)
             model.save_pretrained(args.out / f"adapter_epoch{epoch + 1}")
+    if args.probe:
+        log.write(json.dumps({"probe": args.probe, "longest_chain": max(len(c[0]) for c in chains), "steps": step,
+                              "seconds_per_step": round((time.time() - started) / max(step, 1), 1),
+                              "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
+        log.close()
+        return
     model.save_pretrained(args.out / "adapter")
+    if four_bit:  # merging into NF4 is lossy and a bf16 merge is 55.6GB: inference loads base + adapter
+        log.write(json.dumps({"done": True, "steps": step, "seconds": round(time.time() - started, 1),
+                              "merged_params": None}) + "\n")
+        log.close()
+        return
     merged = model.merge_and_unload()
     merged.config.use_cache = True
     merged.save_pretrained(args.out / "merged")
@@ -503,6 +530,8 @@ def main(argv=None) -> int:
     parser.add_argument("--kd-topk", type=int, default=20, help="kd-dump: teacher log-probs kept per position")
     parser.add_argument("--kd-logits", type=Path, help="train: kd.pt of a kd-dump run with the same data args")
     parser.add_argument("--kd-weight", type=float, default=0.0, help="train: KD share of the loss (#219)")
+    parser.add_argument("--kd-teacher-config", type=Path, help="kd-dump: base config when --kd-teacher is an adapter dir (NF4 teacher)")
+    parser.add_argument("--probe", type=int, help="T4: train one step on each of the N longest chains, log VRAM/time, save nothing")
     parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
     args = parser.parse_args(argv)
     if bool(args.extra_records) != bool(args.extra_catalog):
