@@ -224,3 +224,15 @@ class PromptV5Tests(unittest.TestCase):  # v2.1 #8
         v3 = build_messages(request(), [], "v3")
         v5 = build_messages(request(), [], "v5")
         self.assertEqual(v3[0], v5[0])  # same (v1) system prompt
+
+
+class PromptV6Tests(unittest.TestCase):  # v5 T6-a (D2, #232): 14-day calendar in the system prompt
+    def test_v6_is_v3_plus_a_fourteen_day_calendar_line(self):
+        v3 = build_messages(Request("s1", "mai họp lúc tám giờ sáng", CONTEXT, []), [], "v3")
+        v6 = build_messages(Request("s1", "mai họp lúc tám giờ sáng", CONTEXT, []), [], "v6")
+        self.assertEqual(v6[1:], v3[1:])  # user turns and hints byte-identical to v3
+        line = next(l for l in v6[0]["content"].splitlines() if l.startswith("- Lịch"))
+        self.assertEqual(v6[0]["content"], v3[0]["content"].replace("\n- Vị trí", f"\n{line}\n- Vị trí", 1))
+        days = line.removeprefix("- Lịch 14 ngày: ").split(", ")
+        self.assertEqual((len(days), days[0], days[3], days[-1]),
+                         (14, "Thứ Năm 2026-10-01 (hôm nay)", "Chủ nhật 2026-10-04", "Thứ Tư 2026-10-14"))
