@@ -176,7 +176,7 @@ def snap_query(tool: dict, arguments: dict, utterance: str) -> dict:
     return {**arguments, "query": " ".join(original[span[0]:span[1]])}
 
 
-VALUE_SNAPS = frozenset({"date", "minutes", "free_text", "email"})
+VALUE_SNAPS = frozenset({"date", "minutes", "free_text", "email", "clock"})
 # "sáu giờ chiều hôm trước": the clock belongs to a day counted from another day, not from today
 _RELATIVE_DAY = re.compile(r"(?<!\w)(?:hôm|ngày|bữa)\s+(?:trước|sau|đó|ấy|nớ)(?!\w)|(?<!\w)trước\s+đó(?!\w)", re.IGNORECASE)
 _EMAIL_PARAMS = ("to", "cc", "bcc", "email")
@@ -213,6 +213,38 @@ def _snap_dates(tool: dict, args: dict, utterance: str, current_time: str | None
         if moment is not None and moment.date() == wrong_day:
             out[key] = (moment + delta).isoformat(timespec="seconds")
     events.append("date_snapped")
+    return out
+
+
+_CLOCK_VALUE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d):(\d\d)(?::\d\d)?(?:Z|[+-]\d\d:\d\d)?$")
+# words that make a written clock a computed one ("lùi một tiếng", "trước 30 phút", "8 giờ kém 10")
+_CLOCK_OFFSET = re.compile(r"(?<!\w)(?:trước|sau|sớm|muộn|tiếng|lùi|dời|nữa|cách|kém|phút)(?!\w)", re.IGNORECASE)
+
+
+def _snap_clock(tool: dict, args: dict, texts: list[str], current_time: str | None, events: list) -> dict:
+    """#204: a write's clock (HH:MM or the time of an ISO datetime) that the user did not say becomes the one
+    clock they did say, when the minutes agree ("mười giờ rưỡi tối" written 20:30, fold train_0781). `texts` are
+    all the user's turns. Never with an offset word or an unresolved clock in them, and never on `end*`
+    (start + duration). Train gold replay: 0/412 clock values changed."""
+    if tool.get("kind") != "write" or not current_time or any(_CLOCK_OFFSET.search(t) for t in texts):
+        return args
+    now = datetime.fromisoformat(current_time)
+    said = set()
+    for text in texts:
+        times = find_vi_times(text, now)
+        if None in times:
+            return args
+        said |= {(t.hour, t.minute) for t in times if (t.hour, t.minute) != (0, 0)}  # (0, 0): a day, no clock
+    if len(said) != 1:
+        return args
+    (hour, minute), = said
+    out = dict(args)
+    for key, value in args.items():
+        match = _CLOCK_VALUE.match(value) if isinstance(value, str) and not key.startswith("end") else None
+        if match and int(match.group(2)) == minute and int(match.group(1)) != hour:
+            out[key] = f"{value[:match.start(1)]}{hour:02d}{value[match.end(1):]}"
+    if out != args:
+        events.append("clock_snapped")
     return out
 
 
@@ -293,6 +325,8 @@ def snap_values(tool: dict, arguments: dict, *, utterance: str, texts: list[str]
     args = arguments
     if "date" in enabled:
         args = _snap_dates(tool, args, utterance, current_time, events)
+    if "clock" in enabled:
+        args = _snap_clock(tool, args, [utterance, *texts], current_time, events)
     if "minutes" in enabled:
         args = _snap_minutes(tool, args, utterance, events)
     if "free_text" in enabled:

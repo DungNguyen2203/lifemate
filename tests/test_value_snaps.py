@@ -14,7 +14,7 @@ WRITE = lambda name, **props: {"name": name, "kind": "write",  # noqa: E731
                                "parameters": {"type": "object", "properties": props}}
 READ = lambda name, **props: {"name": name, "kind": "read",  # noqa: E731
                               "parameters": {"type": "object", "properties": props}}
-ALL = frozenset({"date", "minutes", "free_text", "email"})
+ALL = frozenset({"date", "minutes", "free_text", "email", "clock"})
 
 
 def snap(tool, args, text, now, sources="[]", texts=(), enabled=ALL):
@@ -150,6 +150,38 @@ class EmailSnapTests(unittest.TestCase):
         args = {"to": ["c_02@example.test"], "subject": "s", "body": "b"}
         self.assertEqual(snap(self.DRAFT, args, "gửi family a còng example chấm test", "2026-09-24T09:00:00+07:00",
                               enabled=frozenset())[0], args)
+
+
+class ClockSnapTests(unittest.TestCase):  # #204: fold 8131 train_0724, train_0781 (22:00/22:30 written as 20:00/20:30)
+    RULE = WRITE("home_automation.create_rule", title={"type": "string"}, time={"type": "string"})
+    EVENT = WRITE("calendar.create_event", title={"type": "string"}, start={"type": "string"}, end={"type": "string"})
+
+    def test_the_one_said_clock_fixes_a_wrong_hour(self):
+        args, events = snap(self.RULE, {"title": "Tắt bình nóng lạnh lúc 20:30", "time": "20:30"},
+                            "Nếu quá mười tám số thì cài cho anh tự tắt bình nóng lạnh lúc mười giờ rưỡi tối mỗi ngày nha.",
+                            "2026-10-05T09:00:00+07:00")
+        self.assertEqual((args["time"], events), ("22:30", ["clock_snapped"]))
+        args, _ = snap(self.EVENT, {"title": "x", "start": "2026-10-02T20:00:00+07:00"},
+                       "Lấy số của hôm qua đi em, quá mười bốn số thì cài luôn như anh dặn.", "2026-10-01T09:00:00+07:00",
+                       texts=["cài cho nó tự tắt lúc mười giờ tối nhé."])  # the clock was said in an earlier turn
+        self.assertEqual(args["start"], "2026-10-02T22:00:00+07:00")
+
+    def test_never_when_the_clock_may_be_computed_or_is_ambiguous(self):
+        cases = [  # (args, utterance): each is a train gold value that a looser rule changed
+            ({"title": "x", "start": "2026-10-31T08:00:00+07:00"},
+             "Sáng nay lịch chị trống thì xếp đi chợ lúc tám giờ, không thì ba giờ chiều."),  # train_0975
+            ({"title": "x", "start": "2026-11-19T10:00:00+07:00"},
+             "Cái lịch đá bóng chín giờ mai cho lùi lại thêm một tiếng nhé."),  # offset word: computed
+            ({"title": "x", "start": "2026-10-02T14:00:00+07:00", "end": "2026-10-02T15:00:00+07:00"},
+             "ca mới bắt đầu lúc hai giờ chiều mai"),  # end = start + duration, never snapped
+            ({"title": "x", "start": "2026-10-02T14:30:00+07:00"}, "lúc hai giờ chiều mai"),  # other minute
+        ]
+        for args, text in cases:
+            with self.subTest(text=text):
+                self.assertEqual(snap(self.EVENT, args, text, "2026-10-01T09:00:00+07:00")[0], args)
+        reader = READ("calendar.list_events", start={"type": "string"})
+        args = {"start": "2026-10-02T20:00:00+07:00"}
+        self.assertEqual(snap(reader, args, "lúc mười giờ tối mai", "2026-10-01T09:00:00+07:00")[0], args)
 
 
 if __name__ == "__main__":
