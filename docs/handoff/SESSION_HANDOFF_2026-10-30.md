@@ -119,7 +119,9 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
 - Operator cho phép tự xoá thứ tạo lại được hoặc thí nghiệm đã đo xong (memory `datastore-cleanup-allowed`). **Không** xoá:
   - planner 6619, 6769, 7449 (final v1), 7274 (Qwen3.5), 7300b;
   - ASR 7244 / 6462 / 7121;
-  - cache của Qwen3-4B, Qwen3.5-4B, PhoWhisper-large, Qwen3.5-35B-A3B-GPTQ.
+  - cache của Qwen3.5-4B, PhoWhisper-large (Qwen3.5-9B: giữ tới khi xong KD 9B).
+- **01/11 23:00, operator yêu cầu:** đã xoá Qwen3.5-35B-A3B-GPTQ-Int4 khỏi HF cache (27 blob riêng, 23G; không còn symlink hỏng ở 4B/9B/PhoWhisper) để nhường chỗ cho Qwen3.8-27B. `runs/synth_7910/rationales.json` (lý do teacher 35B) vẫn còn; muốn sinh lý do mới bằng 35B thì phải tải lại.
+- **Qwen3.8-27B (T4):** vocab 248320 = học sinh (KD logit được), 64 layer, hidden 5120. Chỉ có slot normal 2g.35gb: bản FP8 (30.9GB trọng số) không train được trên normal; bản full bf16 (55.6GB) không vừa normal → tải **full** rồi nạp NF4 bằng bitsandbytes (QLoRA, ~17–18GB) sau job probe 1 bước backward; venv chưa có bitsandbytes (cần wheel). Chỉ tải khi KD 9B (8427) ≥ 64 và Datastore đủ chỗ (55.6G).
 - Xoá model trong HF cache thì phải dọn cả `blobs/` mồ côi.
 - Tải teacher bằng `training/fetch_model.py`, script này kiểm kích thước từng file so với Hub.
 
