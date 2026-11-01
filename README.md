@@ -56,12 +56,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 23:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 00:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| **v5 T2-a: soup trọng số** 8000a + 8267 (2 seed augfix, wise_ft α 1; 8464 → 8465) | 453 | **64.00** vs seed tốt 64.03 (Δ −0.03, P 0.50) và seed xấu 56.32 (Δ **+7.68**, P 1.00); max 23.4s (normal) | **soup = seed tốt → hết xổ số seed; đạt mốc A (≥ 64)** → bản final soup trên 1545: augfix (8571 + 8572 → 8573 → public 8574), think0+augfix (8575 + 8320 → 8576 → public 8577) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| v5 T0-a: pass@k của 8000a (8459–8462) | 453 | TB 60.75 (greedy 64.03); vote@4 62.87; oracle@4 69.69; ghép 8 run 2 model: oracle **79.45** | trần lấy mẫu 1 model ~70; 2 model khác nhau ~79 → đa dạng model (soup, seed, thầy) có giá trị hơn lấy mẫu | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | **v5 T0-a: pass@k của 7972** (think0), K=4 lấy mẫu T 0.7 (8454–8457) | 453 | từng run TB 56.48 (greedy 57.56); **vote@4 57.59, oracle@4 70.45, pass@4 60.71%**; 184 mẫu cả 4 đồng ý, 104 cả 4 điểm 0 | oracle@4 giữa 68 và 75 → T3 RFT như đã xếp, không K=8; vote = greedy → bỏ T1-d | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | v5 T0-b: transcript gold, 7972 (8458) vs ASR 6462 (8264) | 453 | 58.68 vs 57.56, Δ +1.12, CI90 [−0.20, +2.46], P 0.92 | ASR đã nghe phần lớn 453 → chờ fold 291 (8463) để quyết T5 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | **v5 T0-b: transcript gold, fold 291** (8463 vs 8131) | fold 291 | 63.20 vs 59.92, Δ +3.28, P 0.995; **66 mẫu ASR chưa nghe: 53.27 → 66.73 (+13.46)**, 225 mẫu đã nghe +0.29 | ASR trên giọng mới mất nhiều → **T5 ưu tiên 2** (đo bằng ASR 6462; bản nộp dùng 7244 tốt hơn nên khoảng cách thật nhỏ hơn) | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
@@ -151,8 +153,7 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 |---|---|---|---|
 | #218 seed 2 | think0 + augfix seed 20261028 → e2e 453 (8424 huỷ: không fla, sẽ timeout) | 8504 → 8505 | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
 | #219 KD | học sinh KD từ 9B → e2e 453 (8425 huỷ: không fla, sẽ timeout) | 8491 → 8492 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
-| v5 T0-a pass@k | K=4 e2e 453 lấy mẫu (T 0.7) cho 8000a (7972 xong) | 8459–8462 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
-| v5 T2-a soup | trung bình 8000a + 8267 (wise_ft α 1) → e2e 453 | 8464 → 8465 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| v5 T2-a soup final | soup 2 seed trên 1545 → public (A augfix, B think0+augfix) | 8571, 8572 → 8573 → 8574; 8575 → 8576 → 8577 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8506, 8512; 8468; 8507–8510, 8513–8516; 8511, 8517 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T4 thầy 27B | Qwen3.8-27B NF4 think0 → gate 453 → vết trên 1545 mẫu train → học sinh 4B 2 seed | 8529 → 8530 → 8531; 8532–8535 → 8536 → 8537→8538, 8539→8540 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | v5 T6-a lịch 14 ngày | prompt v6, recipe think0 + augfix, 2 seed → e2e 453 | 8518 → 8519, 8520 → 8521 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
