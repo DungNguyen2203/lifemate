@@ -20,9 +20,10 @@
 #SBATCH --error=/datastore/%u/lifemate/logs/e2e_%j.err
 
 set -euo pipefail
-[[ -n "${SLURM_JOB_ID:-}" && -f "${ASR_RUN:-}/asr-config.json" && -d "${LLM_RUN:-}/merged" && -f "${IDS:-}" ]] \
+[[ -n "${SLURM_JOB_ID:-}" && -f "${ASR_RUN:-}/asr-config.json" && ( -d "${LLM_RUN:-}/merged" || -d "${LLM_RUN:-}/adapter" ) && -f "${IDS:-}" ]] \
   || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/), IDS (JSON list or split.json)' >&2; exit 2; }
 source src/hpc/env.sh
+python -c "import bitsandbytes" 2>/dev/null || pip install -q --no-index --no-deps wheels/bitsandbytes-0.50.2-py3-none-manylinux_2_24_x86_64.whl  # T4 NF4 teacher
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}
 out=$PWD/runs/e2e_$SLURM_JOB_ID
 mkdir -p "$out"
@@ -37,7 +38,10 @@ if os.environ.get("ASR_CACHE") == "1":  # #108: reuse identical earlier decodes;
     a["cache"] = os.path.realpath("runs/asr_cache/" + os.path.basename(asr_run) + ".jsonl")
 json.dump(a, open(out + "/asr.json", "w"), indent=1)
 l = json.load(open(os.environ.get("LLM_BASE_CONFIG", "src/configs/container/llm.json")))  # same planner contract the image ships (P30)
-l.update(repo=llm_run + "/merged", prompt_version=version)
+if os.path.isdir(llm_run + "/merged"):
+    l.update(repo=llm_run + "/merged", prompt_version=version)
+else:  # T4: 4-bit teacher saved as adapter only; base repo/revision come from LLM_BASE_CONFIG
+    l.update(adapter=llm_run + "/adapter", prompt_version=version)
 if os.environ.get("SNAP") == "1":  # v2.1 #4: query snapping
     l["snap_queries"] = True
 if os.environ.get("SNAPS"):  # R1 (31/10 audit): e.g. SNAPS=date,minutes,free_text,email

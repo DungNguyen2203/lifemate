@@ -70,6 +70,15 @@ class LocalLLMConfigTests(unittest.TestCase):
         for shipped in (Path(__file__).resolve().parents[1] / "configs" / "container").glob("*.json"):
             self.assertNotIn("dev_sampling", json.loads(shipped.read_text(encoding="utf-8")), shipped.name)
 
+    def test_four_bit_teacher_loads_nf4_with_its_adapter(self):  # T4: Qwen3.8-27B teacher on normal 2g.35gb
+        from lifemate.llm_backend import load_kwargs
+        llm = LocalLLM.from_mapping(config(load_4bit=True, adapter="/runs/planner_1/adapter"))
+        self.assertEqual((llm.load_4bit, llm.adapter), (True, "/runs/planner_1/adapter"))
+        q = load_kwargs(True, "bfloat16")["quantization_config"]
+        self.assertEqual((q.load_in_4bit, q.bnb_4bit_quant_type, q.bnb_4bit_use_double_quant), (True, "nf4", True))
+        self.assertNotIn("quantization_config", load_kwargs(False, "bfloat16"))
+        self.assertFalse(LocalLLM.from_config(CONFIG).load_4bit)
+
     def test_rejects_context_over_limit(self):
         with self.assertRaisesRegex(ValueError, "16384"):
             LocalLLM.from_mapping(config(max_context_tokens=32_768))
