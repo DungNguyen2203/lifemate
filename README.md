@@ -56,12 +56,15 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 12:50**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 17:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| **M1: độ nhiễu seed** recipe 8000a seed 20261028 (8267 → 8268, 8269) vs seed 20261027 (8001, 8265) | 453 + fold 291 | 453: **56.32 vs 64.03**, Δ −7.71, CI90 [−10.87, −4.58], W/L 44/89; fold: 61.80 vs 58.48 (+3.32); seed 2 vs 7907 (453): −0.73, P 0.36 | **seed lệch ~7.7 điểm trên 453** → +6.98 của augfix (M2) phần lớn là may seed; mọi so sánh retrain cần Δ > nhiễu này hoặc ≥ 2 seed | [#208](https://github.com/DungNguyen2203/lifemate/issues/208) |
+| R3: think0 + augfix + rationale-weight 0.2 (8324 → 8325) vs think0 (8264) | 453 | 57.57 vs 57.56, Δ +0.01, P 0.51, W/L 58/62 | **trung tính** → không đưa vào final v4 | [#214](https://github.com/DungNguyen2203/lifemate/issues/214) |
+| L4 pilot reskin (8278) | 200 mẫu | 124/200 qua lọc (62%); soát tay 15: lệch nghĩa mô tả/lời nói/nhãn, ~½ lời nói không đổi | **G0 không đạt** → dừng L4 cho final v4 | [#209](https://github.com/DungNguyen2203/lifemate/issues/209) |
 | **Hướng 3: nghĩ ngắn trước tool call** (lý do teacher, 7911 → 7912) vs 7730 | fold dev291 | **60.63** vs 55.29, Δ **+5.33**, CI90 [+1.54, +9.04], P 0.99; max 21.4s | **thắng** → final think (8007 → 8008) | [#148](https://github.com/DungNguyen2203/lifemate/issues/148) |
 | Ghép think0 + v5 (8130 → 8132) vs think0 + v3 (8131 = model 7972 trên main eece0c2, = 7973 291/291) | fold dev291 | 59.02 vs 59.92, Δ −0.90, CI90 [−3.85, +2.04], P 0.32, W/L/T 27/25/239 | **không cộng dồn** → bản nghĩ giữ v3; §4 không đổi | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
 | Snapshot prefix cache (#183) e2e, model 7729 (8079 vs 7989) | fold dev291 | 54.98 vs 54.96, p50 6.6 → 5.8s nhưng **max 32.1s (1 timeout)**, 14/291 dòng khác | **không bật** | [#183](https://github.com/DungNguyen2203/lifemate/issues/183) |
