@@ -402,7 +402,7 @@ def train(args) -> None:
         log.close()
         return
     model.save_pretrained(args.out / "adapter")
-    if four_bit:  # merging into NF4 is lossy and a bf16 merge is 55.6GB: inference loads base + adapter
+    if four_bit or args.no_merge:  # --no-merge: soup ingredients (wise_ft averages adapters); merging into NF4 is lossy and a bf16 merge is 55.6GB: inference loads base + adapter
         log.write(json.dumps({"done": True, "steps": step, "seconds": round(time.time() - started, 1),
                               "merged_params": None}) + "\n")
         log.close()
@@ -531,6 +531,7 @@ def main(argv=None) -> int:
     parser.add_argument("--kd-logits", type=Path, help="train: kd.pt of a kd-dump run with the same data args")
     parser.add_argument("--kd-weight", type=float, default=0.0, help="train: KD share of the loss (#219)")
     parser.add_argument("--kd-teacher-config", type=Path, help="kd-dump: base config when --kd-teacher is an adapter dir (NF4 teacher)")
+    parser.add_argument("--no-merge", action="store_true", help="save the adapter only (soup ingredients; 8GB less each)")
     parser.add_argument("--probe", type=int, help="T4: train one step on each of the N longest chains, log VRAM/time, save nothing")
     parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
     args = parser.parse_args(argv)
