@@ -15,7 +15,7 @@
 #SBATCH --output=/datastore/%u/lifemate/logs/conv1d_probe_%j.out
 #SBATCH --error=/datastore/%u/lifemate/logs/conv1d_probe_%j.err
 
-set -euo pipefail
+set -eo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'BLOCKED: run inside Slurm' >&2; exit 2; }
 source src/hpc/env.sh
 L=/datastore/$USER/lifemate
@@ -27,7 +27,7 @@ if [[ ! -d $C/causal_conv1d ]]; then
   [[ -x $B/bin/ninja ]] || pip install -q --target "$B" ninja
   # A30 (sm_80) for the container, H200 (sm_90) here; uses the prebuilt wheel when one matches torch.
   PATH=$B/bin:$CUDA_HOME/bin:$PATH PYTHONPATH=$B TORCH_CUDA_ARCH_LIST="8.0;9.0" MAX_JOBS=4 \
-    pip install --no-build-isolation --no-deps --target "$C" causal-conv1d 2>&1 | tail -20
+    pip install -v --no-build-isolation --no-deps --target "$C" causal-conv1d 2>&1 | grep -iE "error|nvcc fatal|quota|warning: .*arch" | head -60
 fi
 PYTHONPATH=$C python -c "import causal_conv1d, causal_conv1d_cuda; print(causal_conv1d.__version__)" | tee "$out/version.txt"
 pip download -q --no-deps --no-binary :all: -d "$out" causal-conv1d==$(cat "$out/version.txt") 2>/dev/null || true  # sdist for the container
