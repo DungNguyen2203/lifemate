@@ -19,6 +19,7 @@ Teacher sampling (temperature) is for data diversity in development; inference s
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import random
 import sys
@@ -285,12 +286,15 @@ def make_free_rationales(args, teacher) -> None:
 
     catalog, records = _train(args.data_root)
     fuzzy = fuzzy_fields(catalog)
-    if args.split_file:
+    if getattr(args, "records", None):  # #209: re-skinned records carry their own tools
+        with args.records.open(encoding="utf-8") as stream:
+            records = [json.loads(line) for line in stream if line.strip()]
+    elif args.split_file:
         keep = set(json.loads(args.split_file.read_text(encoding="utf-8"))["train"])
         records = [r for r in records if r["id"] in keep]
     jobs = []
     for record in records:
-        offered = tools_for_sample(catalog, record["context"])
+        offered = record.get("tools") or tools_for_sample(catalog, record["context"])
         prompt = free_rationale_prompt(record, offered)
         if len(prompt) <= RATIONALE_PROMPT_MAX_CHARS:
             jobs += [(record, offered, prompt)] * args.samples
@@ -322,16 +326,16 @@ def reskin_records(args, teacher) -> None:
     rng = random.Random(args.seed)
     chosen = rng.sample([r for r in records if r["id"] in train_ids], min(args.count, len(train_ids)))
     domains = load_domains(args.taxonomy)
-    kept = 0
+    kept, reasons = 0, Counter()
     with (args.out / "reskin_records.jsonl").open("x", encoding="utf-8") as sink:
         for start in range(0, len(chosen), args.batch):
             pairs = [(r, tools_for_sample(catalog, r["context"])) for r in chosen[start:start + args.batch]]
-            for done in filter(None, reskin_record(pairs, rng.choice(domains), teacher, rng)):
+            for done in filter(None, reskin_record(pairs, rng.choice(domains), teacher, rng, reasons)):
                 done[0]["provenance"] = {"teacher": str(args.teacher), "seed": args.seed}
                 sink.write(json.dumps(done[0], ensure_ascii=False) + "\n")
                 kept += 1
     (args.out / "reskin_catalog.json").write_text(json.dumps({"apps": []}), encoding="utf-8")
-    print(json.dumps({"reskinned": kept, "rejected": len(chosen) - kept}))
+    print(json.dumps({"reskinned": kept, "rejected": len(chosen) - kept, "reasons": dict(reasons)}, ensure_ascii=False))
 
 
 def vllm_python(script: Path) -> Path | None:
@@ -363,6 +367,7 @@ def main(argv=None) -> int:
     parser.add_argument("--split-file", type=Path, help="reskin: only this split's train IDs are re-skinned")
     parser.add_argument("--count", type=int, default=3000, help="records: number to keep")
     parser.add_argument("--samples", type=int, default=4, help="rationales_free: samples per record (K)")
+    parser.add_argument("--records", type=Path, help="rationales_free: these records (e.g. reskin_records.jsonl)")
     parser.add_argument("--mix-train-apps", default="contacts,calendar,reminders,notes",
                         help="records: train apps that may be installed next to synthetic ones")
     args = parser.parse_args(argv)

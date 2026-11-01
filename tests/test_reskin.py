@@ -103,6 +103,23 @@ class ReskinTests(unittest.TestCase):  # D2 (#65)
         changed = lambda ps: [p_.replace("tám giờ", "chín giờ") for p_ in keep(ps)]  # noqa: E731
         self.assertEqual(reskin_record([(spoken, tools())], "spa", changed, random.Random(1)), [None])
 
+    def test_d5_failure_modes_reject_with_a_reason(self):  # #209: history copy, assistant voice, length
+        from collections import Counter
+        long = item()
+        long["audio_text"] = "Gọi cho Minh giúp anh nhé em ơi ngay bây giờ"
+        long["history"][0]["audio_text"] = "Chào em, hôm nay trời đẹp quá"
+        cases = {"final utterance repeated in history":
+                     lambda t: "Hôm nay giúp anh nhé em ơi ngay nha" if t.startswith("Chào") else t,
+                 "assistant voice in a user turn": lambda t: "Em đã đặt lịch cho anh rồi" if t.startswith("Chào") else t,
+                 "utterance too long": lambda t: t + " à" * 40 if "⟦Minh⟧" in t and t.startswith("Gọi") else t}
+        for reason, fn in cases.items():
+            teacher = lambda ps, fn=fn: [json.dumps(_map(json.loads(p_[p_.index("\n{") + 1:]), fn), ensure_ascii=False)
+                                         for p_ in ps]
+            counts = Counter()
+            with self.subTest(reason=reason):
+                self.assertEqual(reskin_record([(long, tools())], "spa", teacher, random.Random(1), counts), [None])
+                self.assertIn(reason, counts)
+
     def test_schema_and_xref_errors_reject(self):
         broken = item()
         broken["label"]["tool_calls"][1]["arguments"]["contact_id"] = "c_99"  # never returned by a read

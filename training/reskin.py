@@ -82,6 +82,42 @@ def _l1_values(item: dict) -> Counter:
                    [("t", x.isoformat()) for t in texts for x in find_vi_times(t, now) if x is not None])
 
 
+# #209 (plan v4 §4.3, the D5 failure modes): a rewritten user turn must not carry the final utterance into the
+# history, must not speak as the assistant, and must stay about as long as the original.
+_ASSISTANT_VOICE = re.compile(
+    r"(?<!\w)(?:mình|em|tôi)\s+(?:đã|vừa)\s+\w+(?:\s+\w+){0,4}\s+cho\s+(?:anh|chị|bạn|quý khách)(?!\w)"
+    r"|(?<!\w)(?:bạn|anh|chị)\s+(?:có\s+)?muốn\s+(?:mình|em|tôi)(?!\w)|(?<!\w)dạ\s+(?:mình|em)\s+đã(?!\w)",
+    re.IGNORECASE)
+
+
+def _grams(text: str, n: int = 5) -> set:
+    words = re.findall(r"\w+", text.lower())
+    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
+def _user_turns(item: dict) -> list[str]:
+    return [t["audio_text"] for t in item["history"] if t["role"] == "user"]
+
+
+def prose_errors(original: dict, item: dict) -> list[str]:
+    """New problems the rewrite introduced (each compared with the original, which may legitimately repeat
+    itself): the final utterance copied into a history turn (shared 5-gram), assistant voice in a user turn,
+    an utterance more than twice as long (+10 words) as before."""
+    errors = []
+    final, before = _grams(item["audio_text"]), _grams(original["audio_text"])
+    for new, old in zip(_user_turns(item), _user_turns(original)):
+        if (final & _grams(new)) - (before & _grams(old)):
+            errors.append("final utterance repeated in history")
+        if _ASSISTANT_VOICE.search(new) and not _ASSISTANT_VOICE.search(old):
+            errors.append("assistant voice in a user turn")
+    if _ASSISTANT_VOICE.search(item["audio_text"]) and not _ASSISTANT_VOICE.search(original["audio_text"]):
+        errors.append("assistant voice in the final utterance")
+    for new, old in zip([item["audio_text"], *_user_turns(item)], [original["audio_text"], *_user_turns(original)]):
+        if len(new.split()) > 2 * len(old.split()) + 10:
+            errors.append("utterance too long")
+    return sorted(set(errors))
+
+
 def reskin_prompt(payload: dict, domain: str) -> str:
     return ("Viết lại toàn bộ văn bản trong JSON sau cho phù hợp một ứng dụng thuộc lĩnh vực: "
             f"{domain}. Giữ nguyên mọi khóa JSON, giữ nguyên từng cụm ⟦…⟧ (cả dấu ⟦ ⟧), giữ nguyên các con số, "
@@ -89,8 +125,10 @@ def reskin_prompt(payload: dict, domain: str) -> str:
             f"cùng cấu trúc, không giải thích thêm.\n{json.dumps(payload, ensure_ascii=False)}")
 
 
-def reskin_record(pairs, domain: str, teacher, rng) -> list:
-    """[(record, offered tools)] -> [(reskinned record carrying its own `tools`, tools) or None]."""
+def reskin_record(pairs, domain: str, teacher, rng, reasons: Counter | None = None) -> list:
+    """[(record, offered tools)] -> [(reskinned record carrying its own `tools`, tools) or None].
+    `reasons` counts why records were rejected (#209 pilot G0)."""
+    reasons = Counter() if reasons is None else reasons
     renamed = [rename_record(item, tools, rng) for item, tools in pairs]
     payloads = [_payload(item, tools) for item, tools in renamed]
     out = []
@@ -98,9 +136,11 @@ def reskin_record(pairs, domain: str, teacher, rng) -> list:
         try:
             text = extract_json(reply)
         except ValueError:
+            reasons["no json"] += 1
             out.append(None)
             continue
         if not _same_shape_and_marks(payload, text):
+            reasons["shape or ⟦⟧ marks changed"] += 1
             out.append(None)
             continue
         original, tools = item, copy.deepcopy(tools)
@@ -120,7 +160,10 @@ def reskin_record(pairs, domain: str, teacher, rng) -> list:
         for turn, new in zip(item["history"], text["history"]):
             turn["audio_text" if turn["role"] == "user" else "text"] = unwrap(new)
         item["tools"], item["reskin_domain"] = tools, domain
-        if record_errors(item, {t["name"]: t for t in tools}) or _l1_values(original) - _l1_values(item):
+        errors = (["schema/x-ref"] if record_errors(item, {t["name"]: t for t in tools}) else []) + \
+            (["number/time lost"] if _l1_values(original) - _l1_values(item) else []) + prose_errors(original, item)
+        if errors:
+            reasons.update(errors)
             out.append(None)
             continue
         out.append((item, tools))

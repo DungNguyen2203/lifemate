@@ -43,7 +43,7 @@ fi
 if [[ ${STAGE:-} == rationales_free ]]; then  # #214 L3 R1: step-0 rationales without gold, kept if they lead to gold
   mkdir -p "$out"
   python training/generate_synth.py rationales_free "${args[@]}" --temperature "${TEMPERATURE:-0.7}" --max-new-tokens 384 \
-    --samples "${SAMPLES:-4}" ${SPLIT:+--split-file "$SPLIT"}
+    --samples "${SAMPLES:-4}" ${SPLIT:+--split-file "$SPLIT"} ${RECORDS:+--records "$PWD/../$RECORDS"}
   exit 0
 fi
 if [[ ${STAGE:-} == reskin ]]; then  # D2 (#65): COUNT train records of SPLIT re-skinned
