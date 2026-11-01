@@ -311,6 +311,9 @@ def train(args) -> None:
     print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
     data = data[:args.limit]  # smoke runs only
     chains = pack_examples(data)
+    if args.max_chain_tokens:  # T4: 27B NF4 OOMs on the 9.6k-token chain in a 32.5GB slice (8529); drop the few longest
+        print(json.dumps({"dropped_long_chains": sum(len(ids) > args.max_chain_tokens for ids, _ in chains)}))
+        chains = [c for c in chains if len(c[0]) <= args.max_chain_tokens]
     print(json.dumps({"packed_sequences": len(chains), "tokens_before": sum(len(p) + len(t) for _, p, t, *_ in data),
                       "tokens_after": sum(len(ids) for ids, _ in chains), "chain_tokens": chain_stats(chains)}))
 
@@ -387,8 +390,8 @@ def train(args) -> None:
                 scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
                 step += 1
-                if step % 10 == 0:
-                    log.write(json.dumps({"epoch": epoch, "step": step, "loss": round(running / counted, 4),
+                if step % 10 == 0 or args.probe:
+                    log.write(json.dumps({"epoch": epoch, "step": step, "tokens": len(seq), "loss": round(running / counted, 4),
                                           "seconds": round(time.time() - started, 1),
                                           "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
                     log.flush()
@@ -525,6 +528,7 @@ def main(argv=None) -> int:
     parser.add_argument("--extra-catalog", type=Path, help="P34: catalog of the synthetic apps")
     parser.add_argument("--ckpt-min-tokens", type=int, default=0,
                         help="train: gradient checkpointing only for sequences longer than this (0 = always)")
+    parser.add_argument("--max-chain-tokens", type=int, help="drop packed chains longer than this (T4: VRAM of the 27B teacher)")
     parser.add_argument("--lora-alpha", type=int, help="default 2 x rank")
     parser.add_argument("--kd-teacher", type=Path, help="kd-dump: merged teacher dir (#219); --out gets kd.pt")
     parser.add_argument("--kd-topk", type=int, default=20, help="kd-dump: teacher log-probs kept per position")
