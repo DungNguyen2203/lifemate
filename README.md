@@ -56,12 +56,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 00:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 03:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| KD học sinh 4B từ thầy 9B (recipe 8000a + KD 0.5, 8491 → 8492) | 453 | **60.89** vs 8000a 64.03 (Δ −3.14, P 0.03), 8267 56.32 (+4.57), soup 64.00 (−3.12, P 0.03) | = TB 2 seed (60.18), < ngưỡng 62 → **dừng KD từ 9B**; thầy 27B (T4) đi đường vết SFT, không KD logits | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
+| think0 + augfix seed 2 (8504 → 8505) vs seed 1 (8328) | 453 | **59.27** vs 61.30 (Δ −2.02, P 0.13); TB 2 seed **60.29** ≈ augfix không nghĩ 60.18; max 15.3s | think0 không hơn augfix thường khi tính 2 seed; TB > 58.56 nên vẫn giữ bản B → đo soup fold 8326 + 8504 (8620 → 8621) để chọn A/B bằng dev | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
 | **v5 T2-a: soup trọng số** 8000a + 8267 (2 seed augfix, wise_ft α 1; 8464 → 8465) | 453 | **64.00** vs seed tốt 64.03 (Δ −0.03, P 0.50) và seed xấu 56.32 (Δ **+7.68**, P 1.00); max 23.4s (normal) | **soup = seed tốt → hết xổ số seed; đạt mốc A (≥ 64)** → bản final soup trên 1545: augfix (8571 + 8572 → 8573 → public 8574), think0+augfix (8575 + 8320 → 8576 → public 8577) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T0-a: pass@k của 8000a (8459–8462) | 453 | TB 60.75 (greedy 64.03); vote@4 62.87; oracle@4 69.69; ghép 8 run 2 model: oracle **79.45** | trần lấy mẫu 1 model ~70; 2 model khác nhau ~79 → đa dạng model (soup, seed, thầy) có giá trị hơn lấy mẫu | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | **v5 T0-a: pass@k của 7972** (think0), K=4 lấy mẫu T 0.7 (8454–8457) | 453 | từng run TB 56.48 (greedy 57.56); **vote@4 57.59, oracle@4 70.45, pass@4 60.71%**; 184 mẫu cả 4 đồng ý, 104 cả 4 điểm 0 | oracle@4 giữa 68 và 75 → T3 RFT như đã xếp, không K=8; vote = greedy → bỏ T1-d | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
@@ -147,12 +149,11 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 01/11 21:40)
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 02/11 03:20)
 
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
-| #218 seed 2 | think0 + augfix seed 20261028 → e2e 453 (8424 huỷ: không fla, sẽ timeout) | 8504 → 8505 | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
-| #219 KD | học sinh KD từ 9B → e2e 453 (8425 huỷ: không fla, sẽ timeout) | 8491 → 8492 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
+| v5 T2 soup think0 fold | soup 8326 + 8504 (think0+augfix 2 seed fold) → e2e 453, so với soup augfix 64.00 để chọn bản final A/B | 8620 → 8621 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T2-a soup final | soup 2 seed trên 1545 → public (A augfix, B think0+augfix) | 8571, 8572 → 8573 → 8574; 8575 → 8576 → 8577 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8506, 8512; 8468; 8507–8510, 8513–8516; 8511, 8517 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T4 thầy 27B | Qwen3.8-27B NF4 think0 → gate 453 → vết trên 1545 mẫu train → học sinh 4B 2 seed | 8529 → 8530 → 8531; 8532–8535 → 8536 → 8537→8538, 8539→8540 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
