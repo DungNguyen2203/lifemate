@@ -242,6 +242,33 @@ def rationale_prompt(record: dict, tools: list[dict], step: int) -> str:
             "tham số, không viết JSON lời gọi. Trả về đúng JSON {\"rationale\": \"...\"}.")
 
 
+def free_rationale_prompt(record: dict, tools: list[dict]) -> str:
+    """L3 R1 (#214, plan v4 §4.1): the teacher sees only what the planner sees at step 0 (no gold) and reasons
+    BEFORE it decides; the rationale is kept only if the decision it led to equals gold (code check), so it is
+    not an answer-conditioned rationalization (2607.14552). Every tool is shown the same compact way (name,
+    description, parameter names), so which tools get full schemas cannot leak the gold call."""
+    compact = [{"name": t["name"], "description": t.get("description", ""),
+                "params": sorted(((t.get("parameters") or {}).get("properties") or {})),
+                "required": (t.get("parameters") or {}).get("required", [])} for t in tools]
+    head = verify_prompt(record, compact, 0).rsplit("\nTrả về đúng một JSON", 1)[0]
+    return (f"{head}\nTrước hết tự suy luận 1-2 câu tiếng Việt ngắn (tối đa 25 từ): người dùng muốn gì, thông tin "
+            "nào đã có hoặc còn thiếu, giá trị lấy từ đâu. Không nêu tên công cụ, không nêu tên tham số. Sau đó mới "
+            "quyết định bước tiếp theo. Trả về đúng một JSON {\"rationale\": \"...\", \"next\": {\"name\": ..., "
+            "\"arguments\": {...}}}, hoặc {\"rationale\": \"...\", \"next\": {\"done\": true}} nếu không cần gọi "
+            "công cụ. Chỉ dùng công cụ được cung cấp; thiếu thông tin bắt buộc thì gọi sys.ask_missing_info.")
+
+
+def parse_free_rationale(reply: str):
+    """(rationale, next decision as JSON text) of a free_rationale_prompt reply; (None, None) if malformed."""
+    try:
+        data = extract_json(reply)
+    except ValueError:
+        return None, None
+    if not isinstance(data, dict) or not isinstance(data.get("rationale"), str) or not isinstance(data.get("next"), dict):
+        return None, None
+    return data["rationale"], json.dumps(data["next"], ensure_ascii=False)
+
+
 def parse_rationale(reply: str):
     """7895: the teacher answered plain text, {"rationale": ...} or {"ration": ...} (3472/5086 lost to the
     strict key). Any one string value of a JSON object, or a reply without braces, is the rationale."""
@@ -266,7 +293,8 @@ def rationale_errors(text, tools: list[dict], gold: dict | None) -> list[str]:
     if any(c in text for c in "<>{}"):
         errors.append("markup or JSON")
     lowered = text.lower()
-    errors += [f"names tool {t['name']}" for t in tools if t["name"].lower() in lowered]
+    names = {t["name"] for t in tools} | ({gold["name"]} if isinstance((gold or {}).get("name"), str) else set())
+    errors += [f"names tool {name}" for name in sorted(names) if name.lower() in lowered]
     errors += [f"names parameter {k}" for k in (gold or {}).get("arguments", {})
                if "_" in k and re.search(rf"\b{re.escape(k.lower())}\b", lowered)]
     return errors
