@@ -127,6 +127,26 @@ class PlannerTrainingTests(unittest.TestCase):
                                                              torch.tensor(t)) for _, p, t in data)
         self.assertAlmostEqual(packed.item(), unpacked.item(), places=4)
 
+    def test_rationale_weight_scales_only_the_leading_rationale_tokens(self):  # #214 R3
+        try:
+            import torch
+            from transformers import Qwen3Config, Qwen3ForCausalLM
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        torch.manual_seed(0)
+        model = Qwen3ForCausalLM(Qwen3Config(vocab_size=50, hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                             num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
+        prompt, target = [1, 2, 3], [4, 5, 6, 7]  # first 2 target tokens are the rationale
+        (seq, spans), = pack_examples([("a", prompt, target, 2)])
+        self.assertEqual(spans, [(3, 4, 2)])
+        with torch.no_grad():
+            ce = torch.nn.functional.cross_entropy(model(input_ids=torch.tensor([prompt + target])).logits[0, 2:-1],
+                                                   torch.tensor(target), reduction="none")
+            for weight in (1.0, 0.2, 0.0):
+                expected = (ce * torch.tensor([weight, weight, 1, 1])).sum() / 4
+                got = packed_loss(model, seq, spans, device="cpu", rationale_weight=weight)
+                self.assertAlmostEqual(got.item(), expected.item(), places=5)
+
 
 class ThinkPackingTests(unittest.TestCase):  # #177: think only at steps <= N so the record packs again
     def test_think_max_step_thinks_only_early_and_keeps_the_rationale_in_history(self):

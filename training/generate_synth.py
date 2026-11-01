@@ -31,7 +31,8 @@ from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 
 from synth_data import (RATIONALE_PROMPT_MAX_CHARS, STORE_CATEGORIES, SYSTEM_TOOL, TAXONOMY,  # noqa: E402
                         app_errors, app_prompt, assemble_record, extract_json, history_errors, load_domains,
-                        pick_scenario, parse_rationale, rationale_errors, rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
+                        free_rationale_prompt, parse_free_rationale, pick_scenario, parse_rationale, rationale_errors,
+                        rationale_prompt, record_errors, record_prompt, taxonomy_prompt, verify_prompt)
 
 
 class Teacher:
@@ -276,6 +277,42 @@ def make_rationales(args, teacher) -> None:
     print(json.dumps({"rationales": len(kept), "rejected": len(jobs) - len(kept), "too_long": len(long)}))
 
 
+def make_free_rationales(args, teacher) -> None:
+    """L3 R1 (#214): step-0 rationales written WITHOUT gold. Each record's prompt is sampled `--samples` times;
+    the first rationale that passes rationale_errors and whose decision matches gold step 0 (`agreement`, fuzzy
+    fields by token F1; gold without calls = done) is kept. Records with none train an empty think."""
+    from lifemate.catalog import tools_for_sample
+
+    catalog, records = _train(args.data_root)
+    fuzzy = fuzzy_fields(catalog)
+    if args.split_file:
+        keep = set(json.loads(args.split_file.read_text(encoding="utf-8"))["train"])
+        records = [r for r in records if r["id"] in keep]
+    jobs = []
+    for record in records:
+        offered = tools_for_sample(catalog, record["context"])
+        prompt = free_rationale_prompt(record, offered)
+        if len(prompt) <= RATIONALE_PROMPT_MAX_CHARS:
+            jobs += [(record, offered, prompt)] * args.samples
+    kept, stats = {}, {"records": len(records), "prompts": len(jobs), "malformed": 0, "named": 0, "wrong": 0}
+    for start in range(0, len(jobs), args.batch):
+        chunk = jobs[start:start + args.batch]
+        for (record, offered, _), reply in zip(chunk, teacher([j[-1] for j in chunk])):
+            calls = record["label"]["tool_calls"]
+            gold = calls[0] if calls else None
+            text, decision = parse_free_rationale(reply)
+            if text is None:
+                stats["malformed"] += 1
+            elif rationale_errors(text, offered, gold):
+                stats["named"] += 1
+            elif not agreement(decision, gold, fuzzy)[0]:
+                stats["wrong"] += 1
+            else:
+                kept.setdefault(f"{record['id']}#0", " ".join(text.split()))
+    (args.out / "rationales.json").write_text(json.dumps(kept, ensure_ascii=False, indent=0), encoding="utf-8")
+    print(json.dumps({**stats, "kept": len(kept), "coverage": round(len(kept) / max(1, len(records)), 3)}))
+
+
 def reskin_records(args, teacher) -> None:
     from lifemate.catalog import tools_for_sample
     from reskin import reskin_record
@@ -310,7 +347,8 @@ def main(argv=None) -> int:
         import os
         os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
     parser = argparse.ArgumentParser(prog="python training/generate_synth.py")
-    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify", "reskin", "rationales"))
+    parser.add_argument("stage", choices=("taxonomy", "apps", "records", "verify", "reskin", "rationales",
+                                          "rationales_free"))
     parser.add_argument("--teacher", required=True, help="local directory of the teacher model weights")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -324,12 +362,14 @@ def main(argv=None) -> int:
     parser.add_argument("--per-category", type=int, default=5, help="taxonomy: app types per store category")
     parser.add_argument("--split-file", type=Path, help="reskin: only this split's train IDs are re-skinned")
     parser.add_argument("--count", type=int, default=3000, help="records: number to keep")
+    parser.add_argument("--samples", type=int, default=4, help="rationales_free: samples per record (K)")
     parser.add_argument("--mix-train-apps", default="contacts,calendar,reminders,notes",
                         help="records: train apps that may be installed next to synthetic ones")
     args = parser.parse_args(argv)
     teacher = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=args.max_new_tokens, seed=args.seed)
     {"taxonomy": make_taxonomy, "apps": make_apps, "records": make_records,
-     "verify": verify_records, "reskin": reskin_records, "rationales": make_rationales}[args.stage](args, teacher)
+     "verify": verify_records, "reskin": reskin_records, "rationales": make_rationales,
+     "rationales_free": make_free_rationales}[args.stage](args, teacher)
     return 0
 
 

@@ -87,31 +87,44 @@ def pack_examples(data) -> list[tuple[list[int], list[tuple[int, int]]]]:
     prompt tokens start with an open chain of its record (earlier prompt + target + later turns) is
     appended to that chain, so one forward pass trains several targets. Each target still sees exactly
     its own prompt (causal attention); any other example opens a new chain, e.g. a recovery branch or a
-    chat template that re-renders earlier turns differently. Returns (token ids, [(target start, length)])."""
+    chat template that re-renders earlier turns differently. Returns (token ids, [(target start, length)]).
+    An item may carry a 4th value, the number of leading rationale tokens of its target (#214 R3); its span
+    is then (start, length, rationale tokens)."""
     chains, open_by_record = [], {}
-    for record, prompt, target in data:
+    for record, prompt, target, *think in data:
+        span = (len(prompt), len(target), *think)
         for chain in open_by_record.setdefault(record, []):
             if prompt[:len(chain[0])] == chain[0]:
-                chain[1].append((len(prompt), len(target)))
+                chain[1].append(span)
                 chain[0][:] = prompt + target
                 break
         else:
-            chain = (prompt + target, [(len(prompt), len(target))])
+            chain = (prompt + target, [span])
             open_by_record[record].append(chain)
             chains.append(chain)
     return chains
 
 
-def packed_loss(model, seq: list[int], spans, device: str = "cuda"):
+def packed_loss(model, seq: list[int], spans, device: str = "cuda", rationale_weight: float = 1.0):
     """Sum over the chain's targets of each target's mean token cross-entropy, i.e. the loss the
-    unpacked loop computed per example. Logits only at target positions (logit i predicts token i+1)."""
+    unpacked loop computed per example. Logits only at target positions (logit i predicts token i+1).
+    #214 R3: with rationale_weight != 1, a target's leading rationale tokens (3rd span value) count with
+    that weight (Execution-First 2607.29175: loss on post-hoc rationales hurts the answer)."""
     import torch
-    positions = [i for s, n in spans for i in range(s - 1, s + n - 1)]
+    positions = [i for s, n, *_ in spans for i in range(s - 1, s + n - 1)]
     labels = torch.tensor([seq[i + 1] for i in positions], device=device)
     logits = model(input_ids=torch.tensor([seq], device=device),
                    logits_to_keep=torch.tensor(positions, device=device)).logits[0].float()
     per_token = torch.nn.functional.cross_entropy(logits, labels, reduction="none")
-    return sum(part.mean() for part in per_token.split([n for _, n in spans]))
+    parts = per_token.split([span[1] for span in spans])
+    if rationale_weight == 1.0:
+        return sum(part.mean() for part in parts)
+    total = 0
+    for part, (_, n, *think) in zip(parts, spans):
+        weights = torch.ones(n, device=part.device)
+        weights[:min(n, think[0] if think else 0)] = rationale_weight
+        total = total + (part * weights).sum() / n
+    return total
 
 
 def chain_stats(chains) -> dict:
@@ -259,7 +272,11 @@ def train(args) -> None:
             skipped += 1
             continue
         target = tokenizer(example["target"], add_special_tokens=False).input_ids + [end]
-        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target))
+        think = 0
+        if args.rationale_weight != 1.0 and example.get("thinks") and THINK_END in example["target"]:
+            head = example["target"][:example["target"].index(THINK_END) + len(THINK_END.rstrip())]
+            think = len(tokenizer(head, add_special_tokens=False).input_ids)  # rationale + </think>
+        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, think))
     print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
     data = data[:args.limit]  # smoke runs only
     chains = pack_examples(data)
@@ -295,7 +312,7 @@ def train(args) -> None:
             if wanted != checkpointing:
                 model.gradient_checkpointing_enable() if wanted else model.gradient_checkpointing_disable()
                 checkpointing = wanted
-            loss = packed_loss(model, seq, spans)
+            loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight)
             (loss / args.grad_accum).backward()
             running, counted = running + loss.item(), counted + len(spans)
             if do_step:
@@ -404,6 +421,8 @@ def main(argv=None) -> int:
     parser.add_argument("--transcripts", type=Path, nargs="+", help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
     parser.add_argument("--noisy-fraction", type=float, default=0.0, help="train: share of records using it")
     # P30-P34 (defaults reproduce LoRA v1-v3 data exactly)
+    parser.add_argument("--rationale-weight", type=float, default=1.0,
+                        help="#214 R3: loss weight of the rationale tokens of thinking targets (e.g. 0.2)")
     parser.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1",
                         help="must equal prompt_version of the LLM config the adapter is deployed with")
     parser.add_argument("--normalize-digits", action="store_true", help="same as the ASR config option")
