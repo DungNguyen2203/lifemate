@@ -56,12 +56,15 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 17:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 20:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| **think0 + augfix** (8326 → 8327, 8328) vs think0 7972 (8131, 8264), cùng seed | 453 + fold 291 | 453: **61.30 vs 57.56**, Δ +3.74, CI90 [+1.28, +6.23], P 0.99, W/L 59/30; fold 59.79 vs 59.92 (hoà) | thắng trên 453 nhưng < nhiễu seed M1 → seed 2 (8418 → 8419) đang chạy; **final v4** (8320 → 8321) đã có | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
+| **Final v4 think0 + augfix** (8320 → 8321), ASR 7244, SNAPS 4 loại, small 1g | public 634 | validate OK, 634/634 ok; p50/p95/max 10.6 / 21.0 / **26.6s** (4 > 25s, 0 > 30s); 280/634 dòng khác v3 think0; tool_calls rỗng 53 (v3: 40) | `outputs/public/submission_final_v4_think0aug.jsonl` (+ `.describe.md`); chờ điểm portal | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
+| Teacher Qwen3.5-9B LoRA recipe 8000a (8330 → 8331, 8332) | 453 + fold 291 | 453: **65.73** vs 8000a 64.03 / 56.32 (2 seed, TB 60.18): +1.70 / +9.41; fold 61.46 vs 58.48 / 61.80 | cổng +5: đạt so TB 2 seed (+5.55), **không** so seed tốt (+1.70) → teacher chỉ nhỉnh hơn; KD học sinh 8422 → 8423 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
 | **M1: độ nhiễu seed** recipe 8000a seed 20261028 (8267 → 8268, 8269) vs seed 20261027 (8001, 8265) | 453 + fold 291 | 453: **56.32 vs 64.03**, Δ −7.71, CI90 [−10.87, −4.58], W/L 44/89; fold: 61.80 vs 58.48 (+3.32); seed 2 vs 7907 (453): −0.73, P 0.36 | **seed lệch ~7.7 điểm trên 453** → +6.98 của augfix (M2) phần lớn là may seed; mọi so sánh retrain cần Δ > nhiễu này hoặc ≥ 2 seed | [#208](https://github.com/DungNguyen2203/lifemate/issues/208) |
 | R3: think0 + augfix + rationale-weight 0.2 (8324 → 8325) vs think0 (8264) | 453 | 57.57 vs 57.56, Δ +0.01, P 0.51, W/L 58/62 | **trung tính** → không đưa vào final v4 | [#214](https://github.com/DungNguyen2203/lifemate/issues/214) |
 | L4 pilot reskin (8278) | 200 mẫu | 124/200 qua lọc (62%); soát tay 15: lệch nghĩa mô tả/lời nói/nhãn, ~½ lời nói không đổi | **G0 không đạt** → dừng L4 cho final v4 | [#209](https://github.com/DungNguyen2203/lifemate/issues/209) |
