@@ -75,6 +75,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 01/11 21:00: **plan v5** (`docs/architecture/v5_0111_plan.md`) thay phần lịch của plan v4: ưu tiên thay đổi chỉ ở bước chạy (P1 kiểm tham số theo schema + retry, P2 quy tắc hỏi lại, P3 chép giá trị từ transcript) áp thẳng lên planner_8005; thay đổi có train lại (KD, gộp seed, augfix) cần ≥ 2 seed.
 - 01/11 20:30: **final v4 think0 + augfix đạt public 60.44** < final v3 think0 **62.14** → bản nộp chính giữ v3 think0. Trên 453 v4 +3.74 (P 0.99) nhưng public −1.70: gate 453 không đoán đúng cho thay đổi train này (cùng chiều nhiễu seed M1 ~7.7). So sánh retrain trên 453 phải có ≥ 2 seed (8424 → 8426 đang chạy).
 - 01/11 20:00: **final v4 think0 + augfix** sẵn sàng (`outputs/public/submission_final_v4_think0aug.jsonl`, max 26.6s): 453 61.30 vs think0 57.56 (+3.74, P 0.99, cùng seed), fold hoà. Teacher 9B trên 453 65.73, chỉ +1.70 so seed tốt của 8000a. Mỗi bản nộp kèm `.describe.md` (operator).
 - 01/11 17:00: **M1 (#208): nhiễu seed lớn trên 453**: cùng recipe 8000a, seed 20261028 được 56.32 vs 64.03 (Δ −7.71, CI90 [−10.87, −4.58]); fold ngược chiều (+3.32). → +6.98 của augfix chủ yếu là may seed; so sánh retrain trên 453 cần ≥ 2 seed hoặc Δ vượt rõ ~7.7. R3 (rationale-weight 0.2) trung tính (57.57 vs 57.56), L4 G0 không đạt → cả hai không vào final v4. Bản nộp chính vẫn **final v3 think0 62.14** cho tới khi final v4 (8320 → 8321) thắng rõ.
