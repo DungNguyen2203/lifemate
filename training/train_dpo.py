@@ -9,6 +9,7 @@ Needs torch, transformers, peft, trl, datasets on a GPU (normal 2g.35gb, <= 32GB
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -43,6 +44,14 @@ def dpo_rows(pairs: list[dict], render, *, max_prompt_tokens: int, sources: set[
     random.Random(seed).shuffle(rows)
     counts["rows"] = len(rows)
     return rows, counts
+
+
+def dpo_dataset(rows: list[dict], dataset_cls, to_table):
+    """`Dataset(table, fingerprint=...)` from the rows. Job 8003: `Dataset.from_list` fingerprints the in-memory
+    table by dill-pickling it, which fails on datasets 5.1 + pyarrow 26 + dill 0.4.1 (MonthDayNano); a
+    fingerprint taken from the rows' own JSON skips that and stays deterministic for caching."""
+    digest = hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+    return dataset_cls(to_table(rows), fingerprint=f"dpo-{digest[:16]}")
 
 
 def dpo_loss_kwargs(fields: set[str], rpo_alpha: float) -> dict:
@@ -103,7 +112,9 @@ def main(argv=None) -> int:
         **loss_kwargs, per_device_train_batch_size=1, gradient_accumulation_steps=args.grad_accum,
         gradient_checkpointing=True, bf16=True, logging_steps=10, save_strategy="no", seed=args.seed, report_to=[],
         max_length=args.max_prompt_tokens + 512)
-    trainer = DPOTrainer(model=model, args=training_args, train_dataset=Dataset.from_list(rows),
+    import pyarrow as pa
+
+    trainer = DPOTrainer(model=model, args=training_args, train_dataset=dpo_dataset(rows, Dataset, pa.Table.from_pylist),
                          processing_class=tokenizer,
                          peft_config=LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05,
                                                 target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))

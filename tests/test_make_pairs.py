@@ -6,7 +6,7 @@ from lifemate.context_builder import ContextBudgetError
 from training.make_pairs import build_pairs, hard_negatives, seen_ids
 from training.prepare_planner_data import _target
 from training.rewards import exact_reward, group_variance_share
-from training.train_dpo import dpo_loss_kwargs, dpo_rows
+from training.train_dpo import dpo_dataset, dpo_loss_kwargs, dpo_rows
 
 
 def chat_tool(name, props, required=(), kind_xref=None):
@@ -93,6 +93,25 @@ class DpoLossKwargsTests(unittest.TestCase):  # 31/10 audit: rpo_alpha is not a 
         self.assertEqual(dpo_loss_kwargs({"rpo_alpha", "beta"}, 0.0), {"rpo_alpha": None})
         with self.assertRaises(ValueError):
             dpo_loss_kwargs({"beta"}, 1.0)
+
+
+class DpoDatasetTests(unittest.TestCase):  # 8003: datasets 5.1 + pyarrow 26 cannot dill-pickle a table to fingerprint it
+    def test_dataset_gets_a_content_fingerprint_instead_of_hashing_the_table(self):
+        seen = {}
+
+        class FakeDataset:
+            def __init__(self, table, fingerprint=None):
+                seen["table"], seen["fingerprint"] = table, fingerprint
+
+        rows = [{"prompt": "P", "chosen": "a", "rejected": "b", "source": "on_policy"}]
+        dpo_dataset(rows, FakeDataset, lambda r: ("table", r))
+        first = seen["fingerprint"]
+        self.assertEqual(seen["table"], ("table", rows))
+        self.assertRegex(first, r"^dpo-[0-9a-f]{16}$")
+        dpo_dataset(rows, FakeDataset, lambda r: r)
+        self.assertEqual(seen["fingerprint"], first)
+        dpo_dataset([{**rows[0], "chosen": "c"}], FakeDataset, lambda r: r)
+        self.assertNotEqual(seen["fingerprint"], first)
 
 
 if __name__ == "__main__":
