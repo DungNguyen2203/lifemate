@@ -56,7 +56,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 08:05**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 08:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -66,6 +66,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Ghép think0 + v5 (8130 → 8132) vs think0 + v3 (8131 = model 7972 trên main eece0c2, = 7973 291/291) | fold dev291 | 59.02 vs 59.92, Δ −0.90, CI90 [−3.85, +2.04], P 0.32, W/L/T 27/25/239 | **không cộng dồn** → bản nghĩ giữ v3; §4 không đổi | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
 | Snapshot prefix cache (#183) e2e, model 7729 (8079 vs 7989) | fold dev291 | 54.98 vs 54.96, p50 6.6 → 5.8s nhưng **max 32.1s (1 timeout)**, 14/291 dòng khác | **không bật** | [#183](https://github.com/DungNguyen2203/lifemate/issues/183) |
 | Value snaps R1 (PR #188) + rail fix (c431d14), model 7907 (8009, DungTruong1610) vs 7989 | fold dev291 | 58.26 vs 54.96, Δ +3.30, CI90 [+1.72, +5.03], P 1.00, W/L/T 11/0/280 | **thắng** → có trong bản final v3 think0 | [#188](https://github.com/DungNguyen2203/lifemate/pull/188) |
+| **Final v3 think + snaps** (8007 → 8012, DungTruong1610) | public 634 | chờ điểm portal; validate OK; p50/p95/max 11.0 / 21.4 / **30.3s, 1 timeout** (public_0055: 12.3s ở 8008); chỉ 4/634 dòng khác 8008 (2 do snaps, 2 do dao động thời gian) | `outputs/public/submission_final_v3_think_snaps.jsonl` | [#148](https://github.com/DungNguyen2203/lifemate/issues/148) |
 | **Final v3 think** (8007 → 8008): think (mọi bước) + v3, không snaps, 1545, ASR large | public 634 | chờ điểm portal; validate OK; small 1g p50/p95/max 11.0 / 21.5 / **29.3s** (9 mẫu > 25s, 0 > 30s), **0 lỗi**; 298/634 dòng khác bản think0 | `outputs/public/submission_final_v3_think.jsonl` (phương án 2) | [#148](https://github.com/DungNguyen2203/lifemate/issues/148) |
 | **Final v3 think0** (8005 → 8011, DungTruong1610): think0 + v3 + snaps, 1545, ASR large | public 634 | chờ điểm portal; validate OK; small 1g p50/p95/max 10.9 / 20.8 / **29.1s** (5 mẫu > 25s, 0 > 30s), 3 lỗi | file `outputs/public/submission_final_v3_think0.jsonl` → operator nộp | [#177](https://github.com/DungNguyen2203/lifemate/issues/177) |
 | **Prompt v5** (#181) vs v3, Qwen3.5 không nghĩ (7986 → 7987 vs 7989, cùng lát normal) | fold dev291 | **58.95** vs 54.96, Δ **+3.99**, CI90 [+0.73, +7.22], P 0.98, W/L/T 39/28/224; max 22.9s | **thắng** → thử ghép với think0 (8130 → 8132, đối chứng 8131) trước khi làm final | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
