@@ -127,6 +127,31 @@ class PlannerTrainingTests(unittest.TestCase):
                                                              torch.tensor(t)) for _, p, t in data)
         self.assertAlmostEqual(packed.item(), unpacked.item(), places=4)
 
+    def test_kd_loss_is_cross_entropy_to_the_teacher_top_k(self):  # #219
+        try:
+            import torch
+            from transformers import Qwen3Config, Qwen3ForCausalLM
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        from training.train_planner import kd_targets
+        torch.manual_seed(0)
+        make = lambda: Qwen3ForCausalLM(Qwen3Config(vocab_size=50, hidden_size=32, intermediate_size=64,  # noqa: E731
+                                                     num_hidden_layers=2, num_attention_heads=4,
+                                                     num_key_value_heads=2, head_dim=8)).eval()
+        student, teacher = make(), make()
+        (seq, spans), = pack_examples([("a", [1, 2, 3], [4, 5]), ("a", [1, 2, 3, 4, 5, 6], [7])])
+        with torch.no_grad():
+            kd = kd_targets(teacher, seq, spans, k=50, device="cpu")  # full vocab: exact soft labels
+            positions = [2, 3, 6]
+            p = torch.softmax(teacher(input_ids=torch.tensor([seq])).logits[0, positions], -1)
+            logq = torch.log_softmax(student(input_ids=torch.tensor([seq])).logits[0, positions], -1)
+            per = -(p * logq).sum(-1)
+            expected = per[:2].mean() + per[2:].mean()
+            got = packed_loss(student, seq, spans, device="cpu", kd=kd, kd_weight=1.0)
+            self.assertAlmostEqual(got.item(), expected.item(), delta=0.02)  # teacher log-probs stored as fp16
+            self.assertAlmostEqual(packed_loss(student, seq, spans, device="cpu", kd=kd, kd_weight=0.0).item(),
+                                   packed_loss(student, seq, spans, device="cpu").item(), places=6)
+
     def test_rationale_weight_scales_only_the_leading_rationale_tokens(self):  # #214 R3
         try:
             import torch

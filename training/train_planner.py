@@ -105,17 +105,48 @@ def pack_examples(data) -> list[tuple[list[int], list[tuple[int, int]]]]:
     return chains
 
 
-def packed_loss(model, seq: list[int], spans, device: str = "cuda", rationale_weight: float = 1.0):
+def kd_targets(model, seq: list[int], spans, k: int, device: str = "cuda"):
+    """#219 KD dump: the teacher's top-k log-probabilities at the same target positions packed_loss scores."""
+    import torch
+    positions = [i for s, n, *_ in spans for i in range(s - 1, s + n - 1)]
+    logits = model(input_ids=torch.tensor([seq], device=device),
+                   logits_to_keep=torch.tensor(positions, device=device)).logits[0].float()
+    top = torch.log_softmax(logits, -1).topk(k, dim=-1)
+    return top.indices.int().cpu(), top.values.half().cpu()
+
+
+def kd_loss(student_logits, spans, kd, device: str = "cuda"):
+    """Per target: mean over its tokens of the cross-entropy between the teacher's renormalized top-k and the
+    student's distribution on those k tokens; summed over targets like packed_loss."""
+    import torch
+    index, logp = (t.to(device) for t in kd)
+    teacher = torch.softmax(logp.float(), -1)
+    student = torch.log_softmax(student_logits, -1).gather(-1, index.long())
+    per_token = -(teacher * student).sum(-1)
+    return sum(part.mean() for part in per_token.split([span[1] for span in spans]))
+
+
+def packed_loss(model, seq: list[int], spans, device: str = "cuda", rationale_weight: float = 1.0,
+                kd=None, kd_weight: float = 0.0):
     """Sum over the chain's targets of each target's mean token cross-entropy, i.e. the loss the
     unpacked loop computed per example. Logits only at target positions (logit i predicts token i+1).
     #214 R3: with rationale_weight != 1, a target's leading rationale tokens (3rd span value) count with
-    that weight (Execution-First 2607.29175: loss on post-hoc rationales hurts the answer)."""
+    that weight (Execution-First 2607.29175: loss on post-hoc rationales hurts the answer).
+    #219: with `kd` (kd_targets of a teacher for this chain), (1 - kd_weight) * CE + kd_weight * KD."""
     import torch
     positions = [i for s, n, *_ in spans for i in range(s - 1, s + n - 1)]
     labels = torch.tensor([seq[i + 1] for i in positions], device=device)
     logits = model(input_ids=torch.tensor([seq], device=device),
                    logits_to_keep=torch.tensor(positions, device=device)).logits[0].float()
     per_token = torch.nn.functional.cross_entropy(logits, labels, reduction="none")
+    if kd is not None and kd_weight:
+        ce = packed_loss_from(per_token, spans, rationale_weight)
+        return (1 - kd_weight) * ce + kd_weight * kd_loss(logits, spans, kd, device)
+    return packed_loss_from(per_token, spans, rationale_weight)
+
+
+def packed_loss_from(per_token, spans, rationale_weight: float = 1.0):
+    import torch
     parts = per_token.split([span[1] for span in spans])
     if rationale_weight == 1.0:
         return sum(part.mean() for part in parts)
@@ -205,7 +236,7 @@ def _load(args):
     catalog = json.loads((folder / "train_tools_catalog.json").read_text(encoding="utf-8"))
     if set(split["train"]) & set(split["dev"]):
         raise ValueError("train and dev IDs overlap")
-    if getattr(args, "extra_records", None) and args.mode == "train":  # synthetic data never enters eval
+    if getattr(args, "extra_records", None) and args.mode in ("train", "kd-dump"):  # synthetic data never enters eval
         with args.extra_records.open(encoding="utf-8") as stream:
             extra = [json.loads(line) for line in stream if line.strip()]
         if {r["id"] for r in extra} & {r["id"] for r in records}:
@@ -280,9 +311,26 @@ def train(args) -> None:
     print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
     data = data[:args.limit]  # smoke runs only
     chains = pack_examples(data)
-    print(json.dumps({"packed_sequences": len(chains), "tokens_before": sum(len(p) + len(t) for _, p, t in data),
+    print(json.dumps({"packed_sequences": len(chains), "tokens_before": sum(len(p) + len(t) for _, p, t, *_ in data),
                       "tokens_after": sum(len(ids) for ids, _ in chains), "chain_tokens": chain_stats(chains)}))
 
+    fingerprint = {"chains": len(chains), "tokens": sum(len(ids) for ids, _ in chains),
+                   "targets": sum(n for _, spans in chains for _, n, *_ in spans)}
+    if args.mode == "kd-dump":  # #219: teacher top-k on exactly these chains (same args as the student run)
+        teacher = AutoModelForCausalLM.from_pretrained(str(args.kd_teacher), dtype=torch.bfloat16,
+                                                       local_files_only=True).cuda().eval()
+        with torch.inference_mode():
+            dump = [kd_targets(teacher, seq, spans, args.kd_topk) for seq, spans in chains]
+        args.out.mkdir(parents=True, exist_ok=True)
+        torch.save({"fingerprint": fingerprint, "teacher": str(args.kd_teacher), "topk": dump}, args.out / "kd.pt")
+        print(json.dumps({"kd_dump": str(args.out / "kd.pt"), **fingerprint}))
+        return
+    kd = None
+    if args.kd_logits:
+        saved = torch.load(args.kd_logits, weights_only=False)  # our own file
+        if saved["fingerprint"] != fingerprint:
+            raise ValueError(f"KD dump was made on other chains: {saved['fingerprint']} vs {fingerprint}")
+        kd = {id(chain): saved["topk"][i] for i, chain in enumerate(chains)}
     args.out.mkdir(parents=True, exist_ok=False)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -312,7 +360,8 @@ def train(args) -> None:
             if wanted != checkpointing:
                 model.gradient_checkpointing_enable() if wanted else model.gradient_checkpointing_disable()
                 checkpointing = wanted
-            loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight)
+            loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight,
+                               kd=kd[id((seq, spans))] if kd else None, kd_weight=args.kd_weight)
             (loss / args.grad_accum).backward()
             running, counted = running + loss.item(), counted + len(spans)
             if do_step:
@@ -405,7 +454,7 @@ def evaluate(args) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python training/train_planner.py")
-    parser.add_argument("mode", choices=("train", "eval"))
+    parser.add_argument("mode", choices=("train", "eval", "kd-dump"))
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--split-file", type=Path, required=True)
     parser.add_argument("--config", type=Path, default=Path("configs/llm-model.example.json"))
@@ -449,18 +498,24 @@ def main(argv=None) -> int:
     parser.add_argument("--ckpt-min-tokens", type=int, default=0,
                         help="train: gradient checkpointing only for sequences longer than this (0 = always)")
     parser.add_argument("--lora-alpha", type=int, help="default 2 x rank")
+    parser.add_argument("--kd-teacher", type=Path, help="kd-dump: merged teacher dir (#219); --out gets kd.pt")
+    parser.add_argument("--kd-topk", type=int, default=20, help="kd-dump: teacher log-probs kept per position")
+    parser.add_argument("--kd-logits", type=Path, help="train: kd.pt of a kd-dump run with the same data args")
+    parser.add_argument("--kd-weight", type=float, default=0.0, help="train: KD share of the loss (#219)")
     parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
     args = parser.parse_args(argv)
     if bool(args.extra_records) != bool(args.extra_catalog):
         parser.error("--extra-records and --extra-catalog go together")
-    if args.mode == "train" and _thinking(json.loads(args.config.read_text(encoding="utf-8"))) != bool(args.rationales):
+    if args.mode in ("train", "kd-dump") and _thinking(json.loads(args.config.read_text(encoding="utf-8"))) != bool(args.rationales):
         parser.error("--rationales goes with a config whose chat_template_kwargs has enable_thinking (#148)")
     if args.think_max_step is not None:
         if args.think_max_step < 0 or not args.rationales:
             parser.error("--think-max-step needs --rationales and a non-negative step (#177)")
         if args.rationale_max_step is not None and args.rationale_max_step > args.think_max_step:
             parser.error("--rationale-max-step above --think-max-step: those rationales would never be trained")
-    (train if args.mode == "train" else evaluate)(args)
+    if args.mode == "kd-dump" and not args.kd_teacher:
+        parser.error("kd-dump needs --kd-teacher")
+    (evaluate if args.mode == "eval" else train)(args)
     return 0
 
 

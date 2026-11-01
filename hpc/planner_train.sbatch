@@ -1,6 +1,7 @@
 #!/bin/bash
 # P22.b: LoRA SFT of the planner LLM, then dev next-call eval (base vs LoRA) in the same job.
 # Submit: sbatch --chdir=/datastore/$USER/lifemate src/hpc/planner_train.sbatch [extra train args]
+# MODE=kd-dump --kd-teacher <merged dir> [same train args]: teacher top-k for KD (#219).
 # Final model: SPLIT=../data/split_all.json (train = every train ID, dev empty) trains on all and skips dev evals.
 #SBATCH --job-name=lifemate_planner_lora
 #SBATCH --account=uit
@@ -23,6 +24,10 @@ out=$PWD/runs/planner_$SLURM_JOB_ID
 eval_limit=${EVAL_LIMIT:-400}
 cd src
 args=(--data-root ../data --split-file "${SPLIT:-../data/split.json}")
+if [[ ${MODE:-train} == kd-dump ]]; then  # #219: teacher top-k on the student's chains -> runs/kd_<job>/kd.pt
+  python training/train_planner.py kd-dump "${args[@]}" --out "$PWD/../runs/kd_$SLURM_JOB_ID" "$@"
+  exit 0
+fi
 python training/train_planner.py train "${args[@]}" --out "$out" "$@"
 [[ -z ${SPLIT:-} ]] || exit 0
 python training/train_planner.py eval "${args[@]}" --adapter "$out/adapter" --out "$out/dev_eval" --limit "$eval_limit"
