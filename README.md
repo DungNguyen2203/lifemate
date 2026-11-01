@@ -56,7 +56,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 11:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 12:50**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -66,6 +66,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Ghép think0 + v5 (8130 → 8132) vs think0 + v3 (8131 = model 7972 trên main eece0c2, = 7973 291/291) | fold dev291 | 59.02 vs 59.92, Δ −0.90, CI90 [−3.85, +2.04], P 0.32, W/L/T 27/25/239 | **không cộng dồn** → bản nghĩ giữ v3; §4 không đổi | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
 | Snapshot prefix cache (#183) e2e, model 7729 (8079 vs 7989) | fold dev291 | 54.98 vs 54.96, p50 6.6 → 5.8s nhưng **max 32.1s (1 timeout)**, 14/291 dòng khác | **không bật** | [#183](https://github.com/DungNguyen2203/lifemate/issues/183) |
 | Value snaps R1 (PR #188) + rail fix (c431d14), model 7907 (8009, DungTruong1610) vs 7989 | fold dev291 | 58.26 vs 54.96, Δ +3.30, CI90 [+1.72, +5.03], P 1.00, W/L/T 11/0/280 | **thắng** → có trong bản final v3 think0 | [#188](https://github.com/DungNguyen2203/lifemate/pull/188) |
+| **M2: 453 mẫu fold bỏ ra** (#208, 8263–8266, vs 7907 v3) | 453 | think0 **+0.51** (P 0.60); v5 +1.47 (P 0.78); **augfix 8000a +6.98** (P 1.00, W/L 74/31). Trên 744: +2.25 / +2.45 / +5.63 | 453 khớp public (think0 +0.25), 744 không → đề xuất gate = 453; augfix → #218 | [#208](https://github.com/DungNguyen2203/lifemate/issues/208) |
 | causal_conv1d e2e (#190, 8235 vs 7989, model 7729) | fold dev291 | 55.42 vs 54.96, Δ +0.46, P 0.79; 15/291 dòng khác (số học kernel); p50 6.61 → 6.49s, p95 12.4 → 11.9s, max 15.4 → 16.9s; probe train 1.06× | **không bật** (lợi latency ~2%, đổi output) | [#190](https://github.com/DungNguyen2203/lifemate/issues/190) |
 | Phân tích lỗi fold think0 (8131, `training/fold_errors.py`) | fold dev291 | mất 40.1 điểm: sai giá trị tham số 13.4 (văn bản tự do, giờ "10 giờ tối"), sai tool 8.4, tham số tùy chọn 6.2, hỏi 5.5; **ASR chỉ 4.3** | hướng tiếp: snaps giờ trong ngày, giữ lời người dùng cho title/query | [#200](https://github.com/DungNguyen2203/lifemate/issues/200) |
 | Retry nêu tool được phép sau lỗi tool không có (#200, 8231 vs 8131) | fold dev291 | 59.92 = 59.92; chỉ train_1141 đổi: hết lỗi nhưng call vẫn sai | trung tính, giữ trong main (0 lỗi) | [#200](https://github.com/DungNguyen2203/lifemate/issues/200) |
