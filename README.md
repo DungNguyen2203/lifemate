@@ -56,13 +56,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 04:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 07:15**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
 | **Hướng 3: nghĩ ngắn trước tool call** (lý do teacher, 7911 → 7912) vs 7730 | fold dev291 | **60.63** vs 55.29, Δ **+5.33**, CI90 [+1.54, +9.04], P 0.99; max 21.4s | **thắng** → final think (8007 → 8008) | [#148](https://github.com/DungNguyen2203/lifemate/issues/148) |
+| Ghép think0 + v5 (8130 → 8132) vs think0 + v3 (8131 = model 7972 trên main eece0c2, = 7973 291/291) | fold dev291 | 59.02 vs 59.92, Δ −0.90, CI90 [−3.85, +2.04], P 0.32, W/L/T 27/25/239 | **không cộng dồn** → bản nghĩ giữ v3; §4 không đổi | [#181](https://github.com/DungNguyen2203/lifemate/issues/181) |
 | Snapshot prefix cache (#183) e2e, model 7729 (8079 vs 7989) | fold dev291 | 54.98 vs 54.96, p50 6.6 → 5.8s nhưng **max 32.1s (1 timeout)**, 14/291 dòng khác | **không bật** | [#183](https://github.com/DungNguyen2203/lifemate/issues/183) |
 | Value snaps R1 (PR #188) + rail fix (c431d14), model 7907 (8009, DungTruong1610) vs 7989 | fold dev291 | 58.26 vs 54.96, Δ +3.30, CI90 [+1.72, +5.03], P 1.00, W/L/T 11/0/280 | **thắng** → có trong bản final v3 think0 | [#188](https://github.com/DungNguyen2203/lifemate/pull/188) |
 | **Final v3 think0** (8005 → 8011, DungTruong1610): think0 + v3 + snaps, 1545, ASR large | public 634 | chờ điểm portal; validate OK; small 1g p50/p95/max 10.9 / 20.8 / **29.1s** (5 mẫu > 25s, 0 > 30s), 3 lỗi | file `outputs/public/submission_final_v3_think0.jsonl` → operator nộp | [#177](https://github.com/DungNguyen2203/lifemate/issues/177) |
