@@ -76,10 +76,10 @@ Qwen3.5 + ASR large trên dev291: p50/p95/max **9.3 / 18.6 / 23.5s**, 0 timeout.
 | ~~8267 → 8268, 8269~~ xong 15:55 | **M1 (#208)**: recipe 8000a seed 20261028 | 453 **56.32** vs 8265 64.03 (Δ −7.71, W/L 44/89); fold 61.80 vs 8001 58.48 → **nhiễu seed ~7.7 điểm trên 453**; đã xoá merged/ 8267 |
 | 8270, 8271 | L1 (#204): model 7972 trên 453, SNAPS 4 loại vs + clock (cây `lifemate204`); kèm lọc nửa B từ 8244/8245 | clock chỉ được bật nếu thắng trên 453 + nửa B (M-c) |
 | ~~8320 → 8321~~ xong 18:38 | #218 **final think0 + augfix** trên 1545 → public small, SNAPS 4 loại | 634 dòng → `outputs/public/submission_final_v4_think0aug.jsonl` (+ `.describe.md`, `final_v4_think0aug/`), validate OK, max 26.6s; 453: +3.74 vs think0; **public 60.44 < 62.14 → không dùng** |
-| ~~8333~~ → 8422 → 8423 | #219 KD: kd-dump teacher 9B xong (12MB) → học sinh recipe 8000a + KD 0.5 (8334 chết KeyError, sửa #227, cây `lifemate227`) → e2e 453 | so 8265 và 8269 (2 seed 8000a) |
+| ~~8333~~ → **8425 → 8427** | #219 KD: kd-dump teacher 9B (12MB, 987 chuỗi) → học sinh recipe 8000a + KD 0.5, **SPLIT=../data/app_holdout10/split.json** (8334 KeyError → #227; 8422 dừng vì thiếu SPLIT, fingerprint 1496 ≠ 987), cây `lifemate227` → e2e 453 | so TB 2 seed 8000a (64.03 / 56.32 = 60.18); 8427 ≥ 64 → seed 2 (plan v5 P4) |
 | ~~8324 → 8325~~ xong 16:07 | #214 R3: think0 + augfix + rationale-weight 0.2 (L3 R1 độ phủ 40% → bỏ lý do mới) | 453 **57.57** vs 8264 57.56 → trung tính; đã xoá merged/ 8324 |
 | ~~8270, 8271~~ xong | #204 clock trên 453: 0 lần bắn, 453 hoà → không bật, #204 đóng | — |
-| ~~8326 → 8327, 8328~~ xong 19:31; 8418 → 8419 | #218 think0 + augfix fold: 291 59.79 (= 7972), **453 61.30 vs 57.56 (+3.74, P 0.99)**; seed 2 (20261028) đang chạy | seed 2 cũng thắng 8264 → v4 đáng tin |
+| ~~8326 → 8327, 8328~~ xong 19:31; **8424 → 8426** | #218 think0 + augfix fold: 291 59.79 (= 7972), 453 61.30 vs 57.56 (+3.74); seed 2 (20261028, SPLIT fold, cây `lifemate227`; 8418 huỷ vì thiếu SPLIT) | TB(8328, 8426) ≤ 58.56 → augfix không giúp think0 (plan v5 P6); 2 seed → thử soup P5 |
 | ~~8329 → 8330 → 8331, 8332~~ xong 19:31 | #219 teacher Qwen3.5-9B: 453 **65.73** (vs 8000a 64.03 / 56.32), fold 61.46 | chỉ nhỉnh hơn seed tốt của 4B; 27B-FP8 tuỳ KD (8423) |
 | ~~8274, 8278~~ xong | L3 R1 độ phủ 320/801 = 40% < 85% → chỉ R3; L4 pilot 124/200, soát tay lệch nghĩa → **G0 không đạt, dừng L4** | — |
 | ~~8234 → 8235~~ xong 10:46 | causal_conv1d (#190): probe 1.06×, gradient trong ngưỡng; e2e 55.42 vs 54.96 (P 0.79), 15 dòng khác, p50 −2%, max +1.5s → **không bật** |
@@ -154,15 +154,24 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
    - `model_audit` (< 6B);
    - đo thời gian trên A30. Operator tạm hoãn phần đo A30; Docker local chưa bật.
 4. Cập nhật README "Tiến độ thí nghiệm" mỗi khi có kết quả; ghi job ID và kết quả vào issue.
-5. **Mỗi bản submission giao cho operator phải kèm "Describe your solution"** (operator, 01/11): file `outputs/public/<tên bản>.describe.md` cạnh file nộp, viết từ đúng cấu hình của run đó (ASR, planner, prompt, think, snaps, dữ liệu, tham số), Việt + Anh, không ghi điểm chưa có.
-
-## 6. Prompt cho session sau
+5. **Mỗi bản submission giao cho operator phải kèm "Des## 6. Prompt cho session sau
 
 ```
-Đọc AGENTS.md, docs/STATE.md, docs/handoff/SESSION_HANDOFF_2026-10-30.md (mục 2 là bảng job và việc phải làm khi từng job xong), rồi issue #123 (sổ quy luật L1–L10) và #128 (quy tắc chọn model).
-Kiểm hàng đợi HPC (sacct/squeue cho hangdv). Với mỗi job đã xong, làm đúng cột "Khi xong thì làm" ở mục 2: so ghép cặp bằng training/compare_runs.py, ghi kết quả vào issue, cập nhật README "Tiến độ thí nghiệm", STATE và file handoff trong cùng một PR, rồi tự merge khi test qua.
-Final v2 = public 61.89 (bản nộp chính). Đọc thêm các issue v2.1 của DungTruong1610 (#171–#174, #177) trước khi nộp job: họ dùng cây `lifemate165/172/177`, chuyển job small sang normal vì lát 1g.18gb của small bị giữ. Nếu Qwen3.5 + v3 + D4 0.15 (7732) thắng thì nộp final v3 bằng src/hpc/submit_final.sh.
-D5 đã bỏ; theo dõi hướng 3 (7910 → 7911 → 7912) và WiSE-FT. Không release job 7385.
-Tự chọn small/normal/large theo kích thước job; chạy check_plan trước sbatch. Theo dõi Datastore (~300GB cho cả tài khoản, đo bằng du) và tự dọn theo mục 3; không đụng thư mục của người khác.
-Trả lời tiếng Việt, ngắn.
+Dự án LifeMate Zalo AI Challenge (giọng nói tiếng Việt → tool call). Trả lời tiếng Việt, ngắn.
+Đầu session: git switch main && git pull --ff-only; đọc AGENTS.md, docs/STATE.md, file này (mục 2 = bảng job, cột cuối = việc khi job xong), rồi docs/architecture/v5_0111_plan.md (plan v5: §3 thước đo, §4 hạng mục P1–P7, §5 lịch).
+Đọc đủ .agents/skills/run-uit-hpc/SKILL.md và references/uit-policy.md trước mọi thao tác HPC.
+SSH: /c/Windows/System32/OpenSSH/ssh.exe -o BatchMode=yes hangdv@hpc.uit.edu.vn 'bash -lc "..."'. Watcher: bash outputs/watch/watch.sh (chạy nền, thoát khi có job đổi trạng thái; bật lại sau mỗi lần).
+
+Sự thật đã chốt:
+- Bản nộp chính: final v3 think0 public 62.14 (outputs/public/submission_final_v3_think0.jsonl + .describe.md; planner_8005, ASR 7244). Final v4 think0+augfix public 60.44 → không dùng.
+- Gate: e2e trên 453 (data/app_holdout10_rest453/split.json, ASR_RUN=runs/asr_ft_6462, IDS=data/app_holdout10_rest453/split.json). Nhiễu seed ~7.7 → thay đổi có train lại cần ≥ 2 seed mỗi phía; thay đổi chỉ ở bước chạy đo 1 lần trên model 7972, so 8264 (57.56).
+- Train fold PHẢI export SPLIT=../data/app_holdout10/split.json (thiếu là train trên split.json mặc định chứa 453 → rò). Kiểm log: transcript_records 801.
+- Cây code mới nhất: /datastore/hangdv/lifemate227 (main 6947485); tạo cây mới bằng git archive HEAD | ssh tar -x vào lifemateNNN/src + symlink cache data logs models pylib runs tmp venv wheels → /datastore/hangdv/lifemate/.
+- Plan file cho check_plan ở outputs/hpc/*.json; chạy python .agents/skills/run-uit-hpc/scripts/check_plan.py <plan> rồi sbatch --test-only trước sbatch.
+
+Job đang chạy lúc bàn giao: 8424 → 8426 (think0+augfix seed 2, 453), 8425 → 8427 (KD học sinh, 453). Khi xong: so bằng python -X utf8 training/compare_runs.py --a <eval.json> --b <eval.json>, phân tích bằng training/fold_errors.py, rồi làm theo cột cuối mục 2 và plan v5.
+Việc tiếp theo: plan v5 P1 (kiểm tham số theo schema + retry, src/lifemate/planner.py, TDD) → e2e 453 trên model 7972.
+
+Luật thường trực: tự merge PR khi test qua (.venv/Scripts/python.exe -X utf8 -m unittest discover -s tests); mỗi kết quả cập nhật README "Tiến độ thí nghiệm" + file handoff này (+ STATE khi sự thật đổi) trong cùng PR; tự chọn small/normal/large; theo dõi và dọn Datastore (~300GB cả tài khoản; giữ adapter/, giữ 8005, 7898, 7907, 7972, 8000a, 8320 merged và ASR 7244/6462/7121); mỗi bản nộp giao cho operator kèm outputs/public/<tên>.describe.md; báo khi có kết quả.
+Cấm: đọc *_environment/; dùng nhãn/đầu vào public để train hay chỉnh; điểm giả; git add .; force-push; push backup/full-history-20261028; huỷ job của người khác (đưa lệnh cho operator). Giữ nguyên file chưa track docs/LifeMate_Zalo_AI_Challenge_2026_Phan_tich_de_bai_va_hang_muc_code.md và docs/v4_0111_planner-research.md.
 ```
