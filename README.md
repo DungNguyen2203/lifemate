@@ -56,12 +56,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 20:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **01/11/2026 21:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| v5 T1-a: kiểm call theo schema (tham số lạ, thiếu required, sai enum) trên quyết định thô của planner | 453 (8264, 8265, 8269) + fold 291 (8131) | 3,250 quyết định: **0** vi phạm schema | **T1-a không có trần → không làm**; `extra_args`/`missing_args` (26/23 trên 8264) là tham số tùy chọn hợp lệ nhưng khác gold | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
 | **think0 + augfix** (8326 → 8327, 8328) vs think0 7972 (8131, 8264), cùng seed | 453 + fold 291 | 453: **61.30 vs 57.56**, Δ +3.74, CI90 [+1.28, +6.23], P 0.99, W/L 59/30; fold 59.79 vs 59.92 (hoà) | thắng trên 453 nhưng < nhiễu seed M1 → seed 2 (8418 → 8419) đang chạy; **final v4** (8320 → 8321) đã có | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
 | **Final v4 think0 + augfix** (8320 → 8321), ASR 7244, SNAPS 4 loại, small 1g | public 634 | validate OK, 634/634 ok; p50/p95/max 10.6 / 21.0 / **26.6s** (4 > 25s, 0 > 30s); 280/634 dòng khác v3 think0; tool_calls rỗng 53 (v3: 40) | **public 60.44** < final v3 think0 62.14 (−1.70) → **không thay bản nộp chính**; 453 (+3.74) không khớp public | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
 | Teacher Qwen3.5-9B LoRA recipe 8000a (8330 → 8331, 8332) | 453 + fold 291 | 453: **65.73** vs 8000a 64.03 / 56.32 (2 seed, TB 60.18): +1.70 / +9.41; fold 61.46 vs 58.48 / 61.80 | cổng +5: đạt so TB 2 seed (+5.55), **không** so seed tốt (+1.70) → teacher chỉ nhỉnh hơn; KD học sinh 8422 → 8423 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
@@ -141,13 +142,16 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc)
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 01/11 21:40)
 
-| Hướng | Việc | Trạng thái | Issue |
+| Hướng | Việc | Job | Issue |
 |---|---|---|---|
-| N-best ASR cho planner | beam N-best gần như không khác nhau (3/600 clip) → tạm dừng, probe cách tạo N-best khác | probe chờ slot | [#24](https://github.com/DungNguyen2203/lifemate/issues/24) |
-| A1: 6769 + augmentation | train → e2e dev291 + **public** (job 7039, tự chạy sau train; vì dev291 không dự đoán public) | đang train | [#9](https://github.com/DungNguyen2203/lifemate/issues/9) |
-| Đo lại mốc trên app-holdout | HB (công thức B0), H2 (6769), H3 (A1) → e2e dev-unseen | chờ slot | [#45](https://github.com/DungNguyen2203/lifemate/issues/45) |
+| #218 seed 2 | think0 + augfix seed 20261028 → e2e 453 | 8424 → 8426 | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
+| #219 KD | học sinh KD từ 9B → e2e 453 | 8425 → 8427 | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
+| v5 T0-a pass@k | K=4 e2e 453 lấy mẫu (T 0.7) cho 7972 và 8000a | 8454–8457, 8459–8462 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
+| v5 T0-b oracle | transcript gold, 7972, 453 / 291 | 8458 / 8463 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
+| v5 T2-a soup | trung bình 8000a + 8267 (wise_ft α 1) → e2e 453 | 8464 → 8465 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) | 8466, 8467; 8468; 8469–8476 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 
 ## 1. Cài đặt và chạy thử
 
