@@ -15,6 +15,13 @@ class PlannerError(ValueError):
 # reaches the SDK log (validate is not logged, and invalid turns never get to validate).
 RETRY_NOTE = ("Lượt trước không hợp lệ: {error}. Hãy trả lời lại: gọi công cụ có trong danh sách "
               "bằng khối <tool_call> với JSON hợp lệ, hoặc trả lời ngắn bằng văn bản nếu đã xong.")
+# #200: a thinking planner sometimes recalls a tool from training that this sample does not offer (fold
+# train_1141, public think0 2/634), and the generic note let it pick the same one again: name what exists.
+OFFERED_NOTE = " Chỉ được gọi các công cụ: {names}."
+
+
+class UnavailableTool(PlannerError):
+    """The model chose a tool name that is not offered for this sample."""
 
 
 class OfflinePlanner:
@@ -79,8 +86,10 @@ class OfflinePlanner:
                         raise DecisionDecodeError(f"{exc}; model text: {text[:400]!r}") from None
                     raise
                 self.retries += 1
-                messages = messages + [{"role": "assistant", "content": text},
-                                       {"role": "user", "content": RETRY_NOTE.format(error=exc)}]
+                note = RETRY_NOTE.format(error=exc)
+                if isinstance(exc, UnavailableTool):
+                    note += OFFERED_NOTE.format(names=", ".join(offered))
+                messages = messages + [{"role": "assistant", "content": text}, {"role": "user", "content": note}]
         rationale = split_thinking(text)[0]
         if self.think_max_step is not None and rationale:
             self._rationales[(request.sample_id, step)] = rationale
@@ -96,7 +105,7 @@ class OfflinePlanner:
 def _checked(calls: list[ToolCall], offered: dict) -> list[ToolCall]:
     for decision in calls:  # whole turn checked before the first call has side effects
         if decision.name not in offered:
-            raise PlannerError(f"model chose {decision.name!r}, not available for this sample")
+            raise UnavailableTool(f"model chose {decision.name!r}, not available for this sample")
         if decision.name == SYSTEM_TOOL:
             _check_ask(decision.arguments, offered)
     return calls

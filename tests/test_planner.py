@@ -185,6 +185,16 @@ class TurnQueueTests(unittest.TestCase):
         self.assertIn("invalid JSON", last[-3]["content"])
         self.assertIn("tv.power", last[-1]["content"])
 
+    def test_unavailable_tool_retry_lists_the_offered_names(self):  # #200: think0 public_0141/0511, fold train_1141
+        llm = ScriptedLLM(call("tv.power", {}), call("lamp.list", {}))
+        planner = OfflinePlanner(llm, max_retries=1)
+        self.assertEqual(planner.next_call(request(), TOOLS, []), ToolCall("lamp.list", {}))
+        note = llm.seen[-1][0][-1]["content"]
+        self.assertIn("lamp.list, lamp.set", note)
+        llm = ScriptedLLM("<tool_call>{oops</tool_call>", call("lamp.list", {}))
+        OfflinePlanner(llm, max_retries=1).next_call(request(), TOOLS, [])
+        self.assertNotIn("lamp.set", llm.seen[-1][0][-1]["content"])  # other errors: note unchanged
+
     def test_retries_exhausted_still_raise(self):
         llm = ScriptedLLM(call("tv.power", {}), call("tv.power", {}))
         with self.assertRaises(PlannerError):
