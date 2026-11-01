@@ -355,13 +355,14 @@ def train(args) -> None:
     model.train()
     step, running, counted, started = 0, 0.0, 0, time.time()
     for epoch, order in enumerate(orders):
-        for (seq, spans), do_step in zip(order, step_flags(order, args.grad_accum)):
+        for chain, do_step in zip(order, step_flags(order, args.grad_accum)):
+            seq, spans = chain
             wanted = len(seq) > args.ckpt_min_tokens
             if wanted != checkpointing:
                 model.gradient_checkpointing_enable() if wanted else model.gradient_checkpointing_disable()
                 checkpointing = wanted
             loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight,
-                               kd=kd[id((seq, spans))] if kd else None, kd_weight=args.kd_weight)
+                               kd=kd[id(chain)] if kd else None, kd_weight=args.kd_weight)
             (loss / args.grad_accum).backward()
             running, counted = running + loss.item(), counted + len(spans)
             if do_step:
