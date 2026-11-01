@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 31/10/2026, điểm public final v2 61.89 (7898→7728).
+> Cập nhật: 01/11/2026, điểm public **final v3 think0 62.14** (8005→8011); final v2 61.89.
 
 ## 1. Mục tiêu và hạn
 
@@ -29,7 +29,8 @@ Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 724
 | **Điểm public thật** — B0 + ASR A2 medium 7121 | **49.11** (−0.11 so B0; 265/634 mẫu đổi đầu ra) | job 7288, #16 |
 | **Điểm public thật** — B0 + **ASR A2 large 7244** | **50.93** (+1.71 so B0): cao nhất; p50/max 7.1/18.1s/mẫu trên MIG | job 7346, #16 |
 | **Điểm public thật** — **final v1**: Qwen3 + prompt v3 + augmentation, toàn bộ 1545 bản ghi, ASR large | **53.66** (+2.73 so B0 + ASR large) | job 7449→7450, #126 |
-| **Điểm public thật** — **final v2**: Qwen3.5-4B + LoRA, prompt v3, augmentation A1, toàn bộ 1545 bản ghi, ASR large 7244 | **61.89** (+8.23 so final v1): cao nhất. 634 mẫu, 0 timeout, 1 lỗi (`public_0547` chạm giới hạn bước planner, giữ call partial), VRAM đỉnh 13.65 GiB | job 7898→7728, #126 |
+| **Điểm public thật** — **final v3 think0** (DungTruong1610, #177): Qwen3.5-4B + LoRA think0 (nghĩ ở bước 0, lý do teacher), v3, value snaps (date, minutes, free_text, email), 1545, ASR large 7244 | **62.14** (+0.25 so final v2): cao nhất. 634 mẫu, 3 lỗi, max 29.1s trên MIG 1g (5 mẫu > 25s). Bản think (nghĩ mọi bước, không snaps, 8008): **61.46** | job 8005→8011, #177; 8007→8008, #148 |
+| Điểm public — **final v2**: Qwen3.5-4B + LoRA, prompt v3, augmentation A1, toàn bộ 1545 bản ghi, ASR large 7244 | **61.89** (+8.23 so final v1): cao nhất. 634 mẫu, 0 timeout, 1 lỗi (`public_0547` chạm giới hạn bước planner, giữ call partial), VRAM đỉnh 13.65 GiB | job 7898→7728, #126 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
 | **Fold lớn e2e, P0-b** (6769 + A1, train 801) | **47.43** (113/291): mốc fold lớn | job 7240, #70 |
@@ -74,6 +75,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 - 31/10 15:02: **hướng 3 thắng trên fold** (#148, quy tắc #128): Qwen3.5 + v3 + nghĩ ở bước 0 (lý do teacher Qwen3.5-35B-A3B, `configs/llm-qwen35-4b-think.json`, think_budget 64) 60.63 vs 55.29 (7912 vs 7730, P 0.99), max 21.4s trên MIG 1g. Bản final think đang train trên 1545 (8007 → public 8008); final v2 vẫn là bản nộp tới khi có điểm public của bản think.
 - 31/10: **final v2** (Qwen3.5 + v3, 7898→7728) đạt public **61.89**, thành bản nộp chính; final v1 (53.66) là dự phòng.
+- 01/11 08:40: **final v3 think0 đạt public 62.14** (> final v2 61.89, think 61.46) → **bản nộp chính** `outputs/public/submission_final_v3_think0.jsonl`; final v2 là dự phòng. Fold dự báo +5 (7973/8009) nhưng public chỉ +0.25: fold đánh giá quá cao bước nghĩ trên tool lạ. Rủi ro: max 29.1s, thời gian MIG 1g dao động ~2.5× giữa các lần chạy → cần giảm latency trước Docker (#190).
 - 01/11 07:10: **v5 không cộng dồn với think0** (#181): 8132 (think0 + v5) 59.02 vs 8131 (think0 + v3, cùng cây main eece0c2) 59.92, Δ −0.90, P 0.32 → **giữ v3** (§4 không đổi); lợi của v5 và của bước nghĩ trùng nhau.
 - 01/11 01:30: **prompt v5 thắng v3 trên fold** (#181, Qwen3.5 không nghĩ): 58.95 vs 54.96 (7987 vs 7989, cùng lát normal), Δ +3.99, P 0.98, max 22.9s. Chưa đổi §4: v5 chưa thử cùng nghĩ. Phép thử ghép: think0 + v5 (8130 → 8132) vs think0 + v3 trên cùng cây code main eece0c2 (8131). Thắng (P ≥ 0.8) → final think0 + v5 và đổi §4 sang v5.
 - 31/10 22:50: **lát GPU ảnh hưởng kết quả** (#181): cùng model 7729, normal 2g (7989) 54.96 vs small 1g (7942) 55.29, 3/291 mẫu khác. A/B phải cùng lát: job e2e trên normal so với **7989**, trên small so với 7942/7730. think0 của DungTruong1610 (7973, normal) 59.92 vs 7989: Δ +4.96, P 0.99 (#177).
