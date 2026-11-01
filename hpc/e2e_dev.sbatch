@@ -6,7 +6,7 @@
 # IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
 # One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
 # ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default 1, as the container),
-# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only; TRANSCRIPTS="<json> ..." puts e.g. cross-fit ASR text first, v5 T3), THINK_STEPS=N [THINK_BUDGET=128] (think at steps <= N), NO_RAILS=1 (rails off, A/B for #56), ASR_CACHE=1 (reuse identical ASR decodes, runs/asr_cache/; planner-only comparisons, no timing.json, #108), SAMPLE_SEED=<int> [SAMPLE_TEMP=0.7] (dev-only sampled planner for pass@k, v5 T0-a; never a submission). Job name: <github-user>_<issue>_<task> via sbatch -J.
+# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only; TRANSCRIPTS="<json> ..." puts e.g. cross-fit ASR text first, v5 T3), THINK_STEPS=N [THINK_BUDGET=128] (think at steps <= N), TRACES=1 (with ORACLE=1 SAMPLE_SEED: teacher episodes on records it trained on, as SFT data for the student, #249), NO_RAILS=1 (rails off, A/B for #56), ASR_CACHE=1 (reuse identical ASR decodes, runs/asr_cache/; planner-only comparisons, no timing.json, #108), SAMPLE_SEED=<int> [SAMPLE_TEMP=0.7] (dev-only sampled planner for pass@k, v5 T0-a; never a submission). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -55,7 +55,11 @@ if os.environ.get("THINK_STEPS"):  # v5 T3: think at steps <= N with THINK_BUDGE
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY
 ids_file=$(realpath "$IDS")
-python src/training/check_eval_ids.py --llm-run "$(realpath "$LLM_RUN")" --ids "$ids_file" --key "${IDS_KEY:-dev}" --src src   || exit 2  # 31/10: never score a planner on records it trained on (7896/7897 lost SPLIT)
+if [[ ${TRACES:-0} == 1 ]]; then  # #249: teacher episodes on TRAIN records as SFT data (not a score); gold only filters
+  [[ ${ORACLE:-0} == 1 && -n ${SAMPLE_SEED:-} ]] || { echo 'BLOCKED: TRACES=1 needs ORACLE=1 and SAMPLE_SEED' >&2; exit 2; }
+else
+python src/training/check_eval_ids.py --llm-run "$(realpath "$LLM_RUN")" --ids "$ids_file" --key "${IDS_KEY:-dev}" --src src   || exit 2
+fi  # 31/10: never score a planner on records it trained on (7896/7897 lost SPLIT)
 [[ -n ${SAMPLE_SEED:-} ]] && export LIFEMATE_DEV_SAMPLING=1
 cd src
 set +e
