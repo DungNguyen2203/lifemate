@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from lifemate.llm_backend import LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, stop_token_ids
@@ -51,6 +52,23 @@ class LocalLLMConfigTests(unittest.TestCase):
         self.assertEqual(reusable_prefix([1, 2, 3], [1, 2, 3, 4], cached=4), 2)  # identical prompt: recompute last
         self.assertEqual(reusable_prefix([1, 2, 3, 4], [1, 2], cached=1), 1)   # never beyond what is cached
         self.assertEqual(reusable_prefix([7, 2], [1, 2], cached=2), 0)
+
+    def test_dev_sampling_needs_the_dev_env_and_never_ships(self):  # v5 T0-a: pass@k on dev only
+        sampled = config(dev_sampling={"temperature": 0.7, "seed": 11})
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": ""}):
+            with self.assertRaisesRegex(ValueError, "LIFEMATE_DEV_SAMPLING"):
+                LocalLLM.from_mapping(sampled)
+            self.assertEqual(LocalLLM.from_config(CONFIG).decoding(), {"do_sample": False, "temperature": None,
+                                                                       "top_p": None, "top_k": None})
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": "1"}):
+            llm = LocalLLM.from_mapping(sampled)
+            for bad in (0, -1, "0.7"):
+                with self.subTest(temperature=bad), self.assertRaisesRegex(ValueError, "temperature"):
+                    LocalLLM.from_mapping(config(dev_sampling={"temperature": bad, "seed": 1}))
+        self.assertEqual(llm.seed, 11)
+        self.assertEqual(llm.decoding(), {"do_sample": True, "temperature": 0.7, "top_p": 1.0, "top_k": 0})
+        for shipped in (Path(__file__).resolve().parents[1] / "configs" / "container").glob("*.json"):
+            self.assertNotIn("dev_sampling", json.loads(shipped.read_text(encoding="utf-8")), shipped.name)
 
     def test_rejects_context_over_limit(self):
         with self.assertRaisesRegex(ValueError, "16384"):
