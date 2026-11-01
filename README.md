@@ -151,7 +151,8 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 | v5 T0-a pass@k | K=4 e2e 453 lấy mẫu (T 0.7) cho 7972 và 8000a | 8454–8457, 8459–8462 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | v5 T0-b oracle | transcript gold, 7972, 453 / 291 | 8458 / 8463 | [#235](https://github.com/DungNguyen2203/lifemate/issues/235) |
 | v5 T2-a soup | trung bình 8000a + 8267 (wise_ft α 1) → e2e 453 | 8464 → 8465 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) | 8466, 8467; 8468; 8469–8476 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
+| v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8466, 8467; 8468; 8469–8476; 8477, 8478 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
+| v5 T6-a lịch 14 ngày | prompt v6, recipe think0 + augfix, 2 seed → e2e 453 | 8480 → 8481, 8482 → 8483 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
 
 ## 1. Cài đặt và chạy thử
 
