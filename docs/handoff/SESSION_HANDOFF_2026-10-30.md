@@ -154,6 +154,7 @@ ISSUE=126 PROMPT=v3 BASE=src/configs/llm-qwen35-4b.json XML=1   RECIPE="--prompt
    - `model_audit` (< 6B);
    - đo thời gian trên A30. Operator tạm hoãn phần đo A30; Docker local chưa bật.
 4. Cập nhật README "Tiến độ thí nghiệm" mỗi khi có kết quả; ghi job ID và kết quả vào issue.
+5. **Mỗi bản submission giao cho operator phải kèm "Describe your solution"** (operator, 01/11): file `outputs/public/<tên bản>.describe.md` cạnh file nộp, viết từ đúng cấu hình của run đó (ASR, planner, prompt, think, snaps, dữ liệu, tham số), Việt + Anh, không ghi điểm chưa có.
 
 ## 6. Prompt cho session sau
 
