@@ -25,7 +25,7 @@ source src/hpc/env.sh
 python -c "import bitsandbytes" 2>/dev/null || pip install -q --no-index --no-deps wheels/bitsandbytes-0.50.2-py3-none-manylinux_2_24_x86_64.whl  # T4 NF4 teacher
 python -c "import peft" 2>/dev/null || { pip install --no-index --no-deps wheels/peft-0.21.2-py3-none-any.whl && pip freeze > logs/planner_${SLURM_JOB_ID}.freeze; }
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}  # keep fla/Triton from env.sh (LIFEMATE_FLA_TRAIN)
-out=$PWD/runs/planner_$SLURM_JOB_ID
+out=$PWD/runs/planner_${RUN_ID:-$SLURM_JOB_ID}  # RUN_ID: several runs in one allocation (t4_large.sbatch)
 eval_limit=${EVAL_LIMIT:-400}
 cd src
 args=(--data-root ../data --split-file "${SPLIT:-../data/split.json}")

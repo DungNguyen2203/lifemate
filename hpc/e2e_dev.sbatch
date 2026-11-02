@@ -25,7 +25,7 @@ set -euo pipefail
 source src/hpc/env.sh
 python -c "import bitsandbytes" 2>/dev/null || pip install -q --no-index --no-deps wheels/bitsandbytes-0.50.2-py3-none-manylinux_2_24_x86_64.whl  # T4 NF4 teacher
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}
-out=$PWD/runs/e2e_$SLURM_JOB_ID
+out=$PWD/runs/e2e_${RUN_ID:-$SLURM_JOB_ID}  # RUN_ID: see planner_train.sbatch
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
   "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" "${NBEST:-1}" <<'PY'
