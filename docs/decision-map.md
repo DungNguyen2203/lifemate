@@ -794,7 +794,7 @@ Bảng đầy đủ: [`decision-map-l3.md`](decision-map-l3.md). Có 387 phươn
   - các bài về kiểm hậu điều kiện trước khi ghi.
 - Ví dụ số đã khớp bản gốc: TCPGen + Whisper large, SLURP R-WER 61,6 → 37,1, DSTC2 69,1 → 33,5. Phương pháp này thuộc **trục 4a**.
 
-### Đề xuất bỏ hoặc chuyển (ghi ở cột "Ghi chú gộp"; chưa duyệt)
+### Bỏ hoặc chuyển (ghi ở cột "Ghi chú gộp"; **đã duyệt 02/11**, theo ủy quyền của người dùng: khớp ranh giới trục đã chốt và tiêu chí giữ)
 - **Bỏ vì liên quan yếu hoặc không có số đo:** SayCan, FrugalGPT, MINT, Saga, Toolformer (ở 12.11), ClariQ.
 - **Chuyển sang trục 5:** decode ràng buộc (XGrammar, Outlines, ToolDec, Guidance).
 - **Chuyển sang trục 4a:** TCPGen, contextual biasing, VAD (WhisperX).
@@ -812,7 +812,7 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 | L3 kiểm chéo | 2 người kiểm mỗi nhóm (DeepSeek, Gemini Flash, Muse; xoay vòng) | **290 dòng** có kết luận; **53 dòng ⚠**, đã thay số theo bản gốc |
 | L4 | hợp đề xuất của người kiểm | **188 biến / 92 phần** |
 
-**Giới hạn của phần 2:** quota Claude đã hết (84 giờ) và Gemini web cũng hết quota. Vì vậy người kiểm chéo cũng là người đã làm mù (cùng ba họ model). L2 phần 2 **chưa được người dùng duyệt**.
+**Giới hạn của phần 2:** quota Claude đã hết (84 giờ) và Gemini web cũng hết quota. Vì vậy người kiểm chéo cũng là người đã làm mù (cùng ba họ model). L2 phần 2 đã duyệt 02/11 (ủy quyền của người dùng).
 
 **Lỗi nguồn thường gặp:** ID arXiv trỏ sang bài khác hẳn. Ví dụ, Distil-Whisper và PyTorch 2 được ghi bằng ID của một bài toán học và một bài thống kê. Muse hay ghi tên mô tả thay cho tiêu đề thật.
 
@@ -826,7 +826,7 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 |---|---|
 | Kiểm chéo thêm phần 2 bằng họ model khác (Claude, Gemini) | Khi có quota. Phần 2 mới chỉ có người kiểm cùng họ model với người làm mù |
 | ~~A2 nhóm âm thanh: ASR train, lỗi token đối số, đếm token thật~~ | **Xong 02/11** (mục 4F, từ transcript có sẵn, không chạy job). Còn: đặc trưng người nói; lượt lịch sử (không có gold); đo trên 453 mẫu hoặc tập giữ app |
-| ~~9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, kiểm chéo việc G~~ | **Xong 02/11** (mục 8). Còn 3 dòng G "chưa kiểm được" và 11 dòng "đề xuất bỏ" chờ người dùng quyết |
+| ~~9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, kiểm chéo việc G~~ | **Xong 02/11** (mục 8). Đã duyệt: 11 dòng không có số đo **bỏ**; 3 dòng không mở được bản gốc **giữ, không dùng làm căn cứ** |
 | Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: dev giữ lại theo app |
 | Kiểm chéo việc G bằng họ model khác | 184/205 dòng chỉ có Gemini Flash kiểm; kiểm mẫu của phiên khớp 16/16 |
 | A1 chưa bão hòa | Ước lượng còn khoảng 5 mục nhỏ chưa ai thấy |
