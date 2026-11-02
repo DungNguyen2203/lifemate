@@ -1,6 +1,6 @@
 """v5 T5-c (D4, #263): new voices for ASR training - train transcripts read by open TTS preset voices.
 
-VieNeu-TTS v3 Turbo (pnnbao-ump, Apache-2.0, 23 preset voices, SDK `vieneu` 3.8.3; codec MOSS-Audio-Tokenizer-Nano,
+VieNeu-TTS v3 Turbo (pnnbao-ump, Apache-2.0, 25 preset voices, SDK `vieneu` 3.8.3; codec MOSS-Audio-Tokenizer-Nano,
 Apache-2.0) reads every unique train-side transcript (final request + history user turns) in `--voices-per-text`
 preset voices. Clips: 16 kHz mono PCM16 WAV; pairs.jsonl rows {"audio", "text", "seconds", "source", "voice", "ids"}
 for `train_asr.py --extra-pairs`. `--keep-split NAME=SPLIT` also writes pairs_NAME.jsonl without any text that a record
@@ -44,7 +44,7 @@ def texts_by_record(records, train_ids: set) -> dict[str, list[str]]:
 def assign_voices(texts, voices: list[str], per_text: int, seed: int, central=()) -> list[tuple[str, str]]:
     """(text, voice) jobs: `per_text` distinct voices for each text, independent of input order. A text with
     Central-dialect words gets one `central` voice first: Central speakers are where ASR 7244 fails worst on
-    dev291 (8665 vs gold 8666), and 2 of 23 presets would read only ~9% of those texts."""
+    dev291 (8665 vs gold 8666), and 2 of 25 presets would read only ~9% of those texts."""
     rng = random.Random(seed)
     jobs = []
     for text in sorted(texts):
@@ -95,7 +95,8 @@ def main(argv=None) -> int:
     texts = texts_by_record(records, set(split["train"]))
     chosen = sorted(texts)[:args.limit]
     tts = Vieneu(**({"backend": args.backend} if args.backend else {}))
-    voices = [label for label, _ in tts.list_preset_voices()]
+    presets = tts.list_preset_voices()  # [(label 'Name — Giới · Miền · Phong cách', voice id)]; infer takes the id
+    voices = [voice for _, voice in presets]
     rate = int(getattr(tts, "sample_rate", 0) or 48000)
     central = [v for v in args.central_voices.split(",") if v]
     if set(central) - set(voices):
@@ -131,7 +132,8 @@ def main(argv=None) -> int:
         name = f"pairs_{label}.jsonl"
         (args.out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in subset), encoding="utf-8")
         kept[name] = len(subset)
-    summary = {"texts": len(chosen), "voices": voices, "sample_rate_in": rate, "rows": len(rows), "dropped": dropped,
+    summary = {"texts": len(chosen), "voices": [label for label, _ in presets], "sample_rate_in": rate,
+               "rows": len(rows), "dropped": dropped,
                "audio_hours": round(spoken / 3600, 2), "wall_s": round(time.time() - started), "kept": kept}
     (args.out / "manifest.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
