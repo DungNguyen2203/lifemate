@@ -104,7 +104,8 @@ def main(argv=None) -> int:
                         help="P32: Whisper SpecAugment during training (time/feature masks 0.05)")
     parser.add_argument("--speed-perturb", default="",
                         help="P32: comma list of speed factors, e.g. 0.9,1.1; each clip uses one at random half the time")
-    parser.add_argument("--extra-pairs", type=Path, help="A2: external corpus pairs.jsonl (A1)")
+    parser.add_argument("--extra-pairs", type=Path, nargs="+", action="extend",
+                        help="A2: external corpus pairs.jsonl (A1); T5-c: also TTS pairs (repeatable, pooled)")
     parser.add_argument("--extra-max-share", type=float, default=0.4, help="A2: cap of extra pairs per epoch")
     parser.add_argument("--save-every-epoch", action="store_true", help="A2: fp16 checkpoint_epoch<N> after each epoch")
     parser.add_argument("--save-from-epoch", type=int, default=3,
@@ -128,7 +129,7 @@ def main(argv=None) -> int:
     with (folder / "train.jsonl").open(encoding="utf-8") as stream:
         records = [json.loads(line) for line in stream if line.strip()]
     pairs = asr_pairs(records, set(split["train"]), set(split["dev"]))[:args.limit]
-    extra = load_extra_pairs(args.extra_pairs) if args.extra_pairs else []
+    extra = [pair for path in args.extra_pairs or [] for pair in load_extra_pairs(path)]
     config = json.loads(args.config.read_text(encoding="utf-8"))
 
     args.out.mkdir(parents=True, exist_ok=False)
