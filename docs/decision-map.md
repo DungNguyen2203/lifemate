@@ -1,13 +1,15 @@
 # Bản đồ quyết định kỹ thuật LifeMate
 
 > Issue: #114. Cập nhật: 29/10/2026. Người duyệt: operator (`duytran2525`).
-> Trạng thái: **tầng A (A1, A2), khung B (L0, L1), nối A → B, tầng meta: đã duyệt.** Chưa làm: L2/L3 (họ và phương pháp cụ thể có bằng chứng), L4 (biến số), chọn L0.
+> Trạng thái: **tầng A (A1, A2), khung B (L0, L1), nối A → B, tầng meta, L2 cho trục 6, 7, 11, 12 và L0.1, L0.2, L0.5: đã duyệt.** **L3/L4 cùng phạm vi, và L2/L3/L4 cho các trục còn lại (1, 2, 3, 4a, 4b, 5, 8, 9) và L0.3, L0.4: đã duyệt 02/11** (#134; phiên duyệt theo ủy quyền của người dùng, sau lượt kiểm cuối ở mục 8). Chưa làm: chọn L0 (cần thí nghiệm). **Hoàn thiện 02/11 tối:** kiểm chéo 205 phương pháp việc G, sửa 11 dòng ⚠, A2 nhóm âm thanh (mục 4F, 8, 9).
 
 ## 0. Đọc nhanh
 
 **Rủi ro lớn nhất của đội là đi sai hướng mà không biết.** Bản đồ này liệt kê những gì đặc tả và dữ liệu nói (tầng A), và những quyết định kỹ thuật phải chọn (B), rồi nối hai phần với nhau.
 
 Điểm public của đội 49.22 (hạng 99/228, ngày 29/10), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
+
+**Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
 
 **Sự thật có thể sửa vào pipeline ngay** (đều đã đo trên ToolEnv train, xem A2):
 | Sự thật | Hệ quả |
@@ -20,6 +22,7 @@
 | Tổng audio mỗi mẫu (cả lịch sử) tới 69 giây (train), 83 giây (public) | Rủi ro timeout khi ASR toàn bộ lịch sử |
 | Dev291 chấm lại theo đặc tả: mất điểm lớn nhất là "có call khớp nhưng hash sai" (21% mẫu) | Ưu tiên độ đúng của write |
 | Proxy dev291 (57.86) cao hơn điểm thật (49.22): dev chỉ chứa tool đã thấy, còn 65% mẫu public có app lạ | Cần dev giữ lại theo app |
+| ASR 7244 làm mất 7,5 điểm proxy dev291 (oracle 72,3 → 64,8); lỗi dồn vào nội dung tự do (38%) và tên riêng (20%), số và tên người gần như không lỗi (A2 mục 4F) | Ưu tiên biasing/neo cho trường fuzzy và tên riêng hơn là ITN số |
 | A1-R7: dừng mềm theo thời gian còn lại (P30) làm kết quả phụ thuộc đồng hồ thật; A1-R12: temperature fallback của ASR họ Whisper không tất định | Kiểm hai chỗ này trong code |
 
 ## 1. Khung và quy ước (đã chốt)
@@ -41,7 +44,7 @@
 
 > Hồ sơ quy trình (bản gộp từng bước, log review, kết quả của agent, script đo) nằm ngoài repo, liệt kê ở issue #114.
 
-## 3. A1: sự thật từ đặc tả (69 mục)
+## 3. A1: sự thật từ đặc tả (77 mục: 69 + 8 bổ sung 02/11)
 
 > **Chốt (29/10/2026).** Dựa trên bản A1 đầu của phiên điều phối cộng 9 lần rà độc lập (3 bản agy, Muse, Gemini 4 Argon, Sonnet 5.5 low/medium/high/extra). Sonnet max không ra được kết quả (hết quota trước khi in xong), nên chốt theo 9 nguồn. **Còn mở:** ước lượng còn sót khoảng 5 chủ đề; phần gộp chỉ do phiên điều phối tự review, chưa có agent độc lập soát lại. Chủ đề mới phát hiện về sau sẽ bổ sung qua PR.
 > Bản gộp chi tiết, chấm từng nguồn và mâu thuẫn giữa các nguồn: `A1-consolidated.md` (mã G trong đó chỉ dùng để truy ngược).
@@ -71,12 +74,12 @@
 | M7 | Điểm cuối là trung bình đều: mẫu dễ (ngoài phạm vi, hỏi thiếu) nặng ngang mẫu nhiều bước, nên ưu tiên cải thiện theo số mẫu bị sai, không theo độ khó | đòn bẩy | "Final score = (100/N) * sum_{i=1..N} Score_i" | 2 (4 nguồn loại) | G89, cũ M7 |
 | M8 | `params` của `ask_missing_info`: thứ tự, tập (chỉ required? có ID tra được không?). Phép thử trên gold train | mập mờ-lựa chọn | `"params": ["playlist_id", "track_id"]` | 6 | G23 |
 | M9 | Tie-break: F1 bỏ qua hash, rồi thời gian. Mẫu hỏng hash vẫn nên giữ các call đúng | đòn bẩy | "re-score their tool_calls with the F1 formula, ignoring the state_hash check" | 7 | G75 |
-| M10 | Cách sinh trường fuzzy: ngưỡng > 0.6 chặt (chuỗi ≤ 2 token phải khớp hết); NFC không bỏ dấu, nên ASR phải giữ dấu thanh; nên chép nguyên span từ transcript | đòn bẩy | "token-F1 > 0.6 (after lowercasing and Unicode NFC)" | 5 | G04, G06, G07 |
+| M10 | Cách sinh trường fuzzy: ngưỡng > 0.6 (**sửa 02/11:** gold 1 token thì phải khớp hết; gold 2 token mà đoán đúng 1 token vẫn qua (F1 ≈ 0,667), còn đoán 2 token sai 1 thì trượt (0,5): span ngắn mà chắc đúng an toàn hơn span dài lẫn sai); NFC không bỏ dấu, nên ASR phải giữ dấu thanh; nên chép nguyên span từ transcript | đòn bẩy | "token-F1 > 0.6 (after lowercasing and Unicode NFC)" | 5 | G04, G06, G07 |
 | M11 | Cách tách token và xử lý dấu câu, số của scorer chưa nêu. Phép thử: tính F1 gold với span `audio_text` theo 2–3 cách tách | mập mờ-lựa chọn | như M10 | 5 | G05 |
 | M12 | Call trùng chỉ khớp một lần; bản thừa thành U. Khử trùng, cache kết quả read | bẫy | "Each call can match at most one call" | 4 | G12 |
 | M13 | Thêm một call có xác suất khớp p chỉ lợi khi p > F1/2 (khoảng 0.4 khi F1 khoảng 0.8). Áp cho call không đổi hash | đòn bẩy | "P = M/(M+U), R = M/\|G\|" | 2 | G27 |
 | M14 | Hash đúng mà M = 0 vẫn 0 điểm. Khi nhiều tool cho cùng hiệu ứng, phải dùng đúng tool gold dùng | bẫy | "Score = 0 if hash_sys != hash_gold or M = 0" | 2 | G28 |
-| M15 | Sau call lỗi: gọi lại tốn 1 U nhưng có thể cứu hash. Nên gọi lại khi xác suất cứu được hash đủ cao. Các nguồn mâu thuẫn ở đây; tính toán thì ủng hộ gọi lại | đòn bẩy | "A call fails with "ok": false and an error message" | 4 (2 ủng hộ, 2 phản đối) | G16 |
+| M15 | Sau call lỗi: call lỗi đã là U dù có gọi lại hay không; bản gọi lại chỉ thêm U nếu không khớp, khớp thì thêm M (**sửa 02/11**), và có thể cứu hash. Nên gọi lại khi xác suất cứu được hash đủ cao. Các nguồn mâu thuẫn ở đây; tính toán thì ủng hộ gọi lại | đòn bẩy | "A call fails with "ok": false and an error message" | 4 (2 ủng hộ, 2 phản đối) | G16 |
 | M16 | Chính sách hỏi thiếu: làm xong phần đủ thông tin rồi mới hỏi; thông tin tra được (ngữ cảnh, history, read) thì không tính là thiếu. Phép thử: loại call đứng trước `ask` trong gold train | mập mờ-lựa chọn | "This may happen after other tool calls have already been executed." | 8 | G22, G24, cũ N1 |
 | M17 | Ngoài phạm vi tính theo app hay theo tool; yêu cầu nhiều ý có một vế ngoài phạm vi. Phép thử trên mẫu gold rỗng của train | mập mờ-lựa chọn | "if none of the available apps can handle the request" | 5 | G20 |
 | M18 | Tham số tùy chọn suy ngầm (`mode: "cool"`); đối số thừa có làm mất khớp không. Phép thử: tần suất tham số tùy chọn trong gold so với lời nói | mập mờ-lựa chọn | `"mode": "cool", "temperature": 26` | 6 | G25 |
@@ -89,7 +92,7 @@
 |---|---|---|---|---|---|
 | E1 | Kết quả tool dùng được ở bước sau: cho phép vòng lặp kín. Đây là cơ sở của lựa chọn L0 (sinh từng bước hay cả chuỗi). Mỗi vòng LLM ăn vào ngân sách 30 giây | đòn bẩy | "returns the result, which the agent can use in its next step" | 5 | cũ E1 |
 | E2 | Một ToolEnv mỗi mẫu lúc inference: không tạo env thứ hai, không deepcopy để thử. Lập kế hoạch hoặc mô phỏng trong model thì được | cấm trực tiếp | "Each sample runs in its own ToolEnv, which must be created only once." | 9 | cũ E2 |
-| E3 | Chỉ gọi tool của `installed_apps`: lọc tool ở prompt và khi decode | đòn bẩy | "the tools a sample may call are those of its context.installed_apps" | 9 | G61 |
+| E3 | Chỉ gọi tool của `installed_apps` **cộng `sys.ask_missing_info`** (sửa 02/11): lọc tool ở prompt và khi decode | đòn bẩy | "the tools a sample may call are those of its context.installed_apps" | 9 | G61 |
 | E4 | History đã được áp vào state, không làm lại. Lượt cuối có thể là câu trả lời cho lần hỏi thiếu trước đó | bẫy | "with the actions of history already applied" | 7 | G43, G52b |
 | E5 | Mỗi split có `zaic_tools` riêng: import từ thư mục được mount, không dựa vào hành vi riêng của bản public | bẫy | "Each split comes with its own version of zaic_tools." | 9 | G59 |
 | E6 | Mọi call trên env phải có trong bài nộp: không lọc call lỗi hay call thăm dò | cấm trực tiếp | "every call made on it must appear in the submission" | 9 | (mới; bản gộp G bỏ sót) |
@@ -114,7 +117,7 @@
 | D3 | Description viết "giọng tổng hợp và giọng thật", Data viết "khoảng 100% giọng thật": quyết định có augment bằng TTS không. Phép thử: nghe và thống kê âm học | mập mờ-lựa chọn | "synthetic and real voices"; "about 100% recorded by real speakers" | 6 | G39 |
 | D4 | Năng lực phải tổng quát; catalog đổi theo split. Thiết kế dựa trên schema, kiểm định bằng cách giữ lại cả app | đòn bẩy | "the capability you build is general"; "The catalog covers the whole split" | 6 | G60, cũ D2 |
 | D5 | Tiếng Việt chen từ tiếng Anh: chọn ASR, hotword từ catalog | bẫy | "possibly mixed with common English words" | 9 | G38, cũ N4 |
-| D6 | Giọng ba miền: cân bằng hoặc augment dữ liệu ASR | bẫy | "regions (North, Central, South)" | 4 | G40, cũ N5 |
+| D6 | Giọng ba miền, **nhiều tuổi và giới, nhiều kênh thu** (loa, xe, tai nghe, đồng hồ; sửa 02/11): cân bằng hoặc augment dữ liệu ASR; đo WER theo nhóm | bẫy | "regions (North, Central, South)" | 4 | G40, cũ N5 |
 | D7 | Cùng câu nói, đổi `installed_apps` là đổi đáp án (làm / hỏi / `[]`): augment bằng cách gỡ app khỏi mẫu train | đòn bẩy | "if none of the available apps can handle the request" | 4 | G21 |
 | D8 | Lọc dữ liệu synthetic bằng replay qua ToolEnv train (chỉ giữ mẫu hợp lệ). Phụ thuộc D1b | đòn bẩy | "The environment checks each call against the tool schema, executes it" | 3 | G48 |
 
@@ -134,7 +137,7 @@
 | R9 | Quá giờ hoặc lỗi là 0: watchdog, try/except, vẫn ghi dòng và giữ các call đã chạy | bẫy | "samples that time out or fail to execute score 0" | 9 | G67 |
 | R10 | Ngày phát hành trước 26/10/2026 và license phù hợp là điều kiện bắt buộc, áp cả cho checkpoint fine-tune và bản lượng tử hóa của bên thứ ba | bẫy | "released before 26 October 2026, provided their licences allow it" | 9 | G83 |
 | R11 | Beam search, constrained decoding, N-best + rescoring tất định đều được | mập mờ-tận dụng | "such as greedy decoding or temperature = 0" | 5 | G71 |
-| R12 | Sampling có seed, self-consistency bằng sampling, và **temperature fallback của ASR họ Whisper** đều không tất định | cấm trực tiếp | "use deterministic decoding for ASR and LLM" | 5 | G71, G71b |
+| R12 | Self-consistency bằng sampling không seed và **temperature fallback của ASR họ Whisper**: không tất định, cấm. **Sửa 02/11:** sampling **có seed** chuyển sang mập mờ-lựa chọn (đặc tả chỉ nêu ví dụ "such as greedy decoding or temperature = 0"); mặc định an toàn vẫn là không sampling khi nộp, hỏi BTC (S7) | cấm trực tiếp | "use deterministic decoding for ASR and LLM" | 5 | G71, G71b |
 | R13 | Thành phần viết bằng luật không có tham số, nên đưa phần chuẩn hóa sang luật để dành ngân sách cho ASR và LLM | đòn bẩy | "(ASR, LLM and any other components)" | 1 | G64 |
 | R14 | Inference offline: trọng số và tokenizer nằm trong image; dịch vụ sinh dữ liệu không được dùng lúc inference | cấm trực tiếp | "must run fully offline, with no external APIs or services at inference" | 9 | (mới; bản gộp G bỏ sót) |
 | R15 | Template chỉ là chú thích gợi ý cascade ASR → LLM, không bắt buộc. Speech-LLM đầu-cuối vẫn hợp lệ trong ngân sách tham số: **L0 vẫn mở** | mập mờ-tận dụng | "# Your pipeline: ASR (…) -> LLM -> env.call" | 2 (aL hiểu ngược) | G85, G94 |
@@ -151,6 +154,23 @@
 | S6 | Vòng private: số lần nộp, "chronological order" nghĩa là gì | mập mờ-lựa chọn | "displayed in chronological order" | 2 | G81 |
 | S7 | Email BTC là kênh giải các mập mờ không tự test được | đòn bẩy | "You may email to aichallenge@zalo.me" | 3 | G82 |
 | S8 | Leaderboard 5 lượt/ngày dùng làm A/B cho phần chấm không tái hiện được ở local, mỗi lần chỉ đổi một biến. Điểm public chỉ để tham khảo, dev chính lấy từ train | đòn bẩy | "up to 5 submissions per day"; "for reference only" | 6 | G52, G53 |
+| S10 | **Leaderboard chỉ xếp hạng theo điểm SLM** (model < 6B). Loại model được chọn khi nộp; gắn nhầm "APIs/Others" thì bài không được xếp hạng (đo ngày 02/11: bài 63.21 bị gắn APIs/Others) | bẫy | "Public Leaderboard rankings are based solely on SLM scores." (portal, không phải đặc tả) | — | (mới 02/11) |
+
+### Bổ sung 02/11 (rà bão hòa: Claude web và một bản web thứ hai; câu trích đã đối chiếu bằng script với đặc tả, 22/22 khớp)
+
+| Mã | Mục | Loại | Trích đặc tả | Nguồn |
+|---|---|---|---|---|
+| E18 | Phạm vi cấm đọc `<split>_environment/`: luật nói "solution / agent", và Docker nộp kèm training code, nên có thể áp cả cho khâu huấn luyện. Mặc định: chỉ dùng ToolEnv và `label`; hỏi BTC | mập mờ-lựa chọn | "must not read, copy or parse any file under <split>_environment/ (including state.json)" | 2 |
+| E19 | Dữ liệu app chỉ đọc/ghi qua tool call: không dùng thuộc tính hay hàm nội bộ của `ToolEnv` để lấy dữ liệu (đọc mã nguồn thì được, E15) | cấm trực tiếp | "which the agent can read and change only through tool calls" | 1 |
+| E20 | Tên riêng (liên hệ, bài hát, địa chỉ) có trong dữ liệu env, đọc được qua tool: có thể sửa transcript bằng danh sách thực thể sau khi read | đòn bẩy | "which the agent can read and change only through tool calls" | 1 |
+| R16 | Mốc 26/10/2026 và điều kiện license có thể áp cả cho **public data**, không chỉ model. Mặc định: áp cho cả hai | mập mờ-lựa chọn | "teams may use public data and open-source models released before 26 October 2026, provided their licences allow it" | 2 |
+| R17 | Phần cứng chấm là A30, kiến trúc Ampere (theo hiểu biết ngoài đặc tả: không có FP8 phần cứng). Lượng tử hóa và thời gian phải đo đúng cấu hình này | bẫy | "1 NVIDIA A30 GPU, a 16-core Intel Xeon Gold 6442Y CPU and 64 GB RAM" | 1 |
+| M21 | Hash do BTC replay là cuối cùng: env sinh ID / thời gian khi tạo thực thể thì hash local có thể lệch. A2-H9: replay gold khớp 1545/1545, nhưng chưa thử đổi thứ tự lệnh tạo | bẫy | "if the results differ, the organisers' result is final" | 1 |
+| M22 | Số lần ask, `tool_name` của ask, và có call nào sau ask không. A2-G5 đã đo: ask luôn 1 tham số, luôn là call cuối. Còn mở: `tool_name` là tool write đích hay không | mập mờ-lựa chọn | "Call sys.ask_missing_info to specify the intended tool and missing parameters" | 1 |
+| S9 | `sample_submission.jsonl` của public trông như đáp án thật. Dùng nó để hiệu chỉnh tỉ lệ `[]` có thể rơi vào luật cấm gán nhãn (R3). Mặc định: chỉ dùng làm mẫu định dạng | mập mờ-lựa chọn | "Submission file example (three lines of public_test/sample_submission.jsonl)" | 1 |
+
+**Bác:** đề xuất hạ R3 (pseudo-label bằng model của đội) thành mập mờ. Mệnh đề chính "Labelling public_test or private_test … to train or tune a solution is not allowed" đã cấm; phần trong ngoặc chỉ nêu cách gán nhãn. Theo luật mập mờ đã chốt, như vậy là cấm trực tiếp. **Bác:** "hai trần tham số" (R5 và K8 đã phủ).
+**Còn sót** (người rà tự nêu): khối mã mẫu, JSON ví dụ, lịch nộp private. Sau bổ sung, A1 có **77 mục**, cộng S10 lấy từ portal (78).
 
 ### Kết quả review
 
@@ -282,11 +302,37 @@ Cột "Đổi so với bản 1": **giữ** / **sửa số** / **đảo kết lu�
 | E6 | Đối số làm hỏng call không khớp: sai hoặc thiếu tool 68, fuzzy 44, thời gian 31, khác 27, x-ref 11, enum 8 | — |
 | E7 | 31/162 mẫu lỗi có transcript ASR khớp hoàn toàn, tức lỗi thuần do planner (so sánh 43% với 34% ở bản 1 bị bỏ vì không có ý nghĩa thống kê) | — |
 
+### D2. Lỗi của final v5 B trên 453 mẫu (A2.3 đo lại 02/11; e2e_8621, proxy 62.38; script `a23.py`, cùng bộ khớp theo đặc tả)
+| # | Sự thật | Số liệu |
+|---|---|---|
+| E8 | Nhóm mất điểm lớn nhất là **không call nào khớp**, tiếp theo là **có call khớp nhưng hash sai** | 64 (14,1%) và 50 (11,0%) mẫu; mất 14,1 và 11,0 điểm |
+| E9 | Hash đúng nhưng F1 < 1 (thừa hoặc thiếu call, chủ yếu là read) | 86 mẫu (19,0%); mất 7,8 điểm. Dự đoán đọc nhiều hơn gold ở 49 mẫu, ít hơn ở 25 mẫu |
+| E10 | **Thiếu hỏi:** gold có `ask` mà dự đoán không hỏi; chiều ngược lại ít hơn nhiều | 42 mẫu (9%) so với 11 |
+| E11 | Đòn bẩy A2-H4 (khóa lạ), H5/H6 (định dạng giờ), H7 (write lặp), G5 (ask cuối) **đã về 0** trên bản này: rail hiện có đã xử lý | 0 / 0 / 0 / 0 |
+| E12 | Gold rỗng mà nộp có call; gold có call mà nộp rỗng | 13 / 8 mẫu; mất 2,9 / 1,8 điểm |
+| E13 | Lý do hỏng ở cấp call: sai hoặc thiếu tool áp đảo; sau đó là fuzzy và giá trị "khác" | 114 / 51 / 50 call gold |
+
+Giới hạn: 453 chỉ gồm app quen (fold bỏ ra); public có 46% phần app lạ (plan v5 §1.4). Proxy không phải scorer BTC.
+
+### F. Âm thanh (đo 02/11, #134)
+Nguồn: transcript có sẵn trên Datastore, không chạy job mới. `asr_ft_7244/dev_eval` (PhoWhisper-large fine-tune, beam 5, lượt cuối của dev291, WER 8,80%); `e2e_8665` (ASR 7244 + planner_8664, prompt v3, proxy **64,8**); `e2e_8666` (cùng planner, đọc `audio_text` gốc, proxy **72,3**). Script `a2audio.py`, `tokcount.py` (scratchpad phiên #134). Proxy không phải scorer BTC; dev291 chỉ có app quen.
+
+| # | Sự thật | Số liệu | Quyết định bị ảnh hưởng |
+|---|---|---|---|
+| AU1 | **ASR 7244 làm mất 7,5 điểm proxy trên dev291** (oracle transcript 72,3 → ASR 64,8). Đây là số đo H-e1 còn thiếu | 291 mẫu | L0.1 (cascade hay đầu-cuối), 4a |
+| AU2 | **Phần mất tập trung ở mẫu sai giá trị đối số:** 19 mẫu có giá trị đối số nói ra bị ASR chép sai mất 40,5 điểm (81,6 → 41,1), đóng góp 2,6/7,5 điểm. 37 mẫu `entity_error` mất 26,7 điểm, đóng góp 3,4. 89 mẫu WER = 0 (sau chuẩn hóa) không mất điểm (oracle 73,3, ASR 75,0; khác nhau ở dấu câu, cách viết số) | 19 / 37 / 89 mẫu | 4a (biasing theo danh bạ, catalog), 12 (neo đối số) |
+| AU3 | **Token đối số bị sai nhiều hơn token còn lại:** lỗi 9,9% (31/312) so với 7,9% (495/6235). Token đối số là các token của giá trị gold xuất hiện nguyên văn trong `audio_text`, căn hàng từ | 312 / 6235 token | 4a |
+| AU4 | **Lỗi theo loại giá trị** (120 giá trị nói nguyên văn): nội dung, tiêu đề tự do **38%** (15/39); tên riêng khác, truy vấn, loại **20%** (5/25); tên người 2,4% (1/41); địa điểm, phòng 0% (0/15); số điện thoại 0/6, số tiền, số lượng 0/22 (so sau khi đổi chữ số nói ra) | xem `a2audio.json` | Lỗi nặng nhất ở trường fuzzy (nội dung) và tên riêng (sách, podcast, kênh), không ở số |
+| AU5 | **Chỉ 120/759 giá trị đối số gold (16%) xuất hiện nguyên văn trong lời nói**; phần còn lại là ID, enum, giờ, số đã chuẩn hóa hoặc nội dung viết lại. Khớp với G2, G6 | 120 / 759 | phép đo AU3, AU4 chỉ phủ phần nói nguyên văn |
+| AU6 | **Prompt v3 thật** (tokenizer Qwen3.5-4B rev 851bf6e, chat template + tools, `enable_thinking`): bước đầu p50 4.868, p95 7.495, max 8.920 token (train 1545); bước cuối (thêm call và kết quả gold) p50 5.233, p95 8.010, **max 9.718**. Tools chiếm khoảng 77% (JSON tools p50 3.747; 32 tool/mẫu). Không mẫu nào vượt 16.384 kể cả dự phòng 448 token sinh; 59 mẫu vượt 8.192 | 1545 mẫu | còn khoảng 6.200 token trống cho few-shot hoặc lịch sử dài (4b); cắt tool chỉ cần khi thêm ngữ cảnh lớn |
+
+Giới hạn: chỉ lượt cuối (lượt lịch sử không có gold). Đặc trưng người nói (giọng vùng, tốc độ) chưa đo. Bước cuối ở AU6 dùng kết quả gold làm proxy độ dài.
+
 ### E. Meta (không phải A2)
 - Bài nộp public: 0 call bị từ chối (đã kiểm chứng dương); hash chạy lại khớp hash đã nộp, nhưng đó chỉ là tự nhất quán.
 - **Sửa suy luận cũ**: proxy dev291 (57.86) cao hơn điểm thật (49.22) nghĩa là **proxy lạc quan**, đúng với giả thuyết dev chỉ có tool đã thấy. Cần dev giữ lại theo app.
 - 6% gold rỗng ở public: chỉ là suy đoán từ leaderboard, không dùng cho quyết định.
-- Cần HPC (việc của đội): ASR trên audio train (lỗi ở token đối số), chạy oracle transcript (H-e1), đặc trưng người nói, đếm token thật.
+- Cần HPC (việc của đội): ~~ASR trên audio train (lỗi ở token đối số), chạy oracle transcript (H-e1), đếm token thật~~ đã đo 02/11 (mục F); còn đặc trưng người nói.
 
 ### Các mục bị bỏ hoặc gộp so với bản 1
 - Bỏ: F10 (mẫu số sai, thay bằng H2/H7), F22 (suy luận sai, thay bằng G1), F24 (giả thuyết rỗng sai; chưa đo lại được ca mơ hồ), F26 (regex đa nghĩa, không baseline), F14 (chuyển sang meta).
@@ -404,14 +450,386 @@ Mã: A1 dùng mã gốc (`A1-final.md`); A2 dùng tiền tố `A2-` (`A2-v2.md`;
 - **Trục ít đòn bẩy từ A:** trục 9 (ensemble), chỉ R11; trục 2 (model nền) chủ yếu là ràng buộc. Nghĩa là quyết định ở hai trục này phải dựa vào bằng chứng của B (tài liệu, thí nghiệm), không dựa vào đặc tả hay dữ liệu.
 - **Trục nhiều đòn bẩy nhất:** 6 (điều phối), 12 (điền đối số), 11 (chính sách hành vi), 7 (kiểm trước khi gọi). Cả bốn đều chạm hash hoặc M trực tiếp, và khớp với nhóm mất điểm lớn nhất ở dev291 ("hash sai dù có call khớp" 21%).
 - **Đúng:** mỗi liên kết lấy từ cột "quyết định bị ảnh hưởng" của chính mục A; không thêm suy luận mới.
-- **Giới hạn:** chưa nối tới phương pháp cụ thể (L2/L3) vì phần đó chưa dựng.
+- **Giới hạn:** bảng trên nối ở mức trục. Nối xuống họ (L2) nằm ở mục 7, xuống phương pháp (L3) nằm ở mục 8 và `decision-map-l3.md`.
 
-## 7. Việc còn mở
+## 7. B: L2 họ phương pháp (bản 3, đã duyệt 29/10, giữ 7.11)
+
+Phạm vi: trục 6, 7, 11, 12 và chiều L0.1, L0.2, L0.5 (ưu tiên đã duyệt). Quy trình 4 bước:
+1. phiên đề xuất 60 họ;
+2. 6 bản làm mù: Gemini Flash, Claude 4.6, Muse, Gemini Deep Research, Gemini Task (2 bản);
+3. gộp;
+4. 6 người kiểm chéo: Gemini Flash, Claude 4.6, DeepSeek, Muse, Gemini Deep Research, Gemini Task. Bản Gemini Task kiểm một bản mà nó tự dựng lại, nên chỉ nhận những ý có người khác cùng nêu.
+
+Cột "Mã A" là chỗ nối A → L2. Mã còn trống (6.12, 7.10, 11.3, 11.4, 11.13, 11.14, 12.13) là mã đã chuyển đi hoặc bỏ; không đánh số lại để truy ngược được.
+
+
+Cột "Chạm" dùng tên số hạng theo tiêu chí đã chốt: hash, M (số call khớp), U (số call thừa), |G| (số call gold), quá giờ/lỗi, tie-break; thêm "gold rỗng" cho mẫu có gold `[]`. Cột "Nguồn" đếm trên 7 bản (C + 6 bản mù); `*` = mục ở phần "Thiếu trong khung"; `+r…` = do người kiểm thêm, không tính vào số nguồn.
+
+#### Trục 6: Điều phối với Env (16 họ)
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 6.1 | Read bắt buộc trước write có `x-ref` (đồ thị read → write dựng từ catalog) | hash, M | E7, E8, A2-G2, A2-G4 | có | 7 |
+| 6.2 | Read có điều kiện, kể cả khác app, để rẽ nhánh | M, U, hash | M5, E11, A2-G1, A2-H2 | có | 6: C, GD, GK, GT, aF, aS |
+| 6.3 | Đọc tối thiểu; cache read; gọi trước các read không tác dụng phụ; lập lịch theo chi phí | U, tie-break | M12, M13, A2-G1, A2-H2 | có (read vẫn phải nộp, E6) | 6: C, GD, GK, GT, Mu, aF |
+| 6.4 | Khử trùng write theo loại tác dụng phụ (gồm phân loại tool tạo mới / đặt trạng thái) | hash, U | M12, A2-H7 | có | 7 |
+| 6.5 | Giữ thứ tự write cùng tool; sắp xếp tô-pô | hash | M3, A2-H8 | có | 7 |
+| 6.6 | Mở rộng theo tập: mỗi đối tượng một call; biến thể: phép hiệu tập | M, \|G\|, hash | E10, A2-G1 | có | 4: C, GD, GK, GT |
+| 6.7 | Bỏ write vô tác dụng khi đối tượng đã ở trạng thái đích | U, hash | E11, M14, A2-H7 | có; phụ thuộc phép thử E11 | 4: C, GD, GK, GT |
+| 6.8 | `ok:false`: sửa đối số rồi gọi lại theo ngưỡng kỳ vọng; biến thể: gọi tool thay thế | hash, U | M15, M13, E6, A2-H1 | có (call lỗi vẫn nộp, E6) | 7 |
+| 6.9 | Read hợp lệ nhưng rỗng / nhiều bản ghi | hash, M | M16, E10 | có | 3: C, Mu*, GT* |
+| 6.10 | Trần số bước và token tĩnh | quá giờ, tie-break | R7, R9, A2-G3, A2-I1 | có; dừng theo đồng hồ thật thì không tất định (R7) | 4: C, GD, GK, Mu |
+| 6.11a | Theo dõi trạng thái Env trong mẫu | hash, U | E2, A2-H7 | có (chỉ trong bộ nhớ, không reset) | 3: C, Mu, aS* |
+| 6.11b | Dựng lại trạng thái từ lịch sử đã áp, trước lượt cuối | hash, U | E4, A2-G2, A2-H7 | có | 1: GD* |
+| 6.13 | Chọn đúng tool chuẩn khi nhiều tool cho cùng hiệu ứng | M | M14, A2-G10 | có | 1: GT |
+| 6.14 | Call bù khi chuỗi write lỗi giữa chừng | hash | E2, E6, A2-H7 | có, nếu chỉ dùng call mới; không áp được cho tool tạo mới | 2: aF, GK* |
+| 6.15 | Gọi theo lô các call độc lập trong một lượt, không chờ LLM | quá giờ, tie-break | E1, M9, A2-G3, A2-I1 | có | 2: C, Mu (+rD, rF, rDR) |
+| 6.16 | Phân rã câu nhiều ý thành nhánh độc lập | hash, M, \|G\| | M16, M17, A2-G5 | có | 1: C (+rDR) |
+
+#### Trục 7: Kiểm trước khi gọi Env (12 họ)
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 7.1 | `validate` của SDK trước mỗi call | U | M2, E17, A2-H2, A2-H3 | có; SDK ở test có thể khác (E5) | 7 |
+| 7.2 | Kiểm JSON Schema phía client (không chạm env) | U | E16, R13, A2-H3 | có | 2: Mu, aF |
+| 7.3 | Cấm khóa ngoài schema | hash | A2-H3, A2-H4 | có | 7 |
+| 7.4 | ID `x-ref` thuộc tập ID đã thấy | U, M | E7, E17, A2-H3, A2-G2 | có | 7 |
+| 7.5 | `x-one-of` và phụ thuộc chéo giữa các trường | U | E9, A2-H3, A2-G8 | có | 7 |
+| 7.6 | Định dạng (giờ, đơn vị) bằng regex; biên số và độ dài | hash, M | M19, A2-H5, A2-H6 | có; chưa đo `validate` có bắt biên không | 5: C, GD, GK, GT, aS |
+| 7.7 | Đối chiếu giá trị với nguồn văn bản (chặn giá trị bịa) | M, hash | M18, M19, E12, A2-G6, A2-G7 | có | 4: GD, GK, GT, Mu |
+| 7.8 | Verifier bằng model (một lượt LLM thứ hai) | M, U | E6 | có, nếu trong ngân sách R5 và giải mã greedy (R11) | 2: C, Mu |
+| 7.9 | Đối chiếu giá trị với audio / âm vị | M | D5, A2-E6 | có, nếu trong ngân sách R5 | 2: C, GD |
+| 7.11 | Tên tool thuộc `installed_apps` | U | E3, M2 | có | 1: C. **Còn mở** |
+| 7.12 | Nhất quán giữa các call, giữa các tham số; tiền điều kiện trên trạng thái đã đọc | hash, M | M1, M19, A2-H7 | có | 1: Mu* (+rM, rDR) |
+| 7.13 | Nhầm chữ ký giữa các tool cùng app | M, hash | M14 | có | 0 (+rDR) |
+
+#### Trục 11: Chính sách hành vi (13 họ)
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 11.1 | Cổng `[]` theo đặc trưng `installed_apps` + có lịch sử hay không | gold rỗng, U | M6, M17, A2-G11, A2-G12 | có | 7 |
+| 11.2 | Ngoài phạm vi theo khoảng cách nhúng / điểm truy hồi | gold rỗng | M6, D4 | có, nếu bộ nhúng trong ngân sách R5 | 2: C, GD |
+| 11.5 | Quyết định theo kỳ vọng điểm (MBR) | gold rỗng, M, U | M6, M7, M13 | có, chỉ với ứng viên tất định (R12) | 5: C, GD, GK, GT, Mu |
+| 11.6 | Hiệu chỉnh độ tin cậy và ngưỡng; biến thể: ngưỡng riêng cho `[]` / ask, ngưỡng cho từng call, tín hiệu ngập ngừng | gold rỗng, U | M6, M13, A2-G11 | có (biến đổi tất định) | 6: C, GD, GK, Mu, aF, aS |
+| 11.7 | Chọn tham số để hỏi theo thứ tự schema; biến thể: yêu cầu nhiều ý | M | M8, A2-G5 | có | 7 |
+| 11.8 | Làm phần đủ thông tin trước, hỏi sau | hash, M | M16, A2-G5 | có | 7 |
+| 11.9 | Tra trước khi hỏi | M, U | M16, E12, A2-G2 | có | 4: C, GK, Mu, aF |
+| 11.10 | Hỏi khi thực thể mơ hồ | M, hash | E10, M16 | có | 3: C, Mu, GD |
+| 11.11 | Chuyển write bị chặn sang `ask` | hash, U | M16, A2-H3 | có | 2: C, GD |
+| 11.12 | Giảm thiên lệch "không từ chối" do decode ràng buộc | gold rỗng | M6, E16 | có | 1: GK |
+| 11.15 | LLM tự nhận biết có cần tool hay không | gold rỗng, U | M6, M17 | có | 0 (+rD) |
+| 11.16 | Bất định theo từng tham số + EVPI để chọn ask / `[]` / làm | M, gold rỗng | M6, M8, M16, A2-G5 | có, tất định | 2: GT, GK (+rF, rDR) |
+| 11.17 | Câu nhiều ý có một vế ngoài phạm vi: làm vế trong phạm vi hay trả `[]` | gold rỗng, hash | M17, M6 | có; phụ thuộc phép thử M17 | 0 (+rDR) |
+
+#### Trục 12: Điền và neo đối số (17 họ)
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 12.1 | ID từ kết quả read | hash, M | E7, E8, A2-G2 | có | 7 |
+| 12.2 | ID từ lịch sử trợ lý | hash, M | E4, A2-G2 | có | 6: C, GD, GK, GT, Mu, aS |
+| 12.3 | Liên kết thực thể: tên nói → bản ghi (chuỗi / âm vị / embedding; không phân biệt dấu thanh) | M, hash | D5, E10, A2-E6 | có | 6: C, GD, GK, GT, Mu, aF |
+| 12.4 | Truy hồi thực thể từ audio | M | D5, A2-G6 | có, nếu trong ngân sách R5 | 3: C, GD, Mu |
+| 12.5 | Fuzzy: chép span từ nhiều nguồn | M | M4, M10, A2-G6 | có | 7 |
+| 12.6 | Fuzzy: rút gọn, cắt hư từ ở biên span | M | M10, M11 | có | 1: C (+rD, rF, rDR) |
+| 12.7 | Thời gian bằng luật, neo `current_time`, đúng hai định dạng | hash, M | M19, A2-H5, A2-H6 | có | 7 |
+| 12.8 | Chuẩn hóa thời gian / số bằng model | hash, M | M19, A2-H6 | có, nếu greedy và trong ngân sách | 2: aS, GD |
+| 12.9 | ITN số, tiền bằng luật/WFST; quy đổi đơn vị | M | M19, R13 | có | 6: C, GD, GK, GT, Mu, aF |
+| 12.10 | Điền từ ngữ cảnh / hồ sơ; khóa không phụ thuộc tên | M | E12, A2-G6 | có | 6: C, GD, GK, GT, Mu, aS |
+| 12.11 | Chỉ điền tham số tùy chọn khi được nhắc | M, hash | M18, A2-G7 | có | 7 |
+| 12.12 | `x-one-of`: chọn nhóm ID khi có sẵn | M | E9, A2-G8 | có | 7 |
+| 12.14 | Đồng tham chiếu nhiều lượt | M | E4 | có | 2: C, GK |
+| 12.15 | Sửa lỗi ASR ở mức giá trị (N-best) | M | D5, A2-E6 | có | 1: C |
+| 12.16 | Tính giá trị bằng code: model sinh biểu thức hoặc DSL, engine tất định tính (gồm thời gian hai pha) | hash, M | R13, M19, A2-H6 | có | 3: C, GT, GK* |
+| 12.17 | Chọn nguồn khi các nguồn mâu thuẫn | M | M19, A2-G6 | có | 2: Mu*, aF* |
+| 12.18 | Người nói tự sửa trong câu | M, hash | D3, M19 | có | 1: GD* |
+
+#### L0.1 Âm thanh đi qua dạng gì
+| Lựa chọn | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| a. 1-best | Giải mã tất định greedy/beam, tắt temperature fallback · transcript kèm điểm tin cậy mức từ | M, quá giờ | R12, R15, D5, A2-E7 | có (R12: fallback bị cấm) | 7 |
+| b. N-best/lattice | N-best vào LLM · sửa lỗi sinh (GER) · LLM sửa 1-best · confusion network | M, hash | D5, R11, A2-E6 | có (beam tất định) | 7 |
+| c. Âm vị | ASR hai giai đoạn lấy âm vị làm trung tâm | M | D5, D6 | có, nếu trong ngân sách R5 | 7 (aS*) |
+| d. Nhúng liên tục | Một encoder + adapter · nhiều encoder | M, quá giờ | R5, R10, R15, A2-I1 | có, nếu tổng < 6B, license và ngày hợp lệ | 7 |
+| e. Token rời rạc | Đơn vị SSL / RVQ / codec | M, quá giờ | R4, R5 | có, nếu trong ngân sách | 7 (aS*) |
+| f. Lai | Hai luồng một lượt · hai lượt | M | R5, D5, A2-E7 | có, nếu tái dùng encoder | 6 |
+| g. Khung ngữ nghĩa | SLU đầu-cuối intent/slot | M | D4, A2-I3 | có; rủi ro với tool lạ | 6 |
+| h. Lịch sử | ASR mọi lượt · bất đối xứng (văn bản/trạng thái cho lượt cũ, audio cho lượt cuối) · chọn lượt cần ASR theo hành vi hội thoại | quá giờ, M | E13, A2-I1, A2-I2, A2-I6, A2-G2 | có | 7 |
+
+Chuyển sang 4a: contextual biasing, TCPGen, gán nhãn ngôn ngữ mức khung, VAD / cắt đoạn. Chuyển sang 8: chạy theo lô, chạy ASR song song với bước sinh.
+
+#### L0.2 Sinh hành động theo thời gian
+| Lựa chọn | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| a. Một lần cả chuỗi | Sinh cả danh sách trong một lần decode | tie-break, quá giờ; thiếu ID khi cần read | E1, A2-G2, A2-G3 | có | 7 |
+| b. ReAct | Không suy nghĩ / suy nghĩ ngắn · tự phản tư | hash, M, quá giờ | E1, M20, R9 | có | 7 |
+| c. DAG biến giữ chỗ | Kiểu ReWOO · kiểu LLMCompiler (ứng viên L3: Chain-of-Abstraction) | quá giờ, tie-break, hash | E1, E8, A2-G3 | có | 7 |
+| d. DAG theo chặng | Lập lại kế hoạch khi có ngoại lệ · gom read rồi lập lại write/ask | hash, M, \|G\| | E1, M15, M16, A2-G5 | có | 6 |
+| e. Code làm hành động | CodeAct / PAL | hash, M | E6, E10 | có; mọi call do code sinh ra đều phải nộp (E6) | 6 |
+| f. Planner + executor | Hai model · chung model nền + 2 LoRA | hash, M | R5 | có, nếu tổng < 6B và LLM < 5B | 6 |
+| g. Mô phỏng nội bộ | World model / rollout chỉ trong model | hash, U | E2 | có (không đụng env) | 7 |
+
+#### L0.5 Tri thức về tool nằm ở đâu
+| Lựa chọn | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| a. Trong trọng số | Token chức năng · SFT ghi nhớ chữ ký hàm | M | D4, A2-I3 | có; nhãn "tool lạ: rủi ro cao" | 7 |
+| b. Trong prompt | Schema đầy đủ (7) · schema rút gọn (C, Mu) · chữ ký hàm kiểu Python/TS (C, GT, GK*) · làm giàu mô tả schema bằng ràng buộc suy ra từ catalog (+rDR) | M, hash, quá giờ | E3, E16, R4, A2-I5 | có (trong 16K, R4) | 7 |
+| c. Lai | Embedding tool + nạp schema khi cần · khởi tạo embedding từ mô tả | M | D4, R4, A2-I3 | có | 5 |
+
+Chuyển sang trục 3: huấn luyện ép đọc schema (che tên hàm, xáo thứ tự).
+
+#### Những mục chuyển sang trục khác (để không mất)
+| Sang | Mục |
+|---|---|
+| Trục 1 | Dữ liệu âm (gỡ app → `[]`, ẩn tham số → ask) |
+| Trục 3 | Huấn luyện ép đọc schema |
+| Trục 4a | Contextual biasing, TCPGen, gán nhãn ngôn ngữ mức khung, VAD / cắt đoạn |
+| Trục 4b | Tool RAG, ví dụ phủ định trong prompt |
+| Trục 5 | Decode ràng buộc và ràng buộc giá trị khi decode |
+| Trục 8 | Chạy theo lô, chạy ASR song song với bước sinh |
+| L0.4 | Bộ phân loại hành vi riêng, phần "quyết định trong cùng lần sinh" |
+
+## 7b. B: L2 các phần còn lại (bản 2, đã duyệt 02/11)
+
+Phạm vi: trục 1, 2, 3, 4a, 4b, 5, 8, 9 và L0.3, L0.4. Quy trình 4 bước:
+1. phiên đề xuất;
+2. làm mù: Claude 4.6, DeepSeek, Gemini Flash, Muse;
+3. gộp;
+4. kiểm chéo: Muse, DeepSeek.
+
+Nhật ký nhận/bác nằm trong hồ sơ quy trình (`L2b-v2.md`). Cột "Nguồn" đếm trên 5 bản (C + 4 bản mù); `+rM`/`+rD` là họ do người kiểm thêm. Mã còn trống là mã đã gộp hoặc chuyển.
+
+
+#### Trục 1: Dữ liệu
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 1.1 | Tổng hợp call có kiểm chứng nhiều tầng; tổng hợp từ dưới lên theo schema và trạng thái Env | M, hash | D8, D1b, R1, A2-H9 | có (teacher API chỉ khi phát triển, R1) | 5 |
+| 1.2 | Sinh dữ liệu cho tool lạ từ catalog public / chỉ từ schema | M, \|G\| | R2, D4, A2-I3 | có (không gán nhãn test, R3) | 4: C, aS, D, aF |
+| 1.3 | Dữ liệu âm: gỡ app → `[]` (5 nguồn); che required → ask (2: C, D) | gold rỗng, M | D7, M6, M8, A2-G12 | có | 5 |
+| 1.4 | TTS đa giọng, ba miền, trộn nhiễu và ý định nền (gồm 4a.8 cũ) | M | D3, D6 | có (TTS chỉ khi phát triển) | 5 |
+| 1.5 | Lời nói tự nhiên: chen tiếng Anh, tự sửa, back-translation | M | D5, D3 | có | 4: C, D, aF, Mu |
+| 1.6 | Lọc synthetic bằng replay qua ToolEnv train | hash, M | D8, D1b, A2-H9 | có | 5 |
+| 1.7 | Cân bằng dữ liệu theo chữ ký cấu trúc gold | M | A2-G10 | có | 2: C, D |
+| 1.8 | Quỹ đạo đa bước có observation thật / neo vào thực thể Env (biến thể: graph translation + mDPO, +rD) | hash, M | E1, E7, A2-G1, A2-G3 | có | 2: D, aF |
+| 1.9 | Hard-negative mining từ lỗi dev; curriculum theo độ khó | M, hash | A2-E1, A2-E6 | có | 2: D, Mu |
+| 1.10 | Sinh dữ liệu bằng teacher API (xem 3.8 cho chưng cất trọng số) | M | R1, D1 | có (chỉ khi phát triển) | 3: aS, D, Mu |
+| 1.11 | Audio công khai ngoài tập test | M | R3 | có | 1: C |
+| 1.12 | Đa dạng hóa khuôn câu nói | M | A2-G9 | có | 1: Mu |
+| 1.13 | Mẫu hỏi thiếu cho nhóm `x-one-of` (tham số hỏi không thuộc required) | M | A2-G5, M8 | có | 0 (+rM) |
+| 1.14 | Dữ liệu đối kháng gần-đúng cho cổng `[]` | gold rỗng | M6, M17 | có | 0 (+rM) |
+
+#### Trục 2: Model nền / kiến trúc
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 2.1 | ASR encoder-decoder tiếng Việt / đa ngữ (họ Whisper, PhoWhisper) | M, quá giờ | D5, R5, R10, R12 | có, nếu tắt temperature fallback (R12) | 5 |
+| 2.2 | ASR CTC / transducer (ChunkFormer, Zipformer) | M, quá giờ | R5, R10 | có, nếu license phù hợp | 2: C, Mu (+rD) |
+| 2.3 | LLM nhỏ đa dụng (≤ 4B) | M, hash | R5, R4, R10 | có (LLM < 5B) | 5 |
+| 2.4 | LLM có sẵn template tool-call / chuyên function-calling | M | E16, D4, R10 | có, nếu license phù hợp | 3: C, D, Mu |
+| 2.5 | Audio-LLM đầu-cuối ≤ 6B | M, quá giờ | R5, R8, R15 | chưa rõ (sát trần; license) | 5 |
+| 2.6 | Encoder đông lạnh + projector (kiểu Ultravox) | M | R5, R15 | có | 2: D, Mu |
+| 2.7 | MoE thưa trong ngân sách | M | R5 | chưa rõ (cách đếm tham số MoE, R5) | 1: D |
+| 2.8 | Tokenizer / backbone đa ngữ hoặc tiếng Việt; tiếp tục pretrain tiếng Việt (+rM) | M | D5 | có | 2: C, D |
+| 2.10 | ASR siêu nhẹ ngoài họ Whisper (Moonshine) | quá giờ | R5, R10 | chưa rõ (hỗ trợ tiếng Việt) | 1: Mu (+rD) |
+| — | **Ràng buộc** (không phải họ): ngân sách tổng < 6B, LLM < 5B; mọi mô-đun có trọng số đều tính vào (2.9 cũ) | | R5 | | |
+
+#### Trục 3: Huấn luyện
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 3.1 | Đông lạnh, chỉ prompt / few-shot | M | R5, D4, A2-G10 | có | 4: aS, D, aF, C |
+| 3.2a | SFT đầy đủ trên gold train | M, hash | D1, A2-H9 | có | 2: D, C |
+| 3.2b | LoRA / QLoRA | M, hash | D1, R5 | có | 5 |
+| 3.3 | SFT có mặt nạ theo lượt / trace đa lượt có observation | M | D1, E1, A2-G3 | có | 2: aF, Mu |
+| 3.4 | RL trong sandbox, thưởng = bộ chấm chính thức (GRPO, thưởng nhị phân kiểu Tool-N1) | hash, M, U | D1b, M1, M7, A2-H9 | có (RL chỉ trên train) | 5 |
+| 3.5 | Thiết kế thưởng: theo bước; F1 mềm; tổng hợp hash + call thừa + x-ref; thưởng read trước write; reward model theo bước (PRM, +rD) | hash, M, U | M1, M12, M13, E7, A2-G2 | có | 1: D |
+| 3.6 | DPO / tối ưu sở thích trên cặp call chain | M | D1, M13 | có | 4: C, aS, D, Mu |
+| 3.7 | Rejection-sampling fine-tuning / STaR | M, hash | D1b, A2-H9 | có (sampling chỉ khi huấn luyện; inference vẫn tất định) | 2: D, aF |
+| 3.8 | Chưng cất trọng số teacher → student (gồm teacher = ensemble, 9.6 cũ) | M | R1, D1 | có | 4: C, D, aS, Mu |
+| 3.9 | Curriculum theo tier / độ sâu phụ thuộc; guide-assisted starts | M | A2-G3, A2-G10 | có | 2: D, Mu |
+| 3.10 | Multi-task ASR + planner; huấn luyện trên đầu ra ASR nhiễu | M | D5, A2-E7 | có | 3: C, D, Mu |
+| 3.11 | Đông lạnh encoder, huấn luyện projector + LoRA | M | R5, R15 | có | 3: C, D, Mu |
+| 3.12 | Ép đọc schema: che tên hàm, xáo thứ tự | M (tool lạ) | D4, A2-I3 | có | 1: C |
+| 3.13 | Tự tiến hóa dữ liệu tool mới | M (tool lạ) | D4, R2, A2-I3 | có | 1: D |
+| 3.14 | Fine-tune ASR trên audio train | M | D1, D5, D6 | có | 2: C, Mu |
+| 3.15 | RLAIF (thưởng từ model chấm) | M | R1 | có (model chấm chỉ dùng khi huấn luyện) | 0 (+rM) |
+
+#### Trục 4a: Tiền xử lý audio / ASR
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 4a.1 | VAD cắt im lặng / cắt đoạn + ghép đoạn (Cut & Merge) | quá giờ | A2-I1, R6a, R9 | có | 5 |
+| 4a.2 | Contextual biasing / hotword từ catalog và hồ sơ (decode-time, TCPGen) | M | D5, E12, E8, A2-E6 | có | 5 |
+| 4a.3 | Chặn ảo giác ASR trên đoạn không lời (VAD, ngưỡng xác suất / entropy) | M, U | R12, A2-E7 | có | 5 |
+| 4a.4a | Khử nhiễu (có hệ số pha trộn α) | M | A2-I1 | có, nếu trong ngân sách R5 | 4: aS, D, aF, Mu |
+| 4a.4b | Tách / chọn người nói chính (cả khi không có mẫu giọng, +rM) | M | A2-I1 | có, nếu trong ngân sách R5 | 3: C, D, aF |
+| 4a.6 | Cắt / rút gọn lịch sử audio cũ; ASR bất đối xứng theo lượt | quá giờ, M | E13, A2-I1, A2-I2 | có | 5 |
+| 4a.7 | Gán nhãn ngôn ngữ mức khung | M | D5 | có | 1: C |
+| 4a.9 | Chuẩn hóa âm lượng / AGC | M | — | có | 0 (+rM) |
+| 4a.10 | Từ điển phát âm cho từ tiếng Anh đọc theo giọng Việt (G2P) | M | D5 | có | 0 (+rM) |
+| 4a.11 | Chọn định dạng đầu ra ASR: thô / đã ITN / có trường cấu trúc | M, hash | M19 | có | 0 (+rM) |
+| — | 4a.5 cũ → gộp vào 8.7. 4a.8 cũ → gộp vào 1.4 | | | | |
+
+#### Trục 4b: Dựng ngữ cảnh văn bản
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 4b.1 | Lọc cứng tool theo `installed_apps` (**còn mở**: có thể hiển nhiên do E3) | U, gold rỗng | E3 | có | 5 |
+| 4b.2a | Truy hồi tool top-k bằng embedding; truy hồi bằng cách sinh tên tool (+rM) | M, U | E3, R4, A2-I3 | có | 5 |
+| 4b.2b | Truy hồi phân cấp app → tool → schema | M, U | E3, D4 | có | 2: D, Mu |
+| 4b.2c | Truy hồi tool động theo phụ thuộc + hard masking (DTDR) | M, U | E3, E8, A2-G2 | có | 3: aF, Mu (+rD), D |
+| 4b.3 | Nén schema; nạp schema theo nhu cầu; alias tiếng Việt; rút gọn schema bằng model (+rM) | M | R4, E16, D5 | có | 3: C, D, Mu |
+| 4b.4 | Biểu diễn / nén lịch sử: thành call + kết quả, trạng thái có cấu trúc, tóm tắt nhiều mức | M, hash | E4, R4, A2-G2 | có | 5 |
+| 4b.5 | Few-shot động theo chữ ký cấu trúc gold (5 nguồn); ví dụ phủ định (C, chuyển từ 11.4) | M, gold rỗng | A2-G10, M6 | có | 5 |
+| 4b.6 | Ngân sách token: phân bổ cứng / động; thứ tự vị trí catalog và lịch sử | quá giờ, M | R4 | có | 5 |
+| 4b.7 | Đưa ngữ cảnh người dùng vào prompt | M | E12, M19 | có | 1: C |
+
+#### Trục 5: Tính toán lúc inference
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 5.1 | Decode ràng buộc theo JSON Schema; đóng vocabulary tên tool; ép thứ tự khóa | hash, U | E16, A2-H4, E3 | có (R11) | 5 |
+| 5.2 | Grammar động sinh từ catalog theo từng mẫu (lai cú pháp + ngữ nghĩa, +rM) | hash, U | E16, E9, A2-H6 | có | 4: C, aS, D, Mu |
+| 5.3 | Ràng buộc giá trị bằng regex / FSM (giờ, số) và trie cho ID `x-ref` | hash, M | M19, E7, A2-H5, A2-H6 | có | 3: D, aF, Mu |
+| 5.4 | Định dạng đầu ra: JSON / tag / token gốc của model (Hermes) | M | E16, M20 | có | 3: C, D, Mu |
+| 5.5 | Suy luận ngắn trước khi gọi / CoT ngắn có kiểm soát | M, quá giờ | M20, R9 | có | 5 |
+| 5.6 | Beam / N-best tất định + rerank | M | R11, M13 | có (chỉ beam, R11/R12) | 5 |
+| 5.8 | Verifier tất định chấm từng ứng viên; rerank bằng mô phỏng khô nội bộ (9.4 cũ) | M, hash | M13, M14, E2 | có | 2: D, aF |
+| 5.9 | Dừng sớm khi đủ call | U, quá giờ | M20, R9 | có | 2: D, Mu |
+| 5.11 | Điền giá trị vào khung JSON cố định (JSONformer) | hash, U | E16, A2-H4 | có | 1: Mu |
+| 5.12 | Tự sửa lỗi tất định theo vòng lặp (trong model, trước khi gọi env) | M, U | R11, E6 | có | 1: Mu |
+| — | 5.7 cũ → gộp vào 9.1. 5.10 cũ và "suy luận đan xen audio–văn bản" → L0.1 | | | | |
+
+#### Trục 8: Hiệu năng / nén
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 8.1 | Lượng tử hóa trọng số LLM (INT4/INT8, AWQ/GPTQ, FP8) | quá giờ | R5, R6a, R7 | có (không giảm số tham số, R5; phải tất định, R7) | 5 |
+| 8.2 | Lượng tử hóa KV cache | quá giờ | R6a, R4 | có | 1: D |
+| 8.3 | Cache tiền tố KV cho catalog (RadixAttention) | quá giờ, tie-break | R6a, R9, M9 | có | 4: aS, D, aF, C |
+| 8.4 | Speculative decoding bảo toàn greedy (draft model / prompt lookup) | quá giờ, tie-break | R11, R6a | có, nếu draft model trong ngân sách R5 | 5 |
+| 8.5a | Serving: PagedAttention, continuous batching, chunked prefill (+rD) | quá giờ | R6a, R6b | có | 3: C, D, Mu |
+| 8.5b | Kernel: FlashAttention, biên dịch đồ thị (torch.compile, +rM) | quá giờ | R6a, R7 | có, nếu không đổi kết quả | 1: D |
+| 8.5c | Runtime CPU: ONNX / OpenVINO | quá giờ | R6a | có | 1: D |
+| 8.6 | ASR nhẹ: chưng cất (distil), runtime lượng tử hóa (faster-whisper / CTranslate2) | quá giờ, M | A2-I1, R6a | có | 4: C, D, Mu, aF |
+| 8.7 | Chạy ASR các lượt theo lô / song song (gồm 4a.5 cũ) | quá giờ | A2-I1, R6b | có | 5 |
+| 8.8 | Nén prompt | quá giờ, M | R4, R6a | có | 1: D |
+| 8.9a | Ngân sách tĩnh theo bước / token; nộp kết quả từng phần | quá giờ/lỗi, tie-break | R9, M9 | có | 4 |
+| 8.9b | Watchdog theo đồng hồ thật | quá giờ/lỗi | R7, R9 | chưa rõ: chỉ dùng làm lưới an toàn; rẽ nhánh theo đồng hồ thì vướng R7 | 4 |
+| 8.10 | Chạy ASR song song với bước sinh đầu | quá giờ | A2-I1 | có | 1: C |
+| 8.11 | Batch song song nhiều mẫu trên 1 GPU | quá giờ | R6b, R7 | có, nếu batch không làm lệch kết quả (R7) | 1: Mu |
+| 8.12 | Early exit / bỏ bớt tầng tất định | quá giờ | R11 | có | 0 (+rM) |
+
+#### Trục 9: Ensemble / merge
+| Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
+|---|---|---|---|---|---|
+| 9.1 | Ensemble đầu ra: bỏ phiếu / rerank tất định nhiều model hoặc nhiều prompt greedy, ở mức call (gồm 5.7, 9.2 cũ) | M, U | R11, R12, M12 | có (tổng tham số < 6B; sampling cấm) | 5 |
+| 9.3 | Hợp nhất trọng số: model soup, SWA / EMA, task arithmetic, TIES / DARE, SLERP, merge LoRA | M | R5, R11 | có (một model sau merge) | 4: aS, D, aF, Mu |
+| 9.5 | ROVER cho ASR; ensemble ASR + LLM sửa lỗi | M | R11, D5 | có, nếu tổng < 6B | 1: D |
+| 9.7 | Cascade fallback (model nhỏ, lỗi thì sang model khác) | M, quá giờ | R6a, M13 | có | 1: D |
+| 9.8 | Sinh lại từ N-best | M | R11 | có | 1: C |
+| 9.9 | Chọn hệ theo từng mẫu lúc inference | M, quá giờ | R6a | có | 0 (+rM) |
+| 9.10 | Stacking / rank-and-fuse (meta-model nhỏ, kiểu LLM-Blender) | M | R5 | có, nếu tổng < 6B | 0 (+rM, rD) |
+
+#### L0.3 Phân rã mô-đun (chỉ phần phân rã)
+| Lựa chọn | Họ | Nguồn |
+|---|---|---|
+| Một model đa phương thức | Speech-LLM đơn khối; speech-to-tool đầu-cuối; encoder đông lạnh + adapter | 5 |
+| Chuỗi model tuần tự | ASR → LLM; ASR → sửa lỗi → LLM; ASR N-best → LLM; LLM điều phối + model chuyên gia ngoài (Mu; **không qua R5 ở dạng gốc**); lai: cascade trước, fallback sang speech-LLM khi độ tin ASR thấp (+rM) | 5 |
+| Router + chuyên gia theo app | Router cứng + LoRA theo app; router + LoRA tổng quát dự phòng cho app lạ; router học được / MoE gating; soft routing token-wise kiểu Arrow (Mu) | 5 (nhãn "tool lạ: rủi ro cao") |
+
+Đã chuyển khỏi L0.3: khối ITN → 12.7/12.9; đầu phân loại tool → 4b; fallback model lớn → 9.7; hợp nhất LoRA → 9.3.
+
+#### L0.4 Vị trí quyết định làm / hỏi / `[]` (chỉ vị trí)
+| Lựa chọn | Họ | Nguồn |
+|---|---|---|
+| Trong vòng lặp | `ask` là tool thường trực; control token ASK; hỏi sau khi thực thi thăm dò | 5 |
+| Hai tầng | Cổng `[]` / khả thi trước vòng lặp (theo `installed_apps`, lịch sử, tiền điều kiện thực thi); quyết định hỏi ở pha lập kế hoạch riêng (+rM) | 5 |
+| Kiểm sau khi sinh | Kiểm tính hoàn chỉnh rồi đổi sang ask; kiểm tool rồi thu về `[]` | 4 |
+
+Đã chuyển khỏi L0.4: ngưỡng, xác suất từ chối, conformal, cascade tin cậy → 11.6; classifier, truy hồi catalog → 11.1 / 4b; self-critique, hai lượt sinh → 5.8; nội dung câu hỏi → 11.7; slot-filling dừng khi thiếu required → 11.7. Loại biến thể "self-check bằng sampling" (R12); biến thể nhiều prompt greedy vẫn có ở 9.1.
+
+Chuyển sang **L0.1:** tự phiên âm rồi hành động trong một lượt (5.10 cũ); suy luận đan xen audio–văn bản.
+
+## 8. B: L3 và L4 (đã duyệt 02/11)
+
+### Hoàn thiện 02/11 (sau khi duyệt)
+| Việc | Ai | Kết quả |
+|---|---|---|
+| V1: kiểm lại lần hai 97 dòng ⚠ | DeepSeek (105 nguồn) | 86 đúng, 9 vẫn sai (đã ghi số theo bản gốc), 2 chưa kiểm được |
+| V2: kiểm 145 nguồn không phải arXiv | Gemini Flash (46 lượt tra) | 90 đúng, 19 URL sai nhưng nguồn có thật, 26 sai tên/tác giả/năm, 10 không tồn tại. Đã gắn vào 212 dòng L3; 2 dòng dẫn nguồn không tồn tại bị gắn ⚠ |
+| G: bổ sung bằng chứng cho 26 họ mỏng | Muse (118 nguồn) + Gemini Deep Research (108 nguồn), làm mù độc lập | +205 phương pháp; nguồn arXiv: 120 khớp, 14 lệch tiêu đề, 71 không có arXiv ID |
+| A1: rà bão hòa | Claude web + một bản web thứ hai | +8 mục, sửa 5 mục (mục 3, "Bổ sung 02/11"). Câu trích: 22/22 khớp đặc tả |
+| Kiểm chéo 205 phương pháp của G (tối 02/11) | DeepSeek 21 dòng (sau đó OpenCode free hết hạn mức), Gemini Flash 184 dòng (5 lô, mỗi lô trên 100 nguồn) | **139 đúng, 44 đúng một phần, 4 sai số, 4 sai ý nghĩa, 11 không có số đo, 3 chưa kiểm được.** Đã thay số theo bản gốc ở 52 dòng (dấu ⚠); 11 dòng không có số đo ghi "đề xuất bỏ". Khôi phục số đầy đủ cho khoảng 100 dòng bị cắt ở 220 ký tự |
+| Kiểm mẫu việc G (phiên mở bản gốc) | phiên, 20 dòng (khoảng 10%), seed cố định | 18 đúng, 1 đúng một phần (OP-MBRD), 1 sai số (AskToAct: không có 3.684 truy vấn hay ICR 83,82; bản gốc ICR 63,88, CPS 65,92). **Kết luận của người kiểm khớp phiên 16/16 dòng trùng.** Hai lô Flash chạy chồng 19 dòng: khớp 17/19; 2 dòng lệch phiên mở bản gốc, đều theo kết luận chặt hơn (HyPoradise: 1,7 trên ATIS là H2T-ft T5, không phải H2T-LoRA) |
+| Kiểm chéo G lần 2 bằng họ model khác (tối 02/11) | Codex GPT-6.1 Sol high (184 dòng, 4 lô, 101–113 nguồn mỗi lô); Muse kiểm phụ 7 dòng | **Kết luận cuối 205 dòng** (theo Codex, dòng Codex không mở được thì theo người kiểm trước): **86 đúng, 59 đúng một phần, 45 sai ý nghĩa, 5 sai số, 9 không có số đo, 1 chưa kiểm.** Codex lệch Flash 89/184 dòng, gần như luôn theo hướng chặt hơn; lỗi hay gặp là sai ý nghĩa: win-rate ghi thành accuracy (ToolDec), trung bình trộn CER và WER (Uni-ASR), learned tool retriever ghi thành lọc theo app (TinyAgent), số FP32 ghi thành INT8 (Zipformer). Phiên mở bản gốc 3 dòng Codex bác: cả 3 Codex đúng. Muse khớp Codex 2/7. Codex mở được 2/3 dòng trước đó "chưa xác minh" (số khớp). **Bài học:** Flash, Muse và kiểm mẫu của phiên chủ yếu xác nhận con số có trong bài, ít bắt lỗi ý nghĩa; kiểm mẫu của phiên cũng sai một dòng (AskToAct: số khớp bản v1, phiên đọc bản v2) |
+| 9 dòng ⚠ vẫn sai + 2 dòng chưa kiểm | phiên | Đã thay cột số đo bằng số bản gốc. 2 dòng chưa kiểm phiên tự mở: 2407.21414 (7,55 là ngưỡng 0,5, Whisper Tiny, dev-clean; LLM sửa là GPT-3.5/4), 2605.15104 (Phi-4-MM 23,3; 62,2/60,4/58,9 là riêng Qwen3-Omni). Mở lại AnyTool (abstract +35,4%) và GPTQ (không có LLaMA; OPT-175B 8,34 → 8,37) |
+
+### Lượt kiểm cuối trước khi duyệt (02/11; người dùng ủy quyền cho phiên tự kiểm và tự duyệt)
+| Kiểm | Kết quả |
+|---|---|
+| Cấu trúc (script) | 146/146 họ L2 có bảng L3; mọi mã A ở L2 và L3 đều thuộc tập hợp lệ (69 mã A1 + A2); 0 URL bọc google.com/search; 890 dòng L3, 98 dòng ⚠ |
+| Kiểm lại lần hai số đã thay | Mở bản gốc 4 dòng ⚠ chọn ngẫu nhiên trong 26 dòng có link arXiv (WhisperX, When2Call, LongFuncEval, GPTQ): **4/4 số người kiểm thay vào là đúng** |
+| Còn lại | 94 dòng ⚠ chưa kiểm lại lần hai; phần 2 chỉ có người kiểm cùng họ model với người làm mù. Các đề xuất bỏ/chuyển ở cột "Ghi chú gộp" được duyệt cùng |
+
+### Phần 1: trục 6, 7, 11, 12 và L0.1, L0.2, L0.5 (30/10)
+
+Bảng đầy đủ: [`decision-map-l3.md`](decision-map-l3.md). Có 387 phương pháp cho 77 phần: 58 họ L2 và 18 lựa chọn L0, cộng một số phương pháp của trục 4a mà các bản làm mù tìm thêm.
+
+### Quyết định của người dùng áp cho L3 (29/10)
+- Bằng chứng được tính: **bài công bố có số đo** và **số đo A2**. Mỗi dòng ghi rõ loại bằng chứng.
+- Bảng L3 thêm cột "loại bằng chứng" và cột "ngôn ngữ, giọng".
+
+### Quy trình
+| Bước | Ai | Kết quả |
+|---|---|---|
+| 1 Đề xuất | phiên (không tra web) | khoảng 30 mục, chủ yếu A2; dùng để so độ phủ |
+| 2 Làm mù | 9 bản, chia 3 nhóm. Trục 6, 7: DeepSeek, Gemini Flash. Trục 11, 12: Muse, Claude 4.6, Gemini Task. L0: DeepSeek, Gemini Flash, Gemini Task, Gemini Deep Research | 387 mục sau gộp |
+| 3 Gộp | phiên + script | Kiểm **313 nguồn arXiv bằng API** (so tiêu đề thật): 233 mục ✓, 93 mục A2, 52 mục chưa kiểm, 6 mục ID trỏ sang bài khác. Phiên mở bản gốc 4 số: 3 đúng, 1 đọc sai đến mức đảo kết luận (Audio2Tool, xem dưới) |
+| 4 Kiểm chéo | Trục 11, 12: DeepSeek, Gemini Flash. Trục 6, 7 và L0: Muse. Người kiểm khác họ model với người làm mù khi có thể | **215 dòng** có kết luận của người kiểm; **42 dòng ⚠** sai số hoặc sai ý nghĩa |
+
+**Giới hạn:** trục 6, 7 và nhóm L0 chỉ có một người kiểm, vì quota Claude trên 3 tài khoản agy đều đã hết, và quota của các model web cũng hết.
+
+### Điều rút ra
+- **Tiêu đề khớp không có nghĩa là số đúng.** Lỗi hay gặp nhất là **sai ý nghĩa**: đúng con số nhưng sai model, sai điều kiện, hoặc dùng model gốc vượt 5B mà vẫn ghi "qua luật BTC". Nhóm L0 có nhiều lỗi kiểu này nhất.
+- **Audio2Tool (bảng 3 của 2604.22821, phiên đã mở):**
+  - text oracle Qwen 8B: 85,6
+  - text oracle Qwen 4B: 80,2
+  - đầu-cuối Qwen2.5-Omni-7B: 79,5
+  - cascade whisper-v3 + Qwen 8B: 78,1
+  - cascade whisper-v3 + Qwen 4B: 72,9
+
+  Một bản làm mù đã lấy 85,6 làm số của model đầu-cuối. Bằng chứng L0.1 vẫn **trái chiều**, như mục 5 đã ghi.
+- **Bằng chứng tiếng Việt chỉ có ở L0.1:** PhoWhisper-large (WER VIVOS 4,67 / CMV 8,14 / VLSP-2020 T1 13,75), TSPC (WER code-switch 19,06), nhận dạng âm vị tiếng Việt, ViSpeechFormer.
+- **Trục 6, 7, 12** phần lớn dựa vào số đo A2. Bài công bố có số đo sát nhất là:
+  - "Exactly-once" (2609.29095): write trùng 28% → 4% khi mọi write có khóa idempotent; 0,5% khi đọc lại được trạng thái; 25.930 episode. Cùng hướng với A2-H7;
+  - các bài về kiểm hậu điều kiện trước khi ghi.
+- Ví dụ số đã khớp bản gốc: TCPGen + Whisper large, SLURP R-WER 61,6 → 37,1, DSTC2 69,1 → 33,5. Phương pháp này thuộc **trục 4a**.
+
+### Bỏ hoặc chuyển (ghi ở cột "Ghi chú gộp"; **đã duyệt 02/11**, theo ủy quyền của người dùng: khớp ranh giới trục đã chốt và tiêu chí giữ)
+- **Bỏ vì liên quan yếu hoặc không có số đo:** SayCan, FrugalGPT, MINT, Saga, Toolformer (ở 12.11), ClariQ.
+- **Chuyển sang trục 5:** decode ràng buộc (XGrammar, Outlines, ToolDec, Guidance).
+- **Chuyển sang trục 4a:** TCPGen, contextual biasing, VAD (WhisperX).
+- **Chuyển sang trục 4b:** truy hồi tool.
+
+### L4
+Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần là hợp các biến người kiểm đề xuất giữ (1–3 biến mỗi người kiểm); cột ảnh hưởng / trade-off lấy từ các bản làm mù (`decision-map-l3.md`).
+
+### Phần 2: trục 1, 2, 3, 4a, 4b, 5, 8, 9 và L0.3, L0.4 (02/11)
+| Bước | Ai | Kết quả |
+|---|---|---|
+| L2 làm mù | Claude 4.6, DeepSeek, Gemini Flash, Muse (qua SSH, 117 nguồn) | Khoảng 90 họ sau gộp (mục 7b) |
+| L2 kiểm chéo | Muse, DeepSeek | Khoảng 60 lỗi: nguồn đếm sai, gộp sai nghĩa, sai ranh giới, trùng; đã sửa trong bản 2 |
+| L3 làm mù | 3 nhóm × (DeepSeek, Gemini Flash, Muse) | **503 phương pháp / 97 phần**. Kiểm tiêu đề arXiv: 369 mục ✓, 31 mục A2, 82 mục chưa kiểm, 16 mục ✗ |
+| L3 kiểm chéo | 2 người kiểm mỗi nhóm (DeepSeek, Gemini Flash, Muse; xoay vòng) | **290 dòng** có kết luận; **53 dòng ⚠**, đã thay số theo bản gốc |
+| L4 | hợp đề xuất của người kiểm | **188 biến / 92 phần** |
+
+**Giới hạn của phần 2:** quota Claude đã hết (84 giờ) và Gemini web cũng hết quota. Vì vậy người kiểm chéo cũng là người đã làm mù (cùng ba họ model). L2 phần 2 đã duyệt 02/11 (ủy quyền của người dùng).
+
+**Lỗi nguồn thường gặp:** ID arXiv trỏ sang bài khác hẳn. Ví dụ, Distil-Whisper và PyTorch 2 được ghi bằng ID của một bài toán học và một bài thống kê. Muse hay ghi tên mô tả thay cho tiêu đề thật.
+
+### Nối A → L2/L3
+- L2: cột "Mã A" của từng họ ở mục 7.
+- L2 phần 2: cột "Mã A" ở mục 7b.
+- L3: cột "Mã A" của từng phương pháp trong `decision-map-l3.md` (cả hai phần). Các dòng có loại bằng chứng A2 nối thẳng một sự thật A2 vào phương pháp tận dụng nó.
+
+## 9. Việc còn mở
 | Việc | Ghi chú |
 |---|---|
-| B L2/L3: họ và phương pháp cụ thể có bằng chứng | Theo quy trình 4 bước; ưu tiên trục 6, 7, 11, 12 (nhiều đòn bẩy nhất) |
-| B L4: biến số | Ghi biến → ảnh hưởng → trade-off |
-| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. Cần: chạy planner với transcript gốc trên dev291 (tách lỗi ASR/planner); dev giữ lại theo app |
-| A2 nhóm âm thanh | Cần HPC: ASR trên audio train (lỗi ở token đối số), đặc trưng người nói, đếm token thật bằng tokenizer |
+| Kiểm chéo thêm phần 2 bằng họ model khác (Claude, Gemini) | Khi có quota. Phần 2 mới chỉ có người kiểm cùng họ model với người làm mù |
+| ~~A2 nhóm âm thanh: ASR train, lỗi token đối số, đếm token thật~~ | **Xong 02/11** (mục 4F, từ transcript có sẵn, không chạy job). Còn: đặc trưng người nói; lượt lịch sử (không có gold); đo trên 453 mẫu hoặc tập giữ app |
+| ~~9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, kiểm chéo việc G~~ | **Xong 02/11** (mục 8). Đã duyệt: 11 dòng không có số đo **bỏ**; 3 dòng không mở được bản gốc **giữ, không dùng làm căn cứ** |
+| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: dev giữ lại theo app |
+| ~~Kiểm chéo việc G bằng họ model khác~~ | **Xong 02/11** (Codex, mục 8). Còn 1 dòng không mở được bản gốc (11.9-g) |
+| Kiểm lại ý nghĩa ở L3 phần 1, phần 2 (890 dòng, phần lớn chỉ một người kiểm Flash/DeepSeek/Muse) | Lượt G cho thấy người kiểm dễ dãi bỏ sót lỗi ý nghĩa ở gần một nửa số dòng mà Codex bắt được; nên cho Codex kiểm lại, ưu tiên các dòng dùng làm căn cứ quyết định |
 | A1 chưa bão hòa | Ước lượng còn khoảng 5 mục nhỏ chưa ai thấy |
 
