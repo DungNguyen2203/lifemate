@@ -11,6 +11,8 @@
 
 **Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
 
+**Cập nhật 03/11 (hoàn thiện bản đồ):** L3 có 1192 dòng, mỗi dòng đã mở bản gốc; L4 đủ 316 dòng + 12 dòng họ mới, mọi nhận định gắn nhãn căn cứ / suy luận; thêm 4 họ (1.15, 2.11, 6.17, L0.2-h); A1 phủ hết 181 câu đặc tả (83 mục). Số L3 là sự thật về bài gốc, còn áp cho LifeMate là giả thuyết cần thử (mục 1). Việc người dùng cần quyết: D1b (mục 9).
+
 **Sự thật có thể sửa vào pipeline ngay** (đều đã đo trên ToolEnv train, xem A2):
 | Sự thật | Hệ quả |
 |---|---|
@@ -789,8 +791,12 @@ Chuyển sang **L0.1:** tự phiên âm rồi hành động trong một lượt 
 | **Kiểm chữ L4 (R3, 03/11)** | Astra, 8 gói; mỗi dòng L4 kèm các dòng L3 cùng họ đã chốt | 316 dòng L4. 112 dòng có sẵn chữ, 446 nhận định: **69 có căn cứ L3/A2, 69 quá mức căn cứ, 306 suy luận, 2 mâu thuẫn căn cứ.** Quá mức và mâu thuẫn đã có câu viết lại đúng mức căn cứ (ghi `[Kiểm R3 …]` ngay trong ô); suy luận giữ nguyên, đánh dấu là giả thuyết. 8 dòng L3 sửa số ở lô bù không làm căn cứ cho nhận định L4 nào. 204 dòng trước đó chỉ có tên biến: Sol viết cột Ảnh hưởng / Trade-off ngày 03/11, mỗi nhận định ghi `(căn cứ: mã)` hoặc `(suy luận)`, rồi Astra kiểm R3: **940 nhận định, 92 có căn cứ, 1 quá mức (đã viết lại), 847 suy luận, 0 mâu thuẫn**. Giới hạn: 204 dòng này chỉ có một người viết và một người kiểm; phần suy luận là giả thuyết, chưa thử trên LifeMate |
 | **A2 chạy lại (02/11)** | phiên | Chạy lại `a25.py`, `a2audio`, `tokcount`: ra **cùng số**. Kiểm thêm G1 45% (1599/3541), G5 79/217, I4 88/88, I6 3491, AU1–AU6: khớp. Sửa 2 mục do mẫu số: G3 (41%/9% trên 1434 mẫu có call), AU5 (759 giá trị chuỗi). Sửa 10 dòng L3 dẫn sai số A2. D2 chạy lại 03/11 trên máy local (bản sao `outputs/a23/e2e_8621` có sẵn, không cần job HPC; `a23.py` chỉ đọc `train.jsonl` và catalog): **ra kết quả giống hệt từng dòng** |
 | **A1 đối chiếu câu trích (02/11)** | script, với văn bản đặc tả | 91/92 câu trích có nguyên văn trong đặc tả; câu còn lại là S10, lấy từ portal |
-| **Nhất quán nội bộ (script, 03/11)** | phiên | 1095 dòng L3 đủ 11 cột; mọi mã A1 (78) và A2 (46) được dẫn đều tồn tại; 0 lỗi |
+| **Nhất quán nội bộ (script, 03/11)** | phiên | Chạy lại sau mọi bổ sung: 1192 dòng L3 đủ 11 cột; mọi mã A1 (83) và A2 (46) được dẫn đều tồn tại; 0 lỗi |
 | **Dò ngoài khung (02/11)** | Codex Sol 128 hướng + Muse 99 hướng, không nhìn khung; Codex xếp vào khung; bằng chứng kiểm như L3 | Mục 8c: 21 nhóm khoảng trống, 3 họ L2 đề xuất mới (2.11, 6.17, 1.15) và L0.2-h |
+| **4 họ mới (03/11, người dùng duyệt)** | Sol viết, Luna R1 + Astra R2 kiểm | 1.15 gán nhãn yếu, 2.11 NLU nhỏ + compiler tất định, 6.17 planner biểu tượng (trục 6 thành 17 họ), L0.2-h dự đoán tập call. Mỗi họ: hàng L2, 4 dòng L3 (16/16 đúng; script khớp nguyên văn 13, một phần 2, 1 PDF Astra mở tay), 3 dòng L4 (52 nhận định: 19 có căn cứ, 31 suy luận, 1 quá mức và 1 mâu thuẫn đã viết lại) |
+| **Làm mù độ phủ 4 họ mới (03/11)** | Muse 78 dòng, agy 29, Sonnet 22 nguồn (hết hạn mức, tự ghi chưa xong), Claude web 32, Gemini 28; lọc trùng và ngoài họ còn 82 dòng; Luna R1 → script → Astra R2 | **17 đúng, 26 thiếu điều kiện (đã bổ sung), 19 sai số và 19 sai ý nghĩa (đã thay số theo bản gốc), 1 chưa mở được (bỏ)**; 81 dòng gắn vào L3 (1.15: 21, 2.11: 21, 6.17: 23, L0.2-h: 16). Câu trích cuối của Astra (82 dòng): script khớp nguyên văn 78, khớp một phần 2, không thấy 1, không chạy 1. Tỉ lệ đúng nguyên dạng theo nguồn: Muse 7/36, agy 2/9, Sonnet 3/4, Claude web 2/19 (11 sai số), Gemini 3/14 (7 sai ý nghĩa): số đo của bản web không dùng được nếu chưa kiểm. Lý do lọc: `hoan-thien-0211/blind-nf/loc-muse.md` |
+| **Ma trận phủ A1 (03/11)** | Luna gán 181 câu đặc tả, Astra chốt | 66 CO, 31 MOI, 84 KHONG; +5 mục (M23, D9, S11, S12, S13), sửa 12 mục, D1b để người dùng quyết (mục 3 "Bổ sung 03/11", mục 9). Câu trích 30/31 khớp đặc tả |
+| **Giới hạn còn lại (03/11)** | phiên | (1) 4 họ mới đi quy trình ngắn hơn họ cũ: không có vòng gộp 5 bản mù trước khi viết L2; làm mù chỉ bổ sung L3 sau đó. (2) 204 + 12 dòng L4 mới: một người viết, một người kiểm. (3) Câu portal (lịch, quota) nằm ngoài `dac-ta.md`, chỉ kiểm được theo bản đã chép. (4) 81 dòng mù chưa xét cột "Luật BTC" và "Ngôn ngữ, giọng". (5) Không có lượt tự kiểm mẫu riêng cho dòng mù; dựa vào Astra mở bản gốc và script câu trích |
 
 ### Lượt kiểm cuối trước khi duyệt (02/11; người dùng ủy quyền cho phiên tự kiểm và tự duyệt)
 | Kiểm | Kết quả |
@@ -917,6 +923,7 @@ Mọi nhóm là **giả thuyết** (mục 1, nhãn sự thật / giả thuyết)
 | ~~A1 chưa bão hòa~~ | **Xong 03/11** (mục 3, "Bổ sung 03/11"): ma trận phủ 181 câu đặc tả, +5 mục, sửa 12 mục. Câu từ portal ngoài `dac-ta.md` (lịch, quota) chỉ kiểm được trong phạm vi bản đã chép |
 | **Người dùng quyết: D1b (nhiều ToolEnv trên train)** | Astra đề nghị chuyển thành câu hỏi BTC vì luật "exactly one ToolEnv per sample" không nêu ngoại lệ train; trái quy ước "mập mờ-tận dụng" đã duyệt nên chưa áp. Ảnh hưởng: replay gold lấy hash, RL dùng env làm thưởng (trục 1, 3) |
 | ~~Kiểm toàn bộ L3 theo bộ quy tắc, kiểm chữ L4, chạy lại A2, đối chiếu A1, dò ngoài khung~~ | **Xong 03/11** (mục 8, 8c) |
+| ~~Thêm 4 họ từ dò ngoài khung và làm mù độ phủ~~ | **Xong 03/11** (mục 8): 4 họ gắn vào L2/L3/L4; 81 dòng L3 từ 5 bản mù. Còn: cột "Luật BTC" và "Ngôn ngữ, giọng" của dòng mù |
 | Hỏi BTC 4 ẩn số đo giờ (mục 8b) | Cơ hội, không phải rủi ro; cần người dùng quyết định có hỏi không |
 | Thử các nhóm khoảng trống ưu tiên cao (mục 8c: G01, G03, G04, G05, G08, G13, G18) | Giả thuyết; ablation trên holdout train |
 | 10 dòng L3 chưa mở được bản gốc và 15 dòng script không tìm thấy câu trích | Đã bỏ hoặc ghi trạng thái ở từng dòng; không dùng làm căn cứ |
