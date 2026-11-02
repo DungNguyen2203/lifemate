@@ -1,7 +1,7 @@
 # Bản đồ quyết định kỹ thuật LifeMate
 
 > Issue: #114. Cập nhật: 29/10/2026. Người duyệt: operator (`duytran2525`).
-> Trạng thái: **tầng A (A1, A2), khung B (L0, L1), nối A → B, tầng meta, L2 cho trục 6, 7, 11, 12 và L0.1, L0.2, L0.5: đã duyệt.** **L3/L4 cùng phạm vi, và L2/L3/L4 cho các trục còn lại (1, 2, 3, 4a, 4b, 5, 8, 9) và L0.3, L0.4: đã duyệt 02/11** (#134; phiên duyệt theo ủy quyền của người dùng, sau lượt kiểm cuối ở mục 8). Chưa làm: chọn L0 (cần thí nghiệm).
+> Trạng thái: **tầng A (A1, A2), khung B (L0, L1), nối A → B, tầng meta, L2 cho trục 6, 7, 11, 12 và L0.1, L0.2, L0.5: đã duyệt.** **L3/L4 cùng phạm vi, và L2/L3/L4 cho các trục còn lại (1, 2, 3, 4a, 4b, 5, 8, 9) và L0.3, L0.4: đã duyệt 02/11** (#134; phiên duyệt theo ủy quyền của người dùng, sau lượt kiểm cuối ở mục 8). Chưa làm: chọn L0 (cần thí nghiệm). **Hoàn thiện 02/11 tối:** kiểm chéo 205 phương pháp việc G, sửa 11 dòng ⚠, A2 nhóm âm thanh (mục 4F, 8, 9).
 
 ## 0. Đọc nhanh
 
@@ -22,6 +22,7 @@
 | Tổng audio mỗi mẫu (cả lịch sử) tới 69 giây (train), 83 giây (public) | Rủi ro timeout khi ASR toàn bộ lịch sử |
 | Dev291 chấm lại theo đặc tả: mất điểm lớn nhất là "có call khớp nhưng hash sai" (21% mẫu) | Ưu tiên độ đúng của write |
 | Proxy dev291 (57.86) cao hơn điểm thật (49.22): dev chỉ chứa tool đã thấy, còn 65% mẫu public có app lạ | Cần dev giữ lại theo app |
+| ASR 7244 làm mất 7,5 điểm proxy dev291 (oracle 72,3 → 64,8); lỗi dồn vào nội dung tự do (38%) và tên riêng (20%), số và tên người gần như không lỗi (A2 mục 4F) | Ưu tiên biasing/neo cho trường fuzzy và tên riêng hơn là ITN số |
 | A1-R7: dừng mềm theo thời gian còn lại (P30) làm kết quả phụ thuộc đồng hồ thật; A1-R12: temperature fallback của ASR họ Whisper không tất định | Kiểm hai chỗ này trong code |
 
 ## 1. Khung và quy ước (đã chốt)
@@ -313,11 +314,25 @@ Cột "Đổi so với bản 1": **giữ** / **sửa số** / **đảo kết lu�
 
 Giới hạn: 453 chỉ gồm app quen (fold bỏ ra); public có 46% phần app lạ (plan v5 §1.4). Proxy không phải scorer BTC.
 
+### F. Âm thanh (đo 02/11, #134)
+Nguồn: transcript có sẵn trên Datastore, không chạy job mới. `asr_ft_7244/dev_eval` (PhoWhisper-large fine-tune, beam 5, lượt cuối của dev291, WER 8,80%); `e2e_8665` (ASR 7244 + planner_8664, prompt v3, proxy **64,8**); `e2e_8666` (cùng planner, đọc `audio_text` gốc, proxy **72,3**). Script `a2audio.py`, `tokcount.py` (scratchpad phiên #134). Proxy không phải scorer BTC; dev291 chỉ có app quen.
+
+| # | Sự thật | Số liệu | Quyết định bị ảnh hưởng |
+|---|---|---|---|
+| AU1 | **ASR 7244 làm mất 7,5 điểm proxy trên dev291** (oracle transcript 72,3 → ASR 64,8). Đây là số đo H-e1 còn thiếu | 291 mẫu | L0.1 (cascade hay đầu-cuối), 4a |
+| AU2 | **Phần mất tập trung ở mẫu sai giá trị đối số:** 19 mẫu có giá trị đối số nói ra bị ASR chép sai mất 40,5 điểm (81,6 → 41,1), đóng góp 2,6/7,5 điểm. 37 mẫu `entity_error` mất 26,7 điểm, đóng góp 3,4. 89 mẫu WER = 0 (sau chuẩn hóa) không mất điểm (oracle 73,3, ASR 75,0; khác nhau ở dấu câu, cách viết số) | 19 / 37 / 89 mẫu | 4a (biasing theo danh bạ, catalog), 12 (neo đối số) |
+| AU3 | **Token đối số bị sai nhiều hơn token còn lại:** lỗi 9,9% (31/312) so với 7,9% (495/6235). Token đối số là các token của giá trị gold xuất hiện nguyên văn trong `audio_text`, căn hàng từ | 312 / 6235 token | 4a |
+| AU4 | **Lỗi theo loại giá trị** (120 giá trị nói nguyên văn): nội dung, tiêu đề tự do **38%** (15/39); tên riêng khác, truy vấn, loại **20%** (5/25); tên người 2,4% (1/41); địa điểm, phòng 0% (0/15); số điện thoại 0/6, số tiền, số lượng 0/22 (so sau khi đổi chữ số nói ra) | xem `a2audio.json` | Lỗi nặng nhất ở trường fuzzy (nội dung) và tên riêng (sách, podcast, kênh), không ở số |
+| AU5 | **Chỉ 120/759 giá trị đối số gold (16%) xuất hiện nguyên văn trong lời nói**; phần còn lại là ID, enum, giờ, số đã chuẩn hóa hoặc nội dung viết lại. Khớp với G2, G6 | 120 / 759 | phép đo AU3, AU4 chỉ phủ phần nói nguyên văn |
+| AU6 | **Prompt v3 thật** (tokenizer Qwen3.5-4B rev 851bf6e, chat template + tools, `enable_thinking`): bước đầu p50 4.868, p95 7.495, max 8.920 token (train 1545); bước cuối (thêm call và kết quả gold) p50 5.233, p95 8.010, **max 9.718**. Tools chiếm khoảng 77% (JSON tools p50 3.747; 32 tool/mẫu). Không mẫu nào vượt 16.384 kể cả dự phòng 448 token sinh; 59 mẫu vượt 8.192 | 1545 mẫu | còn khoảng 6.200 token trống cho few-shot hoặc lịch sử dài (4b); cắt tool chỉ cần khi thêm ngữ cảnh lớn |
+
+Giới hạn: chỉ lượt cuối (lượt lịch sử không có gold). Đặc trưng người nói (giọng vùng, tốc độ) chưa đo. Bước cuối ở AU6 dùng kết quả gold làm proxy độ dài.
+
 ### E. Meta (không phải A2)
 - Bài nộp public: 0 call bị từ chối (đã kiểm chứng dương); hash chạy lại khớp hash đã nộp, nhưng đó chỉ là tự nhất quán.
 - **Sửa suy luận cũ**: proxy dev291 (57.86) cao hơn điểm thật (49.22) nghĩa là **proxy lạc quan**, đúng với giả thuyết dev chỉ có tool đã thấy. Cần dev giữ lại theo app.
 - 6% gold rỗng ở public: chỉ là suy đoán từ leaderboard, không dùng cho quyết định.
-- Cần HPC (việc của đội): ASR trên audio train (lỗi ở token đối số), chạy oracle transcript (H-e1), đặc trưng người nói, đếm token thật.
+- Cần HPC (việc của đội): ~~ASR trên audio train (lỗi ở token đối số), chạy oracle transcript (H-e1), đếm token thật~~ đã đo 02/11 (mục F); còn đặc trưng người nói.
 
 ### Các mục bị bỏ hoặc gộp so với bản 1
 - Bỏ: F10 (mẫu số sai, thay bằng H2/H7), F22 (suy luận sai, thay bằng G1), F24 (giả thuyết rỗng sai; chưa đo lại được ca mơ hồ), F26 (regex đa nghĩa, không baseline), F14 (chuyển sang meta).
@@ -734,6 +749,9 @@ Chuyển sang **L0.1:** tự phiên âm rồi hành động trong một lượt 
 | V2: kiểm 145 nguồn không phải arXiv | Gemini Flash (46 lượt tra) | 90 đúng, 19 URL sai nhưng nguồn có thật, 26 sai tên/tác giả/năm, 10 không tồn tại. Đã gắn vào 212 dòng L3; 2 dòng dẫn nguồn không tồn tại bị gắn ⚠ |
 | G: bổ sung bằng chứng cho 26 họ mỏng | Muse (118 nguồn) + Gemini Deep Research (108 nguồn), làm mù độc lập | +205 phương pháp; nguồn arXiv: 120 khớp, 14 lệch tiêu đề, 71 không có arXiv ID |
 | A1: rà bão hòa | Claude web + một bản web thứ hai | +8 mục, sửa 5 mục (mục 3, "Bổ sung 02/11"). Câu trích: 22/22 khớp đặc tả |
+| Kiểm chéo 205 phương pháp của G (tối 02/11) | DeepSeek 21 dòng (sau đó OpenCode free hết hạn mức), Gemini Flash 184 dòng (5 lô, mỗi lô trên 100 nguồn) | **139 đúng, 44 đúng một phần, 4 sai số, 4 sai ý nghĩa, 11 không có số đo, 3 chưa kiểm được.** Đã thay số theo bản gốc ở 52 dòng (dấu ⚠); 11 dòng không có số đo ghi "đề xuất bỏ". Khôi phục số đầy đủ cho khoảng 100 dòng bị cắt ở 220 ký tự |
+| Kiểm mẫu việc G (phiên mở bản gốc) | phiên, 20 dòng (khoảng 10%), seed cố định | 18 đúng, 1 đúng một phần (OP-MBRD), 1 sai số (AskToAct: không có 3.684 truy vấn hay ICR 83,82; bản gốc ICR 63,88, CPS 65,92). **Kết luận của người kiểm khớp phiên 16/16 dòng trùng.** Hai lô Flash chạy chồng 19 dòng: khớp 17/19; 2 dòng lệch phiên mở bản gốc, đều theo kết luận chặt hơn (HyPoradise: 1,7 trên ATIS là H2T-ft T5, không phải H2T-LoRA) |
+| 9 dòng ⚠ vẫn sai + 2 dòng chưa kiểm | phiên | Đã thay cột số đo bằng số bản gốc. 2 dòng chưa kiểm phiên tự mở: 2407.21414 (7,55 là ngưỡng 0,5, Whisper Tiny, dev-clean; LLM sửa là GPT-3.5/4), 2605.15104 (Phi-4-MM 23,3; 62,2/60,4/58,9 là riêng Qwen3-Omni). Mở lại AnyTool (abstract +35,4%) và GPTQ (không có LLaMA; OPT-175B 8,34 → 8,37) |
 
 ### Lượt kiểm cuối trước khi duyệt (02/11; người dùng ủy quyền cho phiên tự kiểm và tự duyệt)
 | Kiểm | Kết quả |
@@ -807,9 +825,9 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 | Việc | Ghi chú |
 |---|---|
 | Kiểm chéo thêm phần 2 bằng họ model khác (Claude, Gemini) | Khi có quota. Phần 2 mới chỉ có người kiểm cùng họ model với người làm mù |
-| A2 nhóm âm thanh | Cần chạy ASR trên audio train (job GPU); A2.3 đã đo lại 02/11 (mục 4, D2) |
-| 9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, 71 nguồn mới của việc G chưa kiểm | Còn lại sau vòng hoàn thiện 02/11 |
-| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. Cần: chạy planner với transcript gốc trên dev291 (tách lỗi ASR/planner); dev giữ lại theo app |
-| A2 nhóm âm thanh | Cần HPC: ASR trên audio train (lỗi ở token đối số), đặc trưng người nói, đếm token thật bằng tokenizer |
+| ~~A2 nhóm âm thanh: ASR train, lỗi token đối số, đếm token thật~~ | **Xong 02/11** (mục 4F, từ transcript có sẵn, không chạy job). Còn: đặc trưng người nói; lượt lịch sử (không có gold); đo trên 453 mẫu hoặc tập giữ app |
+| ~~9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, kiểm chéo việc G~~ | **Xong 02/11** (mục 8). Còn 3 dòng G "chưa kiểm được" và 11 dòng "đề xuất bỏ" chờ người dùng quyết |
+| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: dev giữ lại theo app |
+| Kiểm chéo việc G bằng họ model khác | 184/205 dòng chỉ có Gemini Flash kiểm; kiểm mẫu của phiên khớp 16/16 |
 | A1 chưa bão hòa | Ước lượng còn khoảng 5 mục nhỏ chưa ai thấy |
 
