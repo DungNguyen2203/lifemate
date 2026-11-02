@@ -4,6 +4,8 @@
 # step-0 rationales of every finished trace run -> per student seed: 27B top-k KD dump on that student's exact
 # chains -> students with teacher rationales, and with rationales + KD 0.5 -> e2e 453 (ASR 6462, as the old gates)
 # and fold 291 with ASR 7244 (its 66 clips the ASR never heard ~ public), plus the 7972 baseline on the same.
+# Then, as final v5 B (2-seed soup, public 63.21): soup the 2 seeds of each variant (fold: same evals), and train
+# both variants on all 1545 (2 seeds, adapter only) -> soup -> public with the all-data ASR (8662) when present.
 # Submit: T=<t4_large job> sbatch -d afterany:$T --chdir=<tree> -p large --qos=mig3-71 --gres=gpu:3g.71gb:1 \
 #         --cpus-per-task=16 --mem=112G --time=72:00:00 src/hpc/t4_absorb.sbatch
 #SBATCH --job-name=lifemate_t4_absorb
@@ -38,3 +40,21 @@ for s in rft20261027 rftkd20261027 rft20261028 rftkd20261028; do
   rm -rf runs/planner_${J}_$s/merged  # Datastore (~300GB): adapter/ stays, re-merge the winner
 done
 ev 7972_f291 runs/planner_7972 7244 data/app_holdout10/split.json
+soup() { ADAPTERS="runs/planner_${J}_$2/adapter runs/planner_${J}_$3/adapter" ALPHA=1 LLM_BASE_CONFIG=configs/llm-qwen35-4b.json   RUN_ID=${J}_$1 bash src/hpc/wise_ft.sbatch; }
+for v in rft rftkd; do
+  soup ${v}soup ${v}20261027 ${v}20261028
+  ev ${v}soup_453 runs/wise_${J}_${v}soup 6462 data/app_holdout10_rest453/split.json
+  ev ${v}soup_f291 runs/wise_${J}_${v}soup 7244 data/app_holdout10/split.json
+  rm -rf runs/wise_${J}_${v}soup/merged
+done
+ASR=runs/asr_ft_8662; [[ -f $ASR/asr-config.json ]] || ASR=runs/asr_ft_7244
+fin() { SPLIT=../data/split_all.json RUN_ID=${J}_$1 bash src/hpc/planner_train.sbatch "${@:2}" "${R4[@]}" --no-merge; }
+for seed in 20261027 20261028; do
+  MODE=kd-dump fin allkd$seed --seed $seed --kd-teacher ../runs/planner_${T}_train/adapter     --kd-teacher-config configs/llm-qwen38-27b-think0-bf16.json
+  fin allrft$seed --seed $seed
+  fin allrftkd$seed --seed $seed --kd-logits ../runs/kd_${J}_allkd$seed/kd.pt --kd-weight 0.5
+done
+for v in allrft allrftkd; do
+  soup ${v}soup ${v}20261027 ${v}20261028
+  env ASR_RUN=$ASR LLM_RUN=runs/wise_${J}_${v}soup LLM_BASE_CONFIG=src/configs/container/llm.json PROMPT=v3     SNAPS=date,minutes,free_text,email LIFEMATE_FLA=1 RUN_ID=${J}_${v}soup bash src/hpc/public_run.sbatch
+done

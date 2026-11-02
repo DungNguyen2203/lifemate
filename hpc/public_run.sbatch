@@ -21,7 +21,7 @@ set -euo pipefail
   || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/)' >&2; exit 2; }
 source src/hpc/env.sh
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}
-out=$PWD/runs/public_$SLURM_JOB_ID
+out=$PWD/runs/public_${RUN_ID:-$SLURM_JOB_ID}  # RUN_ID: see planner_train.sbatch
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
   "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" "${NBEST:-1}" <<'PY'
