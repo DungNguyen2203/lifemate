@@ -7,9 +7,11 @@
 
 **Rủi ro lớn nhất của đội là đi sai hướng mà không biết.** Bản đồ này liệt kê những gì đặc tả và dữ liệu nói (tầng A), và những quyết định kỹ thuật phải chọn (B), rồi nối hai phần với nhau.
 
-Điểm public của đội 49.22 (hạng 99/228, ngày 29/10), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
+Ngày 29/10: điểm public của đội 49.22 (hạng 99/228; nay cao nhất 63.21, xem dòng dưới), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
 
 **Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
+
+**Cập nhật 03/11 (hoàn thiện bản đồ):** L3 có 1192 dòng, mỗi dòng đã mở bản gốc; L4 đủ 316 dòng + 12 dòng họ mới, mọi nhận định gắn nhãn căn cứ / suy luận; thêm 4 họ (1.15, 2.11, 6.17, L0.2-h); A1 phủ hết 181 câu đặc tả (83 mục). Số L3 là sự thật về bài gốc, còn áp cho LifeMate là giả thuyết cần thử (mục 1). Việc người dùng cần quyết: D1b (mục 9).
 
 **Sự thật có thể sửa vào pipeline ngay** (đều đã đo trên ToolEnv train, xem A2):
 | Sự thật | Hệ quả |
@@ -21,7 +23,7 @@
 | 36% mẫu có `ask` đã write trước khi hỏi; `ask` luôn 1 tham số, luôn là call cuối | Quyết định hỏi nằm trong vòng lặp, không chỉ ở cổng đầu |
 | Tổng audio mỗi mẫu (cả lịch sử) tới 69 giây (train), 83 giây (public) | Rủi ro timeout khi ASR toàn bộ lịch sử |
 | Dev291 chấm lại theo đặc tả: mất điểm lớn nhất là "có call khớp nhưng hash sai" (21% mẫu) | Ưu tiên độ đúng của write |
-| Proxy dev291 (57.86) cao hơn điểm thật (49.22): dev chỉ chứa tool đã thấy, còn 65% mẫu public có app lạ | Cần dev giữ lại theo app |
+| Proxy dev291 (57.86) cao hơn điểm thật (49.22): dev chỉ chứa tool đã thấy, còn 65% mẫu public có app lạ | Dev giữ lại theo app: đã có từ 30/10: fold lớn `app_holdout10` giữ riêng 10 app (#45, #64); từ 01/11 chọn model bằng e2e 453 mẫu (#208), dev291 cũ chỉ để tham khảo |
 | ASR 7244 làm mất 7,5 điểm proxy dev291 (oracle 72,3 → 64,8); lỗi dồn vào nội dung tự do (38%) và tên riêng (20%), số và tên người gần như không lỗi (A2 mục 4F) | Ưu tiên biasing/neo cho trường fuzzy và tên riêng hơn là ITN số |
 | A1-R7: dừng mềm theo thời gian còn lại (P30) làm kết quả phụ thuộc đồng hồ thật; A1-R12: temperature fallback của ASR họ Whisper không tất định | Kiểm hai chỗ này trong code |
 
@@ -30,6 +32,7 @@
 - **Tầng A** = sự thật. **A1**: rút từ đặc tả chính thức (tập hữu hạn). **A2**: đo từ dữ liệu train và generator (tập mở). A tự nó chỉ ghi sự thật và quyết định bị ảnh hưởng.
 - **B** = quyết định kỹ thuật. **L0** cách đặt bài toán; **L1** trục; **L2** họ phương pháp; **L3** phương pháp cụ thể có bằng chứng; **L4** biến số (chỉ ghi biến → ảnh hưởng → trade-off); **L5** chi tiết triển khai (không liệt kê).
 - **Nối A → B**: mỗi đòn bẩy A trỏ tới các trục/phương pháp B tận dụng được nó ("tận dụng" nằm ở chỗ nối).
+- **Nhãn sự thật / giả thuyết (thêm 02/11).** *Sự thật kiểm chứng được:* A1 (câu trích đối chiếu nguyên văn với đặc tả), A2 (chạy lại script ra cùng số), cột "Số đo" của L3 (mở bản gốc, câu trích nguyên văn). *Giả thuyết cần thử trên LifeMate:* khung L0, L1, L2; cột "Luật BTC", "Mã A" và mọi suy luận "dùng cho LifeMate" ở L3; cột ảnh hưởng / trade-off của L4. Số của L3 là sự thật **về bài gốc**, không phải dự đoán cho LifeMate: chúng là cơ sở để chọn phương án thử nghiệm.
 - **Tầng meta**: validation, đóng gói Docker, tái lập.
 - **Tiêu chí giữ một mục**: phải chạm ít nhất một số hạng điểm (hash, số call khớp, số call thừa, số call gold, mẫu bị 0 vì quá giờ/lỗi, tie-break) và qua luật BTC; mục chỉ nêu điều hiển nhiên, không làm đổi quyết định nào là rác. Ràng buộc của đội (thời gian, HPC) không dùng để lọc.
 - **Luật mập mờ**: mang tính lựa chọn thì test nhanh; mang tính tận dụng thì "luật không cấm trực tiếp tức là được"; mệnh đề chính đã cấm thì là cấm trực tiếp.
@@ -44,7 +47,7 @@
 
 > Hồ sơ quy trình (bản gộp từng bước, log review, kết quả của agent, script đo) nằm ngoài repo, liệt kê ở issue #114.
 
-## 3. A1: sự thật từ đặc tả (77 mục: 69 + 8 bổ sung 02/11)
+## 3. A1: sự thật từ đặc tả (83 mục: 69 + 8 bổ sung 02/11 + S10 thêm 02/11 ở nhóm S + 5 thêm 03/11; 12 mục sửa 03/11)
 
 > **Chốt (29/10/2026).** Dựa trên bản A1 đầu của phiên điều phối cộng 9 lần rà độc lập (3 bản agy, Muse, Gemini 4 Argon, Sonnet 5.5 low/medium/high/extra). Sonnet max không ra được kết quả (hết quota trước khi in xong), nên chốt theo 9 nguồn. **Còn mở:** ước lượng còn sót khoảng 5 chủ đề; phần gộp chỉ do phiên điều phối tự review, chưa có agent độc lập soát lại. Chủ đề mới phát hiện về sau sẽ bổ sung qua PR.
 > Bản gộp chi tiết, chấm từng nguồn và mâu thuẫn giữa các nguồn: `A1-consolidated.md` (mã G trong đó chỉ dùng để truy ngược).
@@ -76,7 +79,7 @@
 | M9 | Tie-break: F1 bỏ qua hash, rồi thời gian. Mẫu hỏng hash vẫn nên giữ các call đúng | đòn bẩy | "re-score their tool_calls with the F1 formula, ignoring the state_hash check" | 7 | G75 |
 | M10 | Cách sinh trường fuzzy: ngưỡng > 0.6 (**sửa 02/11:** gold 1 token thì phải khớp hết; gold 2 token mà đoán đúng 1 token vẫn qua (F1 ≈ 0,667), còn đoán 2 token sai 1 thì trượt (0,5): span ngắn mà chắc đúng an toàn hơn span dài lẫn sai); NFC không bỏ dấu, nên ASR phải giữ dấu thanh; nên chép nguyên span từ transcript | đòn bẩy | "token-F1 > 0.6 (after lowercasing and Unicode NFC)" | 5 | G04, G06, G07 |
 | M11 | Cách tách token và xử lý dấu câu, số của scorer chưa nêu. Phép thử: tính F1 gold với span `audio_text` theo 2–3 cách tách | mập mờ-lựa chọn | như M10 | 5 | G05 |
-| M12 | Call trùng chỉ khớp một lần; bản thừa thành U. Khử trùng, cache kết quả read | bẫy | "Each call can match at most one call" | 4 | G12 |
+| M12 | Call trùng chỉ khớp một lần; bản thừa thành U. Khử trùng, cache kết quả read **[Sửa 03/11: xem "Bổ sung 03/11"]** | bẫy | "Each call can match at most one call" | 4 | G12 |
 | M13 | Thêm một call có xác suất khớp p chỉ lợi khi p > F1/2 (khoảng 0.4 khi F1 khoảng 0.8). Áp cho call không đổi hash | đòn bẩy | "P = M/(M+U), R = M/\|G\|" | 2 | G27 |
 | M14 | Hash đúng mà M = 0 vẫn 0 điểm. Khi nhiều tool cho cùng hiệu ứng, phải dùng đúng tool gold dùng | bẫy | "Score = 0 if hash_sys != hash_gold or M = 0" | 2 | G28 |
 | M15 | Sau call lỗi: call lỗi đã là U dù có gọi lại hay không; bản gọi lại chỉ thêm U nếu không khớp, khớp thì thêm M (**sửa 02/11**), và có thể cứu hash. Nên gọi lại khi xác suất cứu được hash đủ cao. Các nguồn mâu thuẫn ở đây; tính toán thì ủng hộ gọi lại | đòn bẩy | "A call fails with "ok": false and an error message" | 4 (2 ủng hộ, 2 phản đối) | G16 |
@@ -91,12 +94,12 @@
 | Mã | Mục | Loại | Trích đặc tả | Nguồn | Gộp từ |
 |---|---|---|---|---|---|
 | E1 | Kết quả tool dùng được ở bước sau: cho phép vòng lặp kín. Đây là cơ sở của lựa chọn L0 (sinh từng bước hay cả chuỗi). Mỗi vòng LLM ăn vào ngân sách 30 giây | đòn bẩy | "returns the result, which the agent can use in its next step" | 5 | cũ E1 |
-| E2 | Một ToolEnv mỗi mẫu lúc inference: không tạo env thứ hai, không deepcopy để thử. Lập kế hoạch hoặc mô phỏng trong model thì được | cấm trực tiếp | "Each sample runs in its own ToolEnv, which must be created only once." | 9 | cũ E2 |
+| E2 | Một ToolEnv mỗi mẫu lúc inference: không tạo env thứ hai, không deepcopy để thử. Lập kế hoạch hoặc mô phỏng trong model thì được **[Sửa 03/11: xem "Bổ sung 03/11"]** | cấm trực tiếp | "Each sample runs in its own ToolEnv, which must be created only once." | 9 | cũ E2 |
 | E3 | Chỉ gọi tool của `installed_apps` **cộng `sys.ask_missing_info`** (sửa 02/11): lọc tool ở prompt và khi decode | đòn bẩy | "the tools a sample may call are those of its context.installed_apps" | 9 | G61 |
 | E4 | History đã được áp vào state, không làm lại. Lượt cuối có thể là câu trả lời cho lần hỏi thiếu trước đó | bẫy | "with the actions of history already applied" | 7 | G43, G52b |
 | E5 | Mỗi split có `zaic_tools` riêng: import từ thư mục được mount, không dựa vào hành vi riêng của bản public | bẫy | "Each split comes with its own version of zaic_tools." | 9 | G59 |
-| E6 | Mọi call trên env phải có trong bài nộp: không lọc call lỗi hay call thăm dò | cấm trực tiếp | "every call made on it must appear in the submission" | 9 | (mới; bản gộp G bỏ sót) |
-| E7 | `x-ref`: ID chỉ có qua read hoặc history, không đoán | bẫy | "x-ref (must be a valid ID in the app data)" | 9 | G29, cũ N7 |
+| E6 | Mọi call trên env phải có trong bài nộp: không lọc call lỗi hay call thăm dò **[Sửa 03/11: xem "Bổ sung 03/11"]** | cấm trực tiếp | "every call made on it must appear in the submission" | 9 | (mới; bản gộp G bỏ sót) |
+| E7 | `x-ref`: ID chỉ có qua read hoặc history, không đoán **[Sửa 03/11: xem "Bổ sung 03/11"]** | bẫy | "x-ref (must be a valid ID in the app data)" | 9 | G29, cũ N7 |
 | E8 | Tận dụng `x-ref` và mô tả tham số: tự chèn read cần thiết (dựng đồ thị read → write từ catalog) và ràng buộc ID vào tập vừa đọc khi decode. Tổng quát được sang tool lạ | đòn bẩy | "ID thiết bị, lấy từ smart_home.get_status" | 4 | G30, G31 |
 | E9 | `x-one-of`: gold chọn nhóm nào, có điền cả hai không. Phép thử trên gold train | mập mờ-lựa chọn | "x-one-of (at least one of the listed groups is required" | 6 | G32 |
 | E10 | Thực thể theo quan hệ hoặc thuộc tính ("mẹ", "hết đèn tầng một"): lọc tập bằng code trên kết quả read, mỗi thiết bị một call | đòn bẩy | "Tắt hết đèn tầng một"; "Chuyển cho mẹ 500 nghìn" | 5 | G33 |
@@ -105,7 +108,7 @@
 | E13 | History ở test có thể chỉ có audio, phải chạy ASR mọi lượt (tốn thời gian). Phép thử: xem trường `history` của public | mập mờ-lựa chọn | "every earlier user turn in history" | 7 | G42 |
 | E14 | `final_state` chỉ chứa các app bị đổi, không dùng để tính hash | bẫy | "the full data of every app the gold calls changed" | 1 | G46 |
 | E15 | Đọc mã nguồn `zaic_tools` khi phát triển là hợp lệ (không thuộc `*_environment/`) | đòn bẩy | "The organisers provide the zaic_tools Python library" | 2 | G57 |
-| E16 | Decode có ràng buộc theo JSON Schema của tool đã lọc | đòn bẩy | "each exposing a set of tools described by a JSON schema" | 4 | G62 |
+| E16 | Decode có ràng buộc theo JSON Schema của tool đã lọc **[Sửa 03/11: xem "Bổ sung 03/11"]** | đòn bẩy | "each exposing a set of tools described by a JSON schema" | 4 | G62 |
 | E17 | Nếu `validate` kiểm cả `x-ref` thì dùng nó để dò ID mà không tốn call | mập mờ-tận dụng | "Check arguments against the tool schema (nothing is executed)" | 1 | G15 |
 
 ### D: dữ liệu (8)
@@ -113,11 +116,11 @@
 | Mã | Mục | Loại | Trích đặc tả | Nguồn | Gộp từ |
 |---|---|---|---|---|---|
 | D1 | Train có `audio_text` cho mọi lượt, cùng `tool_calls` và `tool_results`. Dùng để fine-tune ASR, huấn luyện planner theo bước với observation thật, huấn luyện trên đầu ra ASR nhiễu; dev lấy từ train | đòn bẩy | "Train samples also include audio_text … and the label" | 9 | G45 |
-| D1b | Tạo nhiều ToolEnv trên train (replay gold lấy hash, RL dùng env làm thưởng) | mập mờ-tận dụng | "Create exactly one ToolEnv per sample inside infer()." | 4 | G55 |
+| D1b | Tạo nhiều ToolEnv trên train (replay gold lấy hash, RL dùng env làm thưởng) **[Đề xuất 03/11 chưa áp: xem "Bổ sung 03/11"]** | mập mờ-tận dụng | "Create exactly one ToolEnv per sample inside infer()." | 4 | G55 |
 | D3 | Description viết "giọng tổng hợp và giọng thật", Data viết "khoảng 100% giọng thật": quyết định có augment bằng TTS không. Phép thử: nghe và thống kê âm học | mập mờ-lựa chọn | "synthetic and real voices"; "about 100% recorded by real speakers" | 6 | G39 |
 | D4 | Năng lực phải tổng quát; catalog đổi theo split. Thiết kế dựa trên schema, kiểm định bằng cách giữ lại cả app | đòn bẩy | "the capability you build is general"; "The catalog covers the whole split" | 6 | G60, cũ D2 |
 | D5 | Tiếng Việt chen từ tiếng Anh: chọn ASR, hotword từ catalog | bẫy | "possibly mixed with common English words" | 9 | G38, cũ N4 |
-| D6 | Giọng ba miền, **nhiều tuổi và giới, nhiều kênh thu** (loa, xe, tai nghe, đồng hồ; sửa 02/11): cân bằng hoặc augment dữ liệu ASR; đo WER theo nhóm | bẫy | "regions (North, Central, South)" | 4 | G40, cũ N5 |
+| D6 | Giọng ba miền, **nhiều tuổi và giới, nhiều kênh thu** (loa, xe, tai nghe, đồng hồ; sửa 02/11): cân bằng hoặc augment dữ liệu ASR; đo WER theo nhóm **[Sửa 03/11: xem "Bổ sung 03/11"]** | bẫy | "regions (North, Central, South)" | 4 | G40, cũ N5 |
 | D7 | Cùng câu nói, đổi `installed_apps` là đổi đáp án (làm / hỏi / `[]`): augment bằng cách gỡ app khỏi mẫu train | đòn bẩy | "if none of the available apps can handle the request" | 4 | G21 |
 | D8 | Lọc dữ liệu synthetic bằng replay qua ToolEnv train (chỉ giữ mẫu hợp lệ). Phụ thuộc D1b | đòn bẩy | "The environment checks each call against the tool schema, executes it" | 3 | G48 |
 
@@ -129,10 +132,10 @@
 | R2 | Dùng catalog và thống kê không nhãn của public (vd sinh dữ liệu cho 34 tool lạ): luật chỉ cấm gán nhãn | mập mờ-tận dụng | "Labelling public_test … to train or tune a solution is not allowed" | 4 | G49 |
 | R3 | Gán nhãn test, kể cả pseudo-label bằng model của đội và dò nhãn từng mẫu qua leaderboard | cấm trực tiếp | như R2 | 6 | G50, G51 |
 | R4 | Context 16K là giới hạn cấu hình hay số token thực dùng. Đặt `max_model_len=16384` thì thỏa cả hai cách hiểu | mập mờ-lựa chọn | "a context length of at most 16K (16,384) tokens" | 9 | G65 |
-| R5 | Cách đếm tham số: MoE, adapter, embedding. Lượng tử hóa không làm giảm số tham số. Phép thử: đếm cả hai cách | mập mờ-lựa chọn | "fewer than 6B parameters in total" | 9 | G63, G66 |
+| R5 | Cách đếm tham số: MoE, adapter, embedding. Lượng tử hóa không làm giảm số tham số. Phép thử: đếm cả hai cách **[Sửa 03/11: xem "Bổ sung 03/11"]** | mập mờ-lựa chọn | "fewer than 6B parameters in total" | 9 | G63, G66 |
 | R6a | 30 giây có tính thời gian nạp model không. Phép thử: nạp model + mẫu đầu có dưới 30 giây không | mập mờ-lựa chọn | "each sample must be processed within 30 seconds" | 4 | G67 |
 | R6b | Chạy song song nhiều mẫu, mỗi mẫu một ToolEnv | mập mờ-tận dụng | "The template below runs the agent on every sample" | 2 | G68 |
-| R7 | Chạy lại khác kết quả thì BTC lấy trung bình 5 lần. Các nguồn gây lệch: batch phụ thuộc mẫu, khác phần cứng (MIG vs A30), **rẽ nhánh theo đồng hồ thật** (dừng mềm theo thời gian còn lại) | bẫy | "If a re-run differs from the submitted results … 5 times" | 5 | G72, G73, G74 |
+| R7 | Chạy lại khác kết quả thì BTC lấy trung bình 5 lần. Các nguồn gây lệch: batch phụ thuộc mẫu, khác phần cứng (MIG vs A30), **rẽ nhánh theo đồng hồ thật** (dừng mềm theo thời gian còn lại) **[Sửa 03/11: xem "Bổ sung 03/11"]** | bẫy | "If a re-run differs from the submitted results … 5 times" | 5 | G72, G73, G74 |
 | R8 | "open-source" nghĩa chặt (OSI) hay open-weights | mập mờ-lựa chọn | "open-source models" | 2 | G84 |
 | R9 | Quá giờ hoặc lỗi là 0: watchdog, try/except, vẫn ghi dòng và giữ các call đã chạy | bẫy | "samples that time out or fail to execute score 0" | 9 | G67 |
 | R10 | Ngày phát hành trước 26/10/2026 và license phù hợp là điều kiện bắt buộc, áp cả cho checkpoint fine-tune và bản lượng tử hóa của bên thứ ba | bẫy | "released before 26 October 2026, provided their licences allow it" | 9 | G83 |
@@ -142,7 +145,7 @@
 | R14 | Inference offline: trọng số và tokenizer nằm trong image; dịch vụ sinh dữ liệu không được dùng lúc inference | cấm trực tiếp | "must run fully offline, with no external APIs or services at inference" | 9 | (mới; bản gộp G bỏ sót) |
 | R15 | Template chỉ là chú thích gợi ý cascade ASR → LLM, không bắt buộc. Speech-LLM đầu-cuối vẫn hợp lệ trong ngân sách tham số: **L0 vẫn mở** | mập mờ-tận dụng | "# Your pipeline: ASR (…) -> LLM -> env.call" | 2 (aL hiểu ngược) | G85, G94 |
 
-### S: nộp bài (8)
+### S: nộp bài (9, gồm S10 thêm 02/11)
 
 | Mã | Mục | Loại | Trích đặc tả | Nguồn | Gộp từ |
 |---|---|---|---|---|---|
@@ -151,9 +154,9 @@
 | S3 | `sample_submission` chỉ có ở public: script private không được phụ thuộc vào file này | bẫy | "sample_submission.jsonl # public_test only" | 4 | G78 |
 | S4 | Docker gồm code huấn luyện + dữ liệu, có review mã: huấn luyện tái lập được, ghi nguồn dữ liệu, không bảng tra theo id | bẫy | "including training code, inference code, and data"; "review source code" | 9 | G79, cũ N6 |
 | S5 | Tối đa 2 lần nộp Docker, chỉ chấm bản cuối: chỉ nộp lần 2 khi chắc chắn tốt hơn | bẫy | "Each team is allowed up to 2 submissions." | 9 | G80 |
-| S6 | Vòng private: số lần nộp, "chronological order" nghĩa là gì | mập mờ-lựa chọn | "displayed in chronological order" | 2 | G81 |
+| S6 | Vòng private: số lần nộp, "chronological order" nghĩa là gì **[Sửa 03/11: xem "Bổ sung 03/11"]** | mập mờ-lựa chọn | "displayed in chronological order" | 2 | G81 |
 | S7 | Email BTC là kênh giải các mập mờ không tự test được | đòn bẩy | "You may email to aichallenge@zalo.me" | 3 | G82 |
-| S8 | Leaderboard 5 lượt/ngày dùng làm A/B cho phần chấm không tái hiện được ở local, mỗi lần chỉ đổi một biến. Điểm public chỉ để tham khảo, dev chính lấy từ train | đòn bẩy | "up to 5 submissions per day"; "for reference only" | 6 | G52, G53 |
+| S8 | Leaderboard 5 lượt/ngày dùng làm A/B cho phần chấm không tái hiện được ở local, mỗi lần chỉ đổi một biến. Điểm public chỉ để tham khảo, dev chính lấy từ train **[Sửa 03/11: xem "Bổ sung 03/11"]** | đòn bẩy | "up to 5 submissions per day"; "for reference only" | 6 | G52, G53 |
 | S10 | **Leaderboard chỉ xếp hạng theo điểm SLM** (model < 6B). Loại model được chọn khi nộp; gắn nhầm "APIs/Others" thì bài không được xếp hạng (đo ngày 02/11: bài 63.21 bị gắn APIs/Others) | bẫy | "Public Leaderboard rankings are based solely on SLM scores." (portal, không phải đặc tả) | — | (mới 02/11) |
 
 ### Bổ sung 02/11 (rà bão hòa: Claude web và một bản web thứ hai; câu trích đã đối chiếu bằng script với đặc tả, 22/22 khớp)
@@ -165,12 +168,36 @@
 | E20 | Tên riêng (liên hệ, bài hát, địa chỉ) có trong dữ liệu env, đọc được qua tool: có thể sửa transcript bằng danh sách thực thể sau khi read | đòn bẩy | "which the agent can read and change only through tool calls" | 1 |
 | R16 | Mốc 26/10/2026 và điều kiện license có thể áp cả cho **public data**, không chỉ model. Mặc định: áp cho cả hai | mập mờ-lựa chọn | "teams may use public data and open-source models released before 26 October 2026, provided their licences allow it" | 2 |
 | R17 | Phần cứng chấm là A30, kiến trúc Ampere (theo hiểu biết ngoài đặc tả: không có FP8 phần cứng). Lượng tử hóa và thời gian phải đo đúng cấu hình này | bẫy | "1 NVIDIA A30 GPU, a 16-core Intel Xeon Gold 6442Y CPU and 64 GB RAM" | 1 |
-| M21 | Hash do BTC replay là cuối cùng: env sinh ID / thời gian khi tạo thực thể thì hash local có thể lệch. A2-H9: replay gold khớp 1545/1545, nhưng chưa thử đổi thứ tự lệnh tạo | bẫy | "if the results differ, the organisers' result is final" | 1 |
-| M22 | Số lần ask, `tool_name` của ask, và có call nào sau ask không. A2-G5 đã đo: ask luôn 1 tham số, luôn là call cuối. Còn mở: `tool_name` là tool write đích hay không | mập mờ-lựa chọn | "Call sys.ask_missing_info to specify the intended tool and missing parameters" | 1 |
+| M21 | Hash do BTC replay là cuối cùng: env sinh ID / thời gian khi tạo thực thể thì hash local có thể lệch. A2-H9: replay gold khớp 1545/1545, nhưng chưa thử đổi thứ tự lệnh tạo **[Sửa 03/11: xem "Bổ sung 03/11"]** | bẫy | "if the results differ, the organisers' result is final" | 1 |
+| M22 | Số lần ask, `tool_name` của ask, và có call nào sau ask không. A2-G5 đã đo: ask luôn 1 tham số, luôn là call cuối. Còn mở: `tool_name` là tool write đích hay không **[Sửa 03/11: xem "Bổ sung 03/11"]** | mập mờ-lựa chọn | "Call sys.ask_missing_info to specify the intended tool and missing parameters" | 1 |
 | S9 | `sample_submission.jsonl` của public trông như đáp án thật. Dùng nó để hiệu chỉnh tỉ lệ `[]` có thể rơi vào luật cấm gán nhãn (R3). Mặc định: chỉ dùng làm mẫu định dạng | mập mờ-lựa chọn | "Submission file example (three lines of public_test/sample_submission.jsonl)" | 1 |
 
 **Bác:** đề xuất hạ R3 (pseudo-label bằng model của đội) thành mập mờ. Mệnh đề chính "Labelling public_test or private_test … to train or tune a solution is not allowed" đã cấm; phần trong ngoặc chỉ nêu cách gán nhãn. Theo luật mập mờ đã chốt, như vậy là cấm trực tiếp. **Bác:** "hai trần tham số" (R5 và K8 đã phủ).
-**Còn sót** (người rà tự nêu): khối mã mẫu, JSON ví dụ, lịch nộp private. Sau bổ sung, A1 có **77 mục**, cộng S10 lấy từ portal (78).
+**Còn sót** (người rà tự nêu): khối mã mẫu, JSON ví dụ, lịch nộp private. Sau bổ sung, A1 có **77 mục**; cộng S10 lấy từ portal là **78 mục**.
+
+### Bổ sung 03/11 (ma trận phủ đặc tả: 181 câu)
+
+Đặc tả cắt thành 181 câu (U001–U181), không bỏ câu nào. Luna gán mỗi câu một loại (CO: A1 đã nắm cùng ý; MOI: chưa nắm hoặc nắm thiếu/sai; KHONG: bối cảnh, lặp, hiển nhiên, ví dụ), Astra rà lại toàn bộ và chốt: **66 CO, 31 MOI, 84 KHONG** (đổi loại 52 câu so với Luna). 31 câu MOI gộp thành 17 đề xuất: 5 mục mới, 12 mục sửa. Mục sửa giữ câu cũ ở bảng trên, có đánh dấu trỏ xuống đây. 4 mục không câu nào trỏ tới: D8, E20, R6b (chiến lược suy ra, không phải câu luật) và S10 (lấy từ portal). Câu trích dưới đây chép từ `units.md`; script đối chiếu với đặc tả: 30/31 khớp nguyên văn, câu còn lại là khối cây thư mục (chỉ khác xuống dòng; từng dòng có trong đặc tả).
+
+| Mã | Thao tác | Nội dung | Trích đặc tả (câu U) | Quyết định bị ảnh hưởng |
+|---|---|---|---|---|
+| M12 | sửa | Mỗi call chỉ ghép với tối đa một call phía kia, nên call trùng chỉ thành thừa khi không còn call gold tương ứng để ghép; khử trùng phải dựa trên số lần thực sự cần, không làm vô điều kiện. | "Each call can match at most one call; order is not considered." (U037) | Tránh làm mất call khớp hoặc giữ call thừa khi tối ưu precision/recall. |
+| M21 | sửa | state_hash phải lấy từ env.get_state_hash() của zaic_tools, BTC replay tool_calls theo thứ tự bằng đúng phiên bản tương ứng và kết quả BTC là cuối nếu khác kết quả gửi. | "• Final state hash: Along with the tool calls, the agent submits a state_hash generated by the execution environment (env.get_state_hash()), which is used to verify the …" (U022); "The state_hash must be computed by the zaic_tools environment (env.get_state_hash()) and can be reproduced by the organisers, who replay the submitted tool_calls in …" (U035) | Chọn đúng nguồn hash, phiên bản replay và kiểm chứng trạng thái cuối; giữ các quan sát thử nghiệm riêng với phạm vi của chúng. |
+| M22 | sửa | Khi cần thông tin còn thiếu, gọi sys.ask_missing_info để chỉ tool đích và các tham số thiếu, và call này được chấm như mọi tool khác. | "• Request missing information: Call sys.ask_missing_info to specify the intended tool and missing parameters when additional information is needed." (U019); "• Missing information: sys.ask_missing_info is scored like any other tool;" (U039) | Tính ask vào ghép call và điểm; giữ câu hỏi về số lần/vị trí ask, không biến quan sát một tham số trên train thành giới hạn của params. |
+| M23 | thêm | Với gold rỗng, điểm là 1 chỉ khi danh sách gửi rỗng, còn với gold không rỗng thì điểm bằng 0 nếu hash sai hoặc M = 0, nếu không bằng 2PR/(P+R), trong đó P = M/(M+U), R = M/G, M là số call khớp, U là call gửi không khớp kể cả lỗi schema, G là số call gold và điểm toàn bộ là 100/N lần tổng điểm trên N mẫu. | "• Out-of-scope samples: if the gold list is empty, the sample scores 1 only when the submitted list is also empty." (U038); "If the gold list is empty, the sample scores 1 only when the submitted list is also empty; otherwise it scores 0." (U041) | Có công thức đầy đủ để tính điểm, kiểm tra suy luận M13 và so chính sách thêm/bớt call; phần trung bình đã có ở M7. |
+| E2, D1b | sửa E2; D1b: **đề xuất, chưa áp** | Đặc tả yêu cầu đúng một ToolEnv mỗi mẫu và không nêu ngoại lệ cho train, nên E2 phải ghi nguyên phạm vi luật và D1b phải chuyển việc tạo nhiều env train thành câu hỏi chờ BTC xác nhận trước khi dùng để replay lặp hoặc RL. | "Each sample runs in its own ToolEnv, which must be created only once." (U069); "Rule: The agent/solution must not read, copy or parse any file under <split>_environment/ (including state.json); all app data is accessed only through the organisers' …" (U088) | Không triển khai ngoại lệ train chỉ suy từ vị trí infer trong template; các cách dùng env của D8 vẫn phải tuân thủ phạm vi được phép. Mâu thuẫn với quy ước "mập mờ-tận dụng" (mục 3): người dùng quyết định (mục 9) |
+| E6 | sửa | Mọi call trên env, thành công hay thất bại, đều được ghi log và phải xuất nguyên log bằng env.get_tool_calls() cùng hash cuối, không lọc call lỗi hoặc call thăm dò. | "Every call, successful or not, is logged; this call log, together with the final state hash, forms the submission." (U073); "env.get_tool_calls(), env.get_state_hash()" (U087) | Xuất đúng các call đã thực hiện, giữ đúng số call thừa và khả năng replay. |
+| E7 | sửa | x-ref yêu cầu đối số là ID hợp lệ trong dữ liệu app; lấy ID từ read/history là chiến lược có ích nhưng câu luật không giới hạn nguồn ID chỉ ở hai nơi đó. | "○ Parameters may carry x-ref (must be a valid ID in the app data), x-match: "fuzzy" (free text, scored by token-F1) and x-one-of (at least one of the listed groups is …" (U056) | Kiểm tra tính hợp lệ của ID, tránh bịa ID hoặc ép read không cần thiết chỉ do suy diễn về nguồn ID. |
+| E16 | sửa | Catalog của split mô tả mỗi tool bằng tên app.tool, mô tả, kind read/write/meta với sys.ask_missing_info thuộc meta, tham số JSON Schema và tóm tắt trường kết quả; dùng các thông tin này để chọn tool, ràng buộc đối số và nối các bước. | "• Available apps: the apps connected to the device (smart home, banking, ride-hailing, food delivery, email, …), each exposing a set of tools described by a JSON schema." (U012); "• (3) <split>_tools_catalog.json: the apps of the split and the schema of every tool — name (app.tool), description, kind (read, write, or meta for …" (U055) | Đọc đủ metadata để sinh call hợp lệ và dùng đúng kết quả read. |
+| D6 | sửa | Audio là WAV 16 kHz, mono, 16-bit, có người nói nhiều tuổi, giới và ba miền Bắc/Trung/Nam; danh sách thiết bị agent có thể chạy không chứng minh các kênh thu âm của dữ liệu. | "The next generation of devices - smart speakers, in-car assistants, smart TVs, earbuds, watches, home robots - will have small screens or none at all, yet they will …" (U002); "The competition data is anchored in everyday Vietnamese digital life - smart home, banking, ride-hailing, food delivery, email - with requests spoken in synthetic and …" (U008) | Cấu hình bộ đọc/tiền xử lý audio và đánh giá ASR theo nhóm có căn cứ; bỏ khẳng định nhiều kênh thu, giữ mâu thuẫn giọng tổng hợp/thật ở D3. |
+| D9 | thêm | Ba split cùng bố cục, train khoảng 1.600 mẫu có nhãn và public/private khoảng 600 mẫu mỗi split, với audio tại audio/<id>/<id>.wav, đầu vào <split>.jsonl có id/audio/context/history, catalog tại <split>_tools_catalog.json, dữ liệu môi trường tại <split>_environment/<id>/state.json chỉ để env nạp, thư viện zaic_tools riêng và sample_submission.jsonl chỉ có ở public. | "The data has three splits with the same layout: train (about 1,600 with labels), public_test (about 600 samples, for the public leaderboard) and private_test (about 600 …" (U046); "<split>/ # train / public_test / private_test ├── audio/<id>/<id>.wav # spoken request of each sample ├── <split>.jsonl # one sample per line ├── …" (U048) | Thiết kế bộ nạp đúng đường dẫn và trường dữ liệu, dự trù số mẫu/đánh giá, tránh đọc file cấm hoặc phụ thuộc file mẫu khi chạy private. |
+| R5 | sửa | Tổng số tham số của ASR, LLM và mọi thành phần khác phải nhỏ hơn 6B, đồng thời riêng LLM phải nhỏ hơn 5B; cách tính MoE/adapter/embedding còn cần làm rõ và lượng tử hóa không tự giảm số tham số. | "• Model size: the whole system (ASR, LLM and any other components) must have fewer than 6B parameters in total." (U133); "The LLM must have fewer than 5B parameters and a context length of at most 16K (16,384) tokens." (U134) | Chọn cấu hình thỏa đồng thời hai trần; context tối đa 16.384 token tiếp tục ở R4. |
+| R7 | sửa | Phải cố định mọi seed ngẫu nhiên và dùng giải mã tất định cho ASR/LLM, chẳng hạn greedy hoặc temperature = 0; nếu lần chạy lại khác kết quả đã nộp, BTC chạy Docker 5 lần và lấy điểm trung bình chính thức. | "• Reproducibility: fix all random seeds (Python, NumPy, PyTorch, …) and use deterministic decoding for ASR and LLM, such as greedy decoding or temperature = 0." (U142); "If a re-run differs from the submitted results, the organisers run the Docker image 5 times and use the average score as the official score." (U143) | Thiết lập seed cho toàn bộ pipeline và kiểm tra tái lập, không chỉ cấu hình decoder; vẫn giữ phân tích nguồn gây lệch riêng. |
+| S6 | sửa | Sau khi giải pháp được nộp và đóng băng, private_test cùng môi trường được phát hành lúc 09:00 ngày 20/11 trong vòng 20–23/11, đội chạy giải pháp đã nộp với zaic_tools được cấp và gửi JSONL qua Submission trước 23:59 GMT+7 ngày 23/11, BTC chạy lại Docker xác minh và xếp hạng cuối theo điểm private, còn bảng private hiển thị theo thời gian nộp. | "The data has three splits with the same layout: train (about 1,600 with labels), public_test (about 600 samples, for the public leaderboard) and private_test (about 600 …" (U046); "• Round 2 — Private Test: after teams submit and freeze their solutions, the organisers release private_test and its environment." (U128) | Chốt giải pháp trước khi thấy private, lập lịch chạy/nộp đúng hạn và phân biệt hiển thị với xếp hạng; không suy số lượt nộp private hoặc tự gán múi giờ cho mốc 09:00. |
+| S8 | sửa | Vòng public cho tối đa 5 lượt nộp mỗi ngày, quota đặt lại cuối ngày và điểm chỉ tham khảo trong phát triển. | "Scores appear on the public leaderboard and are for reference only during development." (U124); "Teams are allowed up to 5 submissions per day, and the quota will be reset at the end of each day." (U150) | Lập lịch thử nghiệm trong quota; giữ đề xuất A/B như chiến lược, không coi đó là quyền gán nhãn test. |
+| S11 | thêm | Nộp submission.jsonl dạng UTF-8 JSON Lines, đúng một dòng mỗi mẫu của split gồm id, tool_calls là log có thứ tự với name/arguments lấy từ env.get_tool_calls(), và state_hash lấy từ env.get_state_hash(), theo quy cách file mẫu. | "The agent produces an ordered list of tool calls (tool name and arguments) to handle the user's request." (U016); "• Final state hash: Along with the tool calls, the agent submits a state_hash generated by the execution environment (env.get_state_hash()), which is used to verify the …" (U022) | Tạo đầu ra đủ mẫu/đủ trường để BTC đọc và replay; không bắt buộc ensure_ascii=False nếu JSON vẫn hợp lệ và đúng dữ liệu. |
+| S12 | thêm | Vòng public từ 26/10 đến 16/11 nhận JSONL qua Submission trên portal, còn Docker đầy đủ code train, code inference và dữ liệu phải nộp qua Solution Submission ngày 16/11 trước 23:59 GMT+7. | "Public Test Round (October 26 – November 16) - Participating teams build their own solutions, run them on the organizers’ public test set, and submit result files …" (U149); "Scores and rankings will be displayed on the public leaderboard. - On November 16, participating teams must submit their complete solutions, including training code, …" (U151) | Đóng gói và chuyển đúng loại bài qua đúng kênh trước hạn; giới hạn hai lần và chỉ chấm bản cuối tiếp tục ở S5. |
+| S13 | thêm | Hướng dẫn chuyển giao Docker khuyến nghị cung cấp checksum và liên kết Google Drive công khai để BTC tải gói. | "Since the Docker file is usually quite large, teams should provide a checksum and a public Google Drive link so that the organizer can download it." (U152) | Chuẩn bị artifact tải được và thông tin đối chiếu; không tự thêm thuật toán checksum, không đổi should thành một lệnh cấm mới. |
 
 ### Kết quả review
 
@@ -268,7 +295,7 @@ Cột "Đổi so với bản 1": **giữ** / **sửa số** / **đảo kết lu�
 |---|---|---|---|---|
 | G1 | Read chiếm 45% call; trong 1599 read: **59% có giá trị được chép vào call sau**, 10% đứng trước `ask`, 9% là đáp án (call cuối), **22% không thấy dùng** (304/348 thuộc app khác app đích, tức đọc để quyết định có điều kiện) | 948 / 165 / 138 / 348 | **sửa số** (bản 1: "20% không dùng" do đếm sai; lần sửa đầu: 40%) | chính sách read (6) |
 | G2 | **75% giá trị `x-ref` chỉ lấy được từ kết quả read trước**; 25% từ lịch sử trợ lý; gần như không có trong lời nói hay ngữ cảnh | 961 / 316 / 1 | **mới** | bắt buộc đọc trước write có ID, trừ khi ID có trong lịch sử (6, 12) |
-| G3 | Phụ thuộc giữa call: 46% mẫu cần đúng 1 bước read → write, 8% cần 2 bước; **write gần như không phụ thuộc write** | độ sâu 0/1/2/3+: 716/589/126/3; write → write: 7/475 | **đảo kết luận** (bản 1: "427/475 phụ thuộc" do lỗi chỉ số) | vòng lặp ngắn là đủ (L0.2) |
+| G3 | Phụ thuộc giữa call: **41% mẫu có call (589/1434) cần đúng 1 bước read → write, 9% (126/1434) cần 2 bước** (sửa 02/11 khi kiểm lại A2: mẫu số là 1434 mẫu có call; bản trước ghi 46%/8%); **write gần như không phụ thuộc write** | độ sâu 0/1/2/3+: 716/589/126/3; write → write: 7/475 | **đảo kết luận** (bản 1: "427/475 phụ thuộc" do lỗi chỉ số) | vòng lặp ngắn là đủ (L0.2) |
 | G4 | Call đầu: read 64%, write 25%, ask 4%; 29% write không có read đứng trước | 984 / 390 / 60; 498/1725 | **mới** | (6) |
 | G5 | `ask`: luôn 1 tham số, luôn là call cuối; tham số hỏi là required đầu tiên 48%, required thứ 2–3 16%, **không thuộc required 36%** (thường là nhóm `x-one-of` hoặc tool không có required); 36% mẫu có `ask` đã write trước đó (5.1% toàn bộ mẫu) | 105 / 34 / 78; 79 | giữ + **mới** (tham số nào được hỏi) | chính sách ask (11), vị trí L0.4 |
 | G6 | Trường fuzzy: **88% đạt > 0.6 nếu tìm ở mọi nguồn** (lời nói, kết quả tool trước, ngữ cảnh, lời trợ lý); chỉ lời nói thì 60% | 649/740; 445/740 | **đảo kết luận** (bản 1: "42% bị viết lại") | lấy trường fuzzy từ đúng nguồn, không chỉ từ lời nói (12) |
@@ -323,14 +350,14 @@ Nguồn: transcript có sẵn trên Datastore, không chạy job mới. `asr_ft_
 | AU2 | **Phần mất tập trung ở mẫu sai giá trị đối số:** 19 mẫu có giá trị đối số nói ra bị ASR chép sai mất 40,5 điểm (81,6 → 41,1), đóng góp 2,6/7,5 điểm. 37 mẫu `entity_error` mất 26,7 điểm, đóng góp 3,4. 89 mẫu WER = 0 (sau chuẩn hóa) không mất điểm (oracle 73,3, ASR 75,0; khác nhau ở dấu câu, cách viết số) | 19 / 37 / 89 mẫu | 4a (biasing theo danh bạ, catalog), 12 (neo đối số) |
 | AU3 | **Token đối số bị sai nhiều hơn token còn lại:** lỗi 9,9% (31/312) so với 7,9% (495/6235). Token đối số là các token của giá trị gold xuất hiện nguyên văn trong `audio_text`, căn hàng từ | 312 / 6235 token | 4a |
 | AU4 | **Lỗi theo loại giá trị** (120 giá trị nói nguyên văn): nội dung, tiêu đề tự do **38%** (15/39); tên riêng khác, truy vấn, loại **20%** (5/25); tên người 2,4% (1/41); địa điểm, phòng 0% (0/15); số điện thoại 0/6, số tiền, số lượng 0/22 (so sau khi đổi chữ số nói ra) | xem `a2audio.json` | Lỗi nặng nhất ở trường fuzzy (nội dung) và tên riêng (sách, podcast, kênh), không ở số |
-| AU5 | **Chỉ 120/759 giá trị đối số gold (16%) xuất hiện nguyên văn trong lời nói**; phần còn lại là ID, enum, giờ, số đã chuẩn hóa hoặc nội dung viết lại. Khớp với G2, G6 | 120 / 759 | phép đo AU3, AU4 chỉ phủ phần nói nguyên văn |
+| AU5 | **Chỉ 120/759 giá trị đối số gold dạng chuỗi (16%) xuất hiện nguyên văn trong lời nói** (828 giá trị nếu tính cả số và bool); phần còn lại là ID, enum, giờ, số đã chuẩn hóa hoặc nội dung viết lại. Khớp với G2, G6 | 120 / 759 | phép đo AU3, AU4 chỉ phủ phần nói nguyên văn |
 | AU6 | **Prompt v3 thật** (tokenizer Qwen3.5-4B rev 851bf6e, chat template + tools, `enable_thinking`): bước đầu p50 4.868, p95 7.495, max 8.920 token (train 1545); bước cuối (thêm call và kết quả gold) p50 5.233, p95 8.010, **max 9.718**. Tools chiếm khoảng 77% (JSON tools p50 3.747; 32 tool/mẫu). Không mẫu nào vượt 16.384 kể cả dự phòng 448 token sinh; 59 mẫu vượt 8.192 | 1545 mẫu | còn khoảng 6.200 token trống cho few-shot hoặc lịch sử dài (4b); cắt tool chỉ cần khi thêm ngữ cảnh lớn |
 
 Giới hạn: chỉ lượt cuối (lượt lịch sử không có gold). Đặc trưng người nói (giọng vùng, tốc độ) chưa đo. Bước cuối ở AU6 dùng kết quả gold làm proxy độ dài.
 
 ### E. Meta (không phải A2)
 - Bài nộp public: 0 call bị từ chối (đã kiểm chứng dương); hash chạy lại khớp hash đã nộp, nhưng đó chỉ là tự nhất quán.
-- **Sửa suy luận cũ**: proxy dev291 (57.86) cao hơn điểm thật (49.22) nghĩa là **proxy lạc quan**, đúng với giả thuyết dev chỉ có tool đã thấy. Cần dev giữ lại theo app.
+- **Sửa suy luận cũ**: proxy dev291 (57.86) cao hơn điểm thật (49.22) nghĩa là **proxy lạc quan**, đúng với giả thuyết dev chỉ có tool đã thấy. Dev giữ lại theo app đã có từ 30/10: fold lớn `app_holdout10` giữ riêng 10 app (#45, #64); từ 01/11 chọn model bằng e2e 453 mẫu (#208), dev291 cũ chỉ để tham khảo.
 - 6% gold rỗng ở public: chỉ là suy đoán từ leaderboard, không dùng cho quyết định.
 - Cần HPC (việc của đội): ~~ASR trên audio train (lỗi ở token đối số), chạy oracle transcript (H-e1), đếm token thật~~ đã đo 02/11 (mục F); còn đặc trưng người nói.
 
@@ -366,7 +393,7 @@ Người kiểm: `Mu` Muse · `GT` Gemini Task (gồm cả bản Task + Deep Res
 | Chiều | Lựa chọn sau khi sửa | Thay đổi so với bản 1 (người kiểm đề xuất) |
 |---|---|---|
 | **L0.1 Âm thanh đi qua dạng gì** | 1-best cascade · N-best/lattice vào LLM (gộp với "khối sửa lỗi ASR riêng") · trung gian âm vị (tiếng Việt chen tiếng Anh) · nhúng liên tục, một hoặc **nhiều encoder** · token rời rạc · lai transcript + audio · khung ngữ nghĩa trực tiếp từ audio · **lịch sử: audio mọi lượt, hay văn bản/trạng thái cho lượt cũ + audio lượt cuối** | Chuyển đi: "hợp nhất nhiều hệ" → trục 9 (GT, sM); "bộ kiểm đối chiếu audio" → trục 7 (GT, sM); "tự phiên âm rồi hành động trong một lượt" → trục 5 (GT); "truy hồi thực thể từ audio" → trục 12 (sM). Thêm "nhiều encoder" (GT) và "lịch sử bất đối xứng" (GT) |
-| **L0.2 Sinh hành động theo thời gian** | một lần cả chuỗi · vòng kín ReAct · kế hoạch DAG có biến giữ chỗ · DAG theo chặng + lập lại kế hoạch · code làm hành động · **planner + executor tách hai model** · mô phỏng trạng thái nội bộ trước khi gọi Env | "Hai LLM planner/executor" chuyển từ L0.3 sang (sM). "Tìm kiếm cây trong model" đổi thành "mô phỏng trạng thái nội bộ"; phần tìm kiếm nhiều nhánh khi sinh token chuyển về trục 5 (GT) |
+| **L0.2 Sinh hành động theo thời gian** | một lần cả chuỗi · vòng kín ReAct · kế hoạch DAG có biến giữ chỗ · DAG theo chặng + lập lại kế hoạch · code làm hành động · **planner + executor tách hai model** · mô phỏng trạng thái nội bộ trước khi gọi Env · **dự đoán tập call song song + executor lập thứ tự (L0.2-h, thêm 03/11, đã duyệt 03/11 (người dùng))** | "Hai LLM planner/executor" chuyển từ L0.3 sang (sM). "Tìm kiếm cây trong model" đổi thành "mô phỏng trạng thái nội bộ"; phần tìm kiếm nhiều nhánh khi sinh token chuyển về trục 5 (GT) |
 | **L0.3 Phân rã mô-đun** | một model đa phương thức · chuỗi model tuần tự (ASR → [sửa lỗi] → LLM) · router + chuyên gia LoRA theo app (nhãn **tool lạ: rủi ro cao**) | Bỏ "retriever + bộ sinh" (trùng L0.5) và "model + khối tất định" (hệ nào cũng có; thuộc trục 4, 7, 12) (GT) |
 | **L0.4 Vị trí đặt quyết định làm / hỏi / `[]`** | trong vòng lặp agent (`ask` là một tool) · hai tầng: cổng chặn sớm cho `[]` + vòng lặp cho làm/hỏi · kiểm sau khi sinh | Chỉ giữ **vị trí**; chính sách và ngưỡng chuyển về trục 11 (GT, sM). Bỏ "luôn gọi tool" (GT). Ghi chú: cổng chặn trước không xử lý được trường hợp "làm một phần rồi hỏi" (GT). aH đề xuất gộp hẳn vào L0.3: thiểu số, ghi lại |
 | **L0.5 Tri thức về tool nằm ở đâu** | trong trọng số (token chức năng, nhãn **tool lạ: rủi ro cao**) · trong prompt (đọc schema) · lai: embedding cho tool + nạp schema khi cần (ToolkenGPT) | Cách **chọn tập con** (top-k, phân cấp, bộ phân loại đa nhãn, DTDR) chuyển về L1 trục "dựng ngữ cảnh" (sM). Thêm ToolkenGPT (GT) |
@@ -417,7 +444,7 @@ Mã: A1 dùng mã gốc (`A1-final.md`); A2 dùng tiền tố `A2-` (`A2-v2.md`;
 | Chiều | Sự thật A trỏ tới | Cách tận dụng |
 |---|---|---|
 | L0.1 Âm thanh đi qua dạng gì | R15, D3, D5, E13; A2-I1, A2-I2, A2-E7 | Template không bắt buộc cascade nên L0.1 còn mở. Lịch sử ở public chỉ có audio, tổng audio tới 83 giây, nên ASR toàn bộ lịch sử có rủi ro timeout. 31/162 mẫu lỗi không do ASR, nên đổi L0.1 không giải quyết hết lỗi |
-| L0.2 Sinh hành động theo thời gian | E1, E2, M15; A2-G3, A2-G1 | Kết quả tool dùng được ở bước sau; không thử-sai trên env. 46% mẫu cần 1 bước read → write, 8% cần 2 bước; write gần như độc lập, nên vòng lặp ngắn (hoặc kế hoạch DAG nông) là đủ |
+| L0.2 Sinh hành động theo thời gian | E1, E2, M15; A2-G3, A2-G1 | Kết quả tool dùng được ở bước sau; không thử-sai trên env. 41% mẫu có call cần 1 bước read → write, 9% cần 2 bước (589 và 126 trên 1434; sửa 02/11); write gần như độc lập, nên vòng lặp ngắn (hoặc kế hoạch DAG nông) là đủ |
 | L0.3 Phân rã mô-đun | R13, R5; A2-H3 | Khối luật không tốn tham số. `validate` chỉ bắt lỗi schema, nên cần một khối kiểm ngữ nghĩa riêng (ID có thật, không có khóa lạ) |
 | L0.4 Vị trí quyết định làm / hỏi / `[]` | M6, M16, M17; A2-G5, A2-G11, A2-G12 | 36% mẫu có `ask` đã write trước, nên cổng chặn trước không đủ: quyết định hỏi phải nằm trong vòng lặp. Cổng `[]` dùng được tín hiệu lịch sử và số tool được cài |
 | L0.5 Tri thức tool nằm ở đâu | D4, E3, E16; A2-I3, A2-I5 | 34 tool lạ, 13 trong đó không giống tool train nào, nên tri thức "trong trọng số" thất bại với tool lạ. Đọc schema trong prompt là bắt buộc (nhãn "tool lạ") |
@@ -443,7 +470,7 @@ Mã: A1 dùng mã gốc (`A1-final.md`); A2 dùng tiền tố `A2-` (`A2-v2.md`;
 | Nội dung | Sự thật A trỏ tới |
 |---|---|
 | Nộp bài, Docker, tái lập | S1–S8, R7, R14, E5, E15 |
-| Validation / đo lường | S8, M7; A2-G10 (chia dev theo chữ ký cấu trúc), A2-E1…E6 (phân rã lỗi dev291), A2-H1; meta "proxy lạc quan → dev giữ lại theo app" |
+| Validation / đo lường | S8, M7; A2-G10 (chia dev theo chữ ký cấu trúc), A2-E1…E6 (phân rã lỗi dev291), A2-H1; meta "proxy lạc quan → dev giữ lại theo app" (đã có: fold lớn, gate 453 #208) |
 
 ### Tự kiểm
 - **Đủ:** mọi mã của A1 (69 mục) và A2 bản 2 (H1–H9, G1–G12, I1–I6, E1–E7) đều xuất hiện ít nhất một lần trong bảng trên. Đã đối chiếu từng mã khi lập bảng.
@@ -465,7 +492,7 @@ Cột "Mã A" là chỗ nối A → L2. Mã còn trống (6.12, 7.10, 11.3, 11.4
 
 Cột "Chạm" dùng tên số hạng theo tiêu chí đã chốt: hash, M (số call khớp), U (số call thừa), |G| (số call gold), quá giờ/lỗi, tie-break; thêm "gold rỗng" cho mẫu có gold `[]`. Cột "Nguồn" đếm trên 7 bản (C + 6 bản mù); `*` = mục ở phần "Thiếu trong khung"; `+r…` = do người kiểm thêm, không tính vào số nguồn.
 
-#### Trục 6: Điều phối với Env (16 họ)
+#### Trục 6: Điều phối với Env (17 họ, thêm 6.17 ngày 03/11)
 | Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
 |---|---|---|---|---|---|
 | 6.1 | Read bắt buộc trước write có `x-ref` (đồ thị read → write dựng từ catalog) | hash, M | E7, E8, A2-G2, A2-G4 | có | 7 |
@@ -484,6 +511,7 @@ Cột "Chạm" dùng tên số hạng theo tiêu chí đã chốt: hash, M (số
 | 6.14 | Call bù khi chuỗi write lỗi giữa chừng | hash | E2, E6, A2-H7 | có, nếu chỉ dùng call mới; không áp được cho tool tạo mới | 2: aF, GK* |
 | 6.15 | Gọi theo lô các call độc lập trong một lượt, không chờ LLM | quá giờ, tie-break | E1, M9, A2-G3, A2-I1 | có | 2: C, Mu (+rD, rF, rDR) |
 | 6.16 | Phân rã câu nhiều ý thành nhánh độc lập | hash, M, \|G\| | M16, M17, A2-G5 | có | 1: C (+rDR) |
+| 6.17 | Planner biểu tượng, phân cấp và solver ràng buộc: tổng hợp kế hoạch từ mục tiêu và action model bằng PDDL/STRIPS, tìm kiếm trên biến hữu hạn, HTN hoặc SMT/OMT; LLM chỉ dịch yêu cầu thành mục tiêu có kiểu | hash, M, U, quá giờ/lỗi | M1, M3, M12, M14, E1, E2, E6, E7, E19, D4, R5, R7, R9, R14, A2-G2, A2-G3 | có (planner cục bộ; trạng thái chỉ từ context/history và tool hợp lệ; không nhân bản Env; model dịch phải đúng ngân sách, offline và tất định; giới hạn tìm kiếm tĩnh) | 0 (+dò ngoài khung 03/11); đã duyệt 03/11 (người dùng) |
 
 #### Trục 7: Kiểm trước khi gọi Env (12 họ)
 | Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
@@ -563,6 +591,7 @@ Chuyển sang 4a: contextual biasing, TCPGen, gán nhãn ngôn ngữ mức khung
 | e. Code làm hành động | CodeAct / PAL | hash, M | E6, E10 | có; mọi call do code sinh ra đều phải nộp (E6) | 6 |
 | f. Planner + executor | Hai model · chung model nền + 2 LoRA | hash, M | R5 | có, nếu tổng < 6B và LLM < 5B | 6 |
 | g. Mô phỏng nội bộ | World model / rollout chỉ trong model | hash, U | E2 | có (không đụng env) | 7 |
+| h. Dự đoán tập call song song | Kiểu DETR: query học được + nhãn no-call, Hungarian matching loss bất biến hoán vị; executor giải phụ thuộc vào observation, gọi read trước, gắn ID thật rồi xếp thứ tự replay (xem L3 `L0.2-h`) | hash, M, U, gold rỗng, quá giờ/lỗi, tie-break | E1, E6, E7, E8, A2-G2, A2-H8, A2-H9 | có cho cách đặt bài toán (một ToolEnv, nộp mọi call đã thực thi, decode và phá hòa tất định, R4, R5, R7, R9, R10, R14); chưa có phép đo trên LifeMate | 0 (+dò ngoài khung 03/11); đã duyệt 03/11 (người dùng) |
 
 #### L0.5 Tri thức về tool nằm ở đâu
 | Lựa chọn | Họ | Chạm | Mã A | Luật BTC | Nguồn |
@@ -612,6 +641,7 @@ Nhật ký nhận/bác nằm trong hồ sơ quy trình (`L2b-v2.md`). Cột "Ngu
 | 1.12 | Đa dạng hóa khuôn câu nói | M | A2-G9 | có | 1: Mu |
 | 1.13 | Mẫu hỏi thiếu cho nhóm `x-one-of` (tham số hỏi không thuộc required) | M | A2-G5, M8 | có | 0 (+rM) |
 | 1.14 | Dữ liệu đối kháng gần-đúng cho cổng `[]` | gold rỗng | M6, M17 | có | 0 (+rM) |
+| 1.15 | Gán nhãn yếu / data programming: nhiều labeling function có quyền bỏ phiếu trắng, học độ tin cậy và tương quan để hợp nhất nhãn xung đột, tạo nhãn xác suất mở rộng train | M, U, hash, gold rỗng | D1, D4, D7, D8, R3, R5, R7, R14, A2-G5, A2-G12 | có (chỉ tạo nhãn cho dữ liệu phát triển hợp lệ; cấm gán nhãn public/private test để train hoặc tune theo R3; mô hình nộp phải thỏa R5, R7, R14) | 0 (+dò ngoài khung 03/11); đã duyệt 03/11 (người dùng) |
 
 #### Trục 2: Model nền / kiến trúc
 | Mã | Họ | Chạm | Mã A | Luật BTC | Nguồn |
@@ -625,6 +655,7 @@ Nhật ký nhận/bác nằm trong hồ sơ quy trình (`L2b-v2.md`). Cột "Ngu
 | 2.7 | MoE thưa trong ngân sách | M | R5 | chưa rõ (cách đếm tham số MoE, R5) | 1: D |
 | 2.8 | Tokenizer / backbone đa ngữ hoặc tiếng Việt; tiếp tục pretrain tiếng Việt (+rM) | M | D5 | có | 2: C, D |
 | 2.10 | ASR siêu nhẹ ngoài họ Whisper (Moonshine) | quá giờ | R5, R10 | chưa rõ (hỗ trợ tiếng Việt) | 1: Mu (+rD) |
+| 2.11 | NLU văn bản nhỏ không sinh tự do: encoder phân loại intent, gán nhãn slot hoặc khớp schema/template; compiler/policy tất định chuyển khung sang tool call, cập nhật theo kết quả read | hash, M, U, gold rỗng, quá giờ/lỗi, tie-break | M1, M6, M19, M20, E1, E3, E7, E16, D4, R5, R10, R11, R13, R14, A2-G2, A2-G9, A2-I3 | có (kiến trúc được phép; phải kiểm license, tổng tham số, thời gian và tất định của toàn pipeline theo R5, R9–R14) | 0 (+dò ngoài khung 03/11); đã duyệt 03/11 (người dùng) |
 | — | **Ràng buộc** (không phải họ): ngân sách tổng < 6B, LLM < 5B; mọi mô-đun có trọng số đều tính vào (2.9 cũ) | | R5 | | |
 
 #### Trục 3: Huấn luyện
@@ -753,6 +784,19 @@ Chuyển sang **L0.1:** tự phiên âm rồi hành động trong một lượt 
 | Kiểm mẫu việc G (phiên mở bản gốc) | phiên, 20 dòng (khoảng 10%), seed cố định | 18 đúng, 1 đúng một phần (OP-MBRD), 1 sai số (AskToAct: không có 3.684 truy vấn hay ICR 83,82; bản gốc ICR 63,88, CPS 65,92). **Kết luận của người kiểm khớp phiên 16/16 dòng trùng.** Hai lô Flash chạy chồng 19 dòng: khớp 17/19; 2 dòng lệch phiên mở bản gốc, đều theo kết luận chặt hơn (HyPoradise: 1,7 trên ATIS là H2T-ft T5, không phải H2T-LoRA) |
 | Kiểm chéo G lần 2 bằng họ model khác (tối 02/11) | Codex GPT-6.1 Sol high (184 dòng, 4 lô, 101–113 nguồn mỗi lô); Muse kiểm phụ 7 dòng | **Kết luận cuối 205 dòng** (theo Codex, dòng Codex không mở được thì theo người kiểm trước): **86 đúng, 59 đúng một phần, 45 sai ý nghĩa, 5 sai số, 9 không có số đo, 1 chưa kiểm.** Codex lệch Flash 89/184 dòng, gần như luôn theo hướng chặt hơn; lỗi hay gặp là sai ý nghĩa: win-rate ghi thành accuracy (ToolDec), trung bình trộn CER và WER (Uni-ASR), learned tool retriever ghi thành lọc theo app (TinyAgent), số FP32 ghi thành INT8 (Zipformer). Phiên mở bản gốc 3 dòng Codex bác: cả 3 Codex đúng. Muse khớp Codex 2/7. Codex mở được 2/3 dòng trước đó "chưa xác minh" (số khớp). **Bài học:** Flash, Muse và kiểm mẫu của phiên chủ yếu xác nhận con số có trong bài, ít bắt lỗi ý nghĩa; kiểm mẫu của phiên cũng sai một dòng (AskToAct: số khớp bản v1, phiên đọc bản v2) |
 | 9 dòng ⚠ vẫn sai + 2 dòng chưa kiểm | phiên | Đã thay cột số đo bằng số bản gốc. 2 dòng chưa kiểm phiên tự mở: 2407.21414 (7,55 là ngưỡng 0,5, Whisper Tiny, dev-clean; LLM sửa là GPT-3.5/4), 2605.15104 (Phi-4-MM 23,3; 62,2/60,4/58,9 là riêng Qwen3-Omni). Mở lại AnyTool (abstract +35,4%) và GPTQ (không có LLaMA; OPT-175B 8,34 → 8,37) |
+| Kiểm lại 766 dòng L3 cũ (phần 1, phần 2; tối 02/11) | Codex GPT-6.1 Sol high (20 lô, 100–120 nguồn mỗi lô); Muse kiểm phụ 60 dòng mẫu | **197 đúng, 366 đúng một phần, 127 sai ý nghĩa, 39 sai số, 19 không có số đo, 18 chưa kiểm.** Phần 1 (294 dòng): 66 / 148 / 48 / 11 / 10 / 11; phần 2 (472 dòng): 131 / 218 / 79 / 28 / 9 / 7. "Đúng một phần" phần lớn là số khớp nhưng thiếu điều kiện (model 8B không phải <5B, chỉ trên tập con, số trong abstract khác bảng): giữ số, ghi lưu ý. 166 dòng sai số hoặc sai ý nghĩa đã thay số theo bản gốc; 19 dòng không có số đo **bỏ** (duyệt theo ủy quyền). 86 dòng ⚠ đã sửa ở lượt trước: 31 đúng, 40 đúng một phần, 15 vẫn sai. Phiên mở bản gốc 3 dòng mẫu Codex bác (9.8-d đảo cột WSJ/ATIS và nhầm oracle; 8.4-e gán số PLD+ cho PLD; 3.2b-g +6,5 là multi-turn không phải Live): cả 3 Codex đúng. Muse khớp Codex 38/60; 19/22 dòng lệch là Codex thấy lỗi mà Muse cho đúng. Làn OpenRouter nemotron free không dùng được (không mở web, không ghi file) |
+| 19 dòng chưa mở được (18 dòng L3 cũ + 11.9-g) | Codex, lô bổ sung (66 nguồn, thử Semantic Scholar, OpenReview, DBLP, bản HTML, v1) | 6 đúng một phần, 8 sai ý nghĩa (đã thay số), 3 không có số đo và 2 vẫn không xác định được nguồn (12.12-a, 11.9-g): 5 dòng này **bỏ** (duyệt theo ủy quyền) |
+| Rà L4 sau lượt kiểm L3 | phiên | 23/316 dòng L4 có số cụ thể; dò từng số về dòng L3 hoặc A2 nguồn. 21 dòng khớp dòng L3 đúng / đúng một phần hoặc A2 (TinyAgent 80,06%, 1.397/2.762 token, recall 0,998 khớp bản gốc theo Codex). Sửa 2 dòng có số không nguồn: L0.1-h "giảm 80% thời gian xử lý âm thanh" (dòng L3 nguồn chỉ có ~80 MB bộ nhớ), 6.10 "đảm bảo 100% không quá 30s" (chưa có số đo) |
+| **Kiểm lần ba toàn bộ L3 theo bộ quy tắc (02–03/11)**: 936 dòng (743 L3 cũ + 193 dòng G; 124 dòng A2 kiểm riêng ở hàng dưới) | Luna (GPT-6, 39 lô, quy tắc R1: URL có phiên bản, câu trích nguyên văn, bảng quyết định 7 code) → script tải URL và dò câu trích → Astra (GPT-6, 40 lô, quy tắc R2: bắt buộc mở bản gốc khi hai người kiểm lệch, script không khớp, hoặc sắp thay số/bỏ dòng) → phiên tự mở bản gốc 60 dòng ngẫu nhiên | **290 đúng, 408 đúng nhưng thiếu điều kiện, 172 sai ý nghĩa, 30 sai số, 26 không có số đo, 10 chưa mở được bản gốc.** Astra mở bản gốc ở khoảng 98% số dòng. Script: câu trích của 841 dòng có nguyên văn trong bản gốc, 41 khớp một phần, 15 không tìm thấy, 3 không tải được (trạng thái ghi ở từng dòng). Đã gắn vào `decision-map-l3.md`: sai số / sai ý nghĩa thay số theo bản gốc (⚠); thiếu điều kiện giữ số, thêm điều kiện; không có số đo / chưa mở được **bỏ** (36 dòng). **Phiên tự kiểm 60 dòng ngẫu nhiên (seed 211): 60/60 kết luận khớp bản gốc**, nên tỷ lệ lỗi còn lại dưới khoảng 5% (độ tin cậy 95%). Lô Luna bỏ sót 28 dòng: đã chạy lô bù đủ ba bước |
+| **Kiểm chữ L4 (R3, 03/11)** | Astra, 8 gói; mỗi dòng L4 kèm các dòng L3 cùng họ đã chốt | 316 dòng L4. 112 dòng có sẵn chữ, 446 nhận định: **69 có căn cứ L3/A2, 69 quá mức căn cứ, 306 suy luận, 2 mâu thuẫn căn cứ.** Quá mức và mâu thuẫn đã có câu viết lại đúng mức căn cứ (ghi `[Kiểm R3 …]` ngay trong ô); suy luận giữ nguyên, đánh dấu là giả thuyết. 8 dòng L3 sửa số ở lô bù không làm căn cứ cho nhận định L4 nào. 204 dòng trước đó chỉ có tên biến: Sol viết cột Ảnh hưởng / Trade-off ngày 03/11, mỗi nhận định ghi `(căn cứ: mã)` hoặc `(suy luận)`, rồi Astra kiểm R3: **940 nhận định, 92 có căn cứ, 1 quá mức (đã viết lại), 847 suy luận, 0 mâu thuẫn**. Giới hạn: 204 dòng này chỉ có một người viết và một người kiểm; phần suy luận là giả thuyết, chưa thử trên LifeMate |
+| **A2 chạy lại (02/11)** | phiên | Chạy lại `a25.py`, `a2audio`, `tokcount`: ra **cùng số**. Kiểm thêm G1 45% (1599/3541), G5 79/217, I4 88/88, I6 3491, AU1–AU6: khớp. Sửa 2 mục do mẫu số: G3 (41%/9% trên 1434 mẫu có call), AU5 (759 giá trị chuỗi). Sửa 10 dòng L3 dẫn sai số A2. D2 chạy lại 03/11 trên máy local (bản sao `outputs/a23/e2e_8621` có sẵn, không cần job HPC; `a23.py` chỉ đọc `train.jsonl` và catalog): **ra kết quả giống hệt từng dòng** |
+| **A1 đối chiếu câu trích (02/11)** | script, với văn bản đặc tả | 91/92 câu trích có nguyên văn trong đặc tả; câu còn lại là S10, lấy từ portal |
+| **Nhất quán nội bộ (script, 03/11)** | phiên | Chạy lại sau mọi bổ sung: 1192 dòng L3 đủ 11 cột; mọi mã A1 (83) và A2 (46) được dẫn đều tồn tại; 0 lỗi |
+| **Dò ngoài khung (02/11)** | Codex Sol 128 hướng + Muse 99 hướng, không nhìn khung; Codex xếp vào khung; bằng chứng kiểm như L3 | Mục 8c: 21 nhóm khoảng trống, 3 họ L2 đề xuất mới (2.11, 6.17, 1.15) và L0.2-h |
+| **4 họ mới (03/11, người dùng duyệt)** | Sol viết, Luna R1 + Astra R2 kiểm | 1.15 gán nhãn yếu, 2.11 NLU nhỏ + compiler tất định, 6.17 planner biểu tượng (trục 6 thành 17 họ), L0.2-h dự đoán tập call. Mỗi họ: hàng L2, 4 dòng L3 (16/16 đúng; script khớp nguyên văn 13, một phần 2, 1 PDF Astra mở tay), 3 dòng L4 (52 nhận định: 19 có căn cứ, 31 suy luận, 1 quá mức và 1 mâu thuẫn đã viết lại) |
+| **Làm mù độ phủ 4 họ mới (03/11)** | Muse 78 dòng, agy 29, Sonnet 22 nguồn (hết hạn mức, tự ghi chưa xong), Claude web 32, Gemini 28; lọc trùng và ngoài họ còn 82 dòng; Luna R1 → script → Astra R2 | **17 đúng, 26 thiếu điều kiện (đã bổ sung), 19 sai số và 19 sai ý nghĩa (đã thay số theo bản gốc), 1 chưa mở được (bỏ)**; 81 dòng gắn vào L3 (1.15: 21, 2.11: 21, 6.17: 23, L0.2-h: 16). Câu trích cuối của Astra (82 dòng): script khớp nguyên văn 78, khớp một phần 2, không thấy 1, không chạy 1. Tỉ lệ đúng nguyên dạng theo nguồn: Muse 7/36, agy 2/9, Sonnet 3/4, Claude web 2/19 (11 sai số), Gemini 3/14 (7 sai ý nghĩa): số đo của bản web không dùng được nếu chưa kiểm. Lý do lọc: `hoan-thien-0211/blind-nf/loc-muse.md` |
+| **Ma trận phủ A1 (03/11)** | Luna gán 181 câu đặc tả, Astra chốt | 66 CO, 31 MOI, 84 KHONG; +5 mục (M23, D9, S11, S12, S13), sửa 12 mục, D1b để người dùng quyết (mục 3 "Bổ sung 03/11", mục 9). Câu trích 30/31 khớp đặc tả |
+| **Giới hạn còn lại (03/11)** | phiên | (1) 4 họ mới đi quy trình ngắn hơn họ cũ: không có vòng gộp 5 bản mù trước khi viết L2; làm mù chỉ bổ sung L3 sau đó. (2) 204 + 12 dòng L4 mới: một người viết, một người kiểm. (3) Câu portal (lịch, quota) nằm ngoài `dac-ta.md`, chỉ kiểm được theo bản đã chép. (4) 81 dòng mù chưa xét cột "Luật BTC" và "Ngôn ngữ, giọng". (5) Không có lượt tự kiểm mẫu riêng cho dòng mù; dựa vào Astra mở bản gốc và script câu trích |
 
 ### Lượt kiểm cuối trước khi duyệt (02/11; người dùng ủy quyền cho phiên tự kiểm và tự duyệt)
 | Kiểm | Kết quả |
@@ -822,14 +866,65 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 - L2 phần 2: cột "Mã A" ở mục 7b.
 - L3: cột "Mã A" của từng phương pháp trong `decision-map-l3.md` (cả hai phần). Các dòng có loại bằng chứng A2 nối thẳng một sự thật A2 vào phương pháp tận dụng nó.
 
+## 8b. Cơ hội: ẩn số trong cách BTC đo giờ (thêm 02/11)
+
+Không phải rủi ro: đây là các điểm đặc tả chưa nói rõ, khai thác được bằng lý thuyết và bằng các lần thử hợp lệ (hỏi BTC, đo trên phần cứng tương đương). Câu trích lấy nguyên văn từ đặc tả.
+
+| Ẩn số | Câu trích đặc tả | Vì sao là cơ hội | Cách làm rõ |
+|---|---|---|---|
+| 30 giây tính từ đâu tới đâu: có gồm nạp model, khởi động container, ASR lịch sử không (A1-R6a) | "each sample must be processed within 30 seconds; samples that time out or fail to execute score 0" | Nếu nạp model không tính vào từng mẫu thì ngân sách thật cho mỗi mẫu lớn hơn; có thể dùng model hoặc số bước suy luận nhiều hơn | Hỏi BTC; đo riêng thời gian nạp và thời gian từng mẫu |
+| Ai đo giờ ở vòng private | "Participating teams will run their submitted solutions on this set and submit the result files (JSONL)"; "The organizer will evaluate the submitted solutions to verify results" | Kết quả private do đội tự chạy; giờ chỉ được BTC kiểm khi xác minh lại trên A30. Cần biết BTC chạy lại toàn bộ hay lấy mẫu, đo theo từng mẫu hay trung bình | Hỏi BTC; giữ log thời gian từng mẫu của lần chạy private |
+| "Thời gian xử lý trung bình mỗi mẫu" dùng cho tie-break đo thế nào (A1-M9) | "the team with the lower average processing time per sample ranks higher" | Tie-break thứ hai: mẫu nhanh có lợi khi bằng điểm. Biết cách đo (gồm nạp model hay không) thì tối ưu đúng chỗ | Hỏi BTC |
+| Chạy lại 5 lần lấy trung bình khi kết quả khác (A1-R7) | "the organisers run the Docker image 5 times and use the average score as the official score" | Giải mã tất định thì lần chạy lại trùng kết quả nộp; biết điều kiện kích hoạt chạy lại thì biết cần tất định tới mức nào | Kiểm tất định trên cùng phần cứng; hỏi BTC ngưỡng "differs" |
+
+## 8c. Dò ngoài khung: 21 nhóm khoảng trống (thêm 02/11)
+
+Mục đích: giảm thiên lệch do khung L0–L2 tự đặt ra (chỉ tìm trong các ô đã có thì không thấy hướng nằm ngoài ô). Hai danh mục liệt kê hướng giải **không nhìn khung**: Codex GPT-6.1 Sol (128 hướng) và Muse (99 hướng). Sau đó Codex xếp 227 hướng vào khung: **120 khớp họ đã có, 53 khớp một phần, 6 ngoài khung, 32 trùng nhau, 16 loại** (meta hoặc không phải policy). 59 hướng khớp một phần hoặc ngoài khung gom thành 21 nhóm dưới đây. Bằng chứng của mỗi nhóm được Luna kiểm theo R1, rồi Astra mở bản gốc và chốt theo R2, giống các dòng L3.
+
+Mọi nhóm là **giả thuyết** (mục 1, nhãn sự thật / giả thuyết): chúng là ứng viên thử nghiệm, chưa có số đo LifeMate. Ưu tiên cao/vừa/thấp là thứ tự ablation trên holdout train, không phải dự báo điểm. Nhóm có bằng chứng "bỏ" vẫn giữ làm hướng thử nhưng không có số làm căn cứ. Chi tiết từng hướng: thư mục ghi chú `hoan-thien-0211/oof/` (map.md, oof-sol.md, oof-muse.md; ngoài repo); kết luận Astra của từng lô ở `hoan-thien-0211/l3-v3/`.
+
+| Nhóm | Số hướng | Vị trí đề xuất | Ưu tiên | Bằng chứng sau kiểm (Astra, 02/11) |
+|---|---|---|---|---|
+| G01. Giá trị thông tin của read (tính cả hash, U, thời gian) | 2 | L3 dưới 11.16; nối 11.5, 6.3 | cao | **Không có số đo**: chỉ là suy luận từ đặc tả (ví dụ giả định); nguồn thực nghiệm không định danh được |
+| G02. Trace chuẩn và thư viện chương trình học từ nhãn | 4 | L3 6.13, 1.8, 3.5 | vừa | Voyager (GPT-4, Minecraft): 15,3× là số vòng prompting để mở wooden tool, không phải thời gian chạy. DreamCoder không có số gain. Khác miền |
+| G03. Chọn fuzzy theo rủi ro qua ngưỡng từng trường | 2 | L3 12.6; nối 11.5 | cao | **Nguồn dẫn không tồn tại** (ID trỏ sang bài khác). Còn lại suy luận số học từ công thức token-F1 của đặc tả |
+| G04. Tập tham số thiếu tối thiểu khi có nhiều nhóm thay thế | 1 | L3 11.7; nối 7.5, 12.12, 1.13 | cao | **Không có số đo**: chuẩn JSON Schema chỉ định nghĩa anyOf/oneOf |
+| G05. NLU văn bản nhỏ thay bộ sinh LLM tự do | 9 | **L2 2.11 đề xuất, trục 2** | cao | Đúng: JointBERT, SNIPS intent 98,6%, slot-F1 97,0%, sentence acc 92,8%; ATIS 97,5/96,1/88,2% (Bảng 2). Tiếng Anh, văn bản sạch |
+| G06. Biểu diễn ngữ nghĩa có cấu trúc, scope, compiler | 8 | L3 12.5, 6.16, L0.2-e, 12.3 | vừa | TRANX GEO 87,7%, ATIS 86,2%, DJANGO 73,7%, WikiSQL EM 62,9%/EX 71,7%; điều kiện: GEO/ATIS/DJANGO có parent feeding, WikiSQL không (Bảng 1–3) |
+| G07. Search có cấu trúc trên subtree/cây/graph nháp | 3 | L3 5.6 | thấp | ToT GPT-4 Game of 24 74% so CoT 4% (b=5); GoT giảm median sorting error khoảng 62% và cost >31% so ToT (P=128, 100 mẫu, temperature 1) |
+| G08. Belief state, revision, provenance, bất định hội thoại | 8 | L3 4b.4, 12.14, 12.5 | cao | SOM-DST JGA 51,38%/52,57% (MultiWOZ 2.0/2.1); 61,3% thuộc TripPy-LSTM, MRF 60,1% |
+| G09. Planner biểu tượng, phân cấp, solver ràng buộc | 7 | **L2 6.17 đề xuất, trục 6** | vừa | LLM+P/GPT-4, 7 miền × 20 bài, có ví dụ in-context và domain PDDL do người viết; 90/95/85% giải tối ưu Blocksworld/Grippers/Storage |
+| G10. Truy hồi theo token, utility demonstration, bộ nhớ skeleton | 4 | L3 4b.2a, 4b.5 | vừa | kNN-LM 247M + cache, WikiText-103 PPL 15,79 so 18,65; khác bài toán |
+| G11. Audio theo chunk, decoder lai, semantic deliberation | 4 | L3 2.2, 8.10, L0.1-g | thấp | Đúng: streaming multi-intent SLU, intent detection khoảng 97% trên FSC multi-intent |
+| G12. Tích hợp bất định âm thanh ở tầng ngữ nghĩa | 2 | L3 L0.1-b; nối 4a | vừa | **Sai ý nghĩa đã sửa**: 59% giảm WER tương đối là của RoSI (trie động + beam search sửa đổi, wav2vec2-large, 735 lệnh robot tiếng Anh), không phải WFST |
+| G13. Chuẩn hóa Unicode/kiểu theo đúng chế độ match | 2 | L3 12.5, 7.6 | cao | **Không có số đo**: UAX #15 chỉ quy định cơ chế chuẩn hóa |
+| G14. Học từ lỗi và chứng cứ ngoài gold trace tĩnh | 5 | L3 1.8, 1.9, 3.3 | vừa | Đúng ở mức cơ chế (DAgger); không có số gain |
+| G15. Gán nhãn yếu bằng nhiều luật có mô hình nhiễu | 1 | **L2 1.15 đề xuất, trục 1** | vừa | Snorkel user study: 2,5 giờ viết labeling function so 7 giờ gán tay (suy từ 10 giây/nhãn) |
+| G16. Tối ưu nhóm khó bằng mục tiêu worst-group | 1 | L3 3.9; nối 1.7 | vừa | Group DRO: worst-group accuracy hơn ERM 10–40 điểm, cần regularization mạnh hoặc early stopping (Waterbirds, CelebA, MultiNLI) |
+| G17. Điều phối lượng tính toán trong cùng hệ | 2 | L3 8.12, 9.9 | vừa | PaLM 2-S* fine-tune revision/verifier, MATH 500 câu: >4× hiệu quả ngân sách so best-of-N khi phân bổ theo độ khó |
+| G18. Hậu điều kiện và bảo vệ phần trạng thái không được đổi | 1 | L3 7.12; nối 6.11a | cao | AppWorld GPT-4o + ReAct: task goal completion 48,8% Test-N, 30,2% Test-C |
+| G19. Dự đoán tập call với no-call và Hungarian loss | 1 | **L0.2-h đề xuất** | thấp | Nguồn thứ cấp thay bằng DETR v1: ResNet-50 khoảng 41M, COCO val box AP 42,0, train 500 epoch, 100 query; khác miền |
+| G20. Ranh giới áp grammar giữa reasoning và action | 1 | L3 5.1, 5.5 | vừa | **Chưa mở được bản gốc** (trang dẫn không mở được): không có số làm căn cứ |
+| G21. Phản biện tương tác trước khi hợp nhất ứng viên | 1 | L3 9.1 | thấp | Multiagent Debate gpt-3.5-turbo, 3 agent/2 vòng: Arithmetic 67,0→81,8%, GSM8K 77,0→85,0% (100 bài mỗi tập) |
+
+Điều rút ra: khung bao phủ phần lớn hướng (120/227 khớp, 6/227 ngoài khung). Ba chỗ khung thiếu cả một họ L2: **NLU văn bản nhỏ + compiler (2.11)**, **planner biểu tượng (6.17)**, **gán nhãn yếu (1.15)**; cộng một cách đặt L0 mới (**L0.2-h**, dự đoán tập call). Bốn nhóm ưu tiên cao nhưng không có số đo ngoài (G01, G03, G04, G13) đều là logic nhỏ suy từ đặc tả: kiểm được trực tiếp bằng ablation trên train.
+
 ## 9. Việc còn mở
 | Việc | Ghi chú |
 |---|---|
-| Kiểm chéo thêm phần 2 bằng họ model khác (Claude, Gemini) | Khi có quota. Phần 2 mới chỉ có người kiểm cùng họ model với người làm mù |
+| ~~Kiểm chéo thêm phần 2 bằng họ model khác~~ | **Xong 02/11** (Codex kiểm lại toàn bộ L3 cũ, mục 8) |
 | ~~A2 nhóm âm thanh: ASR train, lỗi token đối số, đếm token thật~~ | **Xong 02/11** (mục 4F, từ transcript có sẵn, không chạy job). Còn: đặc trưng người nói; lượt lịch sử (không có gold); đo trên 453 mẫu hoặc tập giữ app |
 | ~~9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, kiểm chéo việc G~~ | **Xong 02/11** (mục 8). Đã duyệt: 11 dòng không có số đo **bỏ**; 3 dòng không mở được bản gốc **giữ, không dùng làm căn cứ** |
-| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: dev giữ lại theo app |
-| ~~Kiểm chéo việc G bằng họ model khác~~ | **Xong 02/11** (Codex, mục 8). Còn 1 dòng không mở được bản gốc (11.9-g) |
-| Kiểm lại ý nghĩa ở L3 phần 1, phần 2 (890 dòng, phần lớn chỉ một người kiểm Flash/DeepSeek/Muse) | Lượt G cho thấy người kiểm dễ dãi bỏ sót lỗi ý nghĩa ở gần một nửa số dòng mà Codex bắt được; nên cho Codex kiểm lại, ưu tiên các dòng dùng làm căn cứ quyết định |
-| A1 chưa bão hòa | Ước lượng còn khoảng 5 mục nhỏ chưa ai thấy |
+| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: đo tách lỗi ASR/planner trên fold lớn (app lạ) |
+| ~~Kiểm chéo việc G bằng họ model khác~~ | **Xong 02/11** (Codex, mục 8). 11.9-g không mở được sau hai lượt: đã bỏ |
+| ~~Kiểm lại ý nghĩa ở L3 phần 1, phần 2~~ | **Xong 02/11** (mục 8): 766 dòng ngoài A2 |
+| ~~18 dòng L3 cũ Codex không mở được bản gốc~~ | **Xong 02/11** (mục 8): 14 dòng giữ có số theo bản gốc, 5 dòng bỏ (gồm 11.9-g) |
+| ~~Rà lại L4 sau lượt kiểm L3 cũ~~ | **Xong 02/11** (mục 8): sửa 2 dòng số không nguồn |
+| ~~A1 chưa bão hòa~~ | **Xong 03/11** (mục 3, "Bổ sung 03/11"): ma trận phủ 181 câu đặc tả, +5 mục, sửa 12 mục. Câu từ portal ngoài `dac-ta.md` (lịch, quota) chỉ kiểm được trong phạm vi bản đã chép |
+| **Người dùng quyết: D1b (nhiều ToolEnv trên train)** | Astra đề nghị chuyển thành câu hỏi BTC vì luật "exactly one ToolEnv per sample" không nêu ngoại lệ train; trái quy ước "mập mờ-tận dụng" đã duyệt nên chưa áp. Ảnh hưởng: replay gold lấy hash, RL dùng env làm thưởng (trục 1, 3) |
+| ~~Kiểm toàn bộ L3 theo bộ quy tắc, kiểm chữ L4, chạy lại A2, đối chiếu A1, dò ngoài khung~~ | **Xong 03/11** (mục 8, 8c) |
+| ~~Thêm 4 họ từ dò ngoài khung và làm mù độ phủ~~ | **Xong 03/11** (mục 8): 4 họ gắn vào L2/L3/L4; 81 dòng L3 từ 5 bản mù. Còn: cột "Luật BTC" và "Ngôn ngữ, giọng" của dòng mù |
+| Hỏi BTC 4 ẩn số đo giờ (mục 8b) | Cơ hội, không phải rủi ro; cần người dùng quyết định có hỏi không |
+| Thử các nhóm khoảng trống ưu tiên cao (mục 8c: G01, G03, G04, G05, G08, G13, G18) | Giả thuyết; ablation trên holdout train |
+| 10 dòng L3 chưa mở được bản gốc và 15 dòng script không tìm thấy câu trích | Đã bỏ hoặc ghi trạng thái ở từng dòng; không dùng làm căn cứ |
 
