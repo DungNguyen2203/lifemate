@@ -16,10 +16,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
     HF_HOME=/tmp/hf TRITON_CACHE_DIR=/tmp/triton TORCHINDUCTOR_CACHE_DIR=/tmp/inductor XDG_CACHE_HOME=/tmp/cache \
     MPLCONFIGDIR=/tmp/mpl PYTHONPATH=/app/src
-RUN pip install torch==2.11.0 --index-url "$TORCH_INDEX" \
- && pip install transformers==5.21.0 accelerate==1.15.0 numpy==2.5.4 huggingface_hub==2.3.0 \
-    safetensors==0.8.0 tokenizers==0.23.3 \
- && if [ -n "$EXTRA_PIP" ]; then pip install $EXTRA_PIP; fi
+# One layer per install: a flaky network (02/11: SSL INVALID_SESSION_ID from PyPI behind the UIT proxy) then only
+# re-runs the failed step on the next build, not the 3 GB torch download.
+RUN pip install torch==2.11.0 --index-url "$TORCH_INDEX"
+RUN pip install transformers==5.21.0 accelerate==1.15.0 numpy==2.5.4 huggingface_hub==2.3.0 \
+    safetensors==0.8.0 tokenizers==0.23.3
+RUN if [ -n "$EXTRA_PIP" ]; then pip install $EXTRA_PIP; fi
 COPY --from=models asr /models/asr
 COPY --from=models llm /models/llm
 WORKDIR /app
