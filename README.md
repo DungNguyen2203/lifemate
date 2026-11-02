@@ -56,12 +56,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 03:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 09:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| **Final v5 A: soup augfix 2 seed trên 1545** (8571 + 8572 → 8573 → 8574), ASR 7244, SNAPS 4 loại, small 1g | public 634 | validate OK, 632 ok + 2 dòng partial (lặp tới giới hạn bước); p50/p95/max 9.6 / 19.6 / 25.3s (4 > 25s, 0 > 30s); 297/634 dòng khác v3 think0 | **public 61.87** < v3 think0 62.14 (−0.27) → **không thay bản nộp chính**; soup +7.68 so seed xấu trên 453 không chuyển thành điểm public | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | KD học sinh 4B từ thầy 9B (recipe 8000a + KD 0.5, 8491 → 8492) | 453 | **60.89** vs 8000a 64.03 (Δ −3.14, P 0.03), 8267 56.32 (+4.57), soup 64.00 (−3.12, P 0.03) | = TB 2 seed (60.18), < ngưỡng 62 → **dừng KD từ 9B**; thầy 27B (T4) đi đường vết SFT, không KD logits | [#219](https://github.com/DungNguyen2203/lifemate/issues/219) |
 | think0 + augfix seed 2 (8504 → 8505) vs seed 1 (8328) | 453 | **59.27** vs 61.30 (Δ −2.02, P 0.13); TB 2 seed **60.29** ≈ augfix không nghĩ 60.18; max 15.3s | think0 không hơn augfix thường khi tính 2 seed; TB > 58.56 nên vẫn giữ bản B → đo soup fold 8326 + 8504 (8620 → 8621) để chọn A/B bằng dev | [#218](https://github.com/DungNguyen2203/lifemate/issues/218) |
 | **v5 T2-a: soup trọng số** 8000a + 8267 (2 seed augfix, wise_ft α 1; 8464 → 8465) | 453 | **64.00** vs seed tốt 64.03 (Δ −0.03, P 0.50) và seed xấu 56.32 (Δ **+7.68**, P 1.00); max 23.4s (normal) | **soup = seed tốt → hết xổ số seed; đạt mốc A (≥ 64)** → bản final soup trên 1545: augfix (8571 + 8572 → 8573 → public 8574), think0+augfix (8575 + 8320 → 8576 → public 8577) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
