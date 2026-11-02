@@ -56,12 +56,15 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 12:10**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 14:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| **v5 T5: ASR all 8662 + planner v3 think0 8005** (8663) | public 634 | validate OK, 633 ok + 1 partial (giới hạn bước); p50/p95/max 10.8 / 20.6 / 26.3s (3 > 25s); 220/634 dòng khác v3 think0 (ASR 7244) | **public 60.94** < v3 think0 62.14 (Δ −1.20: hoà theo luật nhưng nghiêng xấu) → **giữ ASR 7244**; chọn ASR bằng soup trên dev291 chưa nghe (8735 → 8737); huỷ soup ASR all 8738–8740 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
+| v5 T5: thước đo dev291 giọng chưa nghe: planner 8664 (recipe 8005 trên split.json) + ASR 7244 (8665) | dev291 | **64.80**; mất 35.2: ghi sai giá trị 10.2 (văn bản tự do lệch kiểu gold; tên/số do ASR), làm thừa / không hỏi lại 11.7, đọc lệch 7.5, thiếu call ghi 5.0 | mốc cho transcript gold (8666) và soup ASR (8737) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
+| Phân tích điểm mất: B-fold 8621 (453) + 8665 (dev291) | 453 / dev291 | 453 mất 37.6: làm thừa / không hỏi lại ≈ 17, call đọc lệch dù hash đúng ≈ 13, văn bản tự do ≈ 6. Trường fuzzy **không vào state hash** (19/19 và 16/16 mẫu chỉ lệch trường fuzzy vẫn khớp hash) nên chỉ mất phần F1; 9/19 lệch có token-F1 0.5–0.6 | → DPO r2 (#239) nhắm làm thừa / không hỏi lại / văn bản tự do; đổi model nền không còn đường (không LLM < 5B nào hơn Qwen3.5-4B tới 02/11) | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | Soup fold think0+augfix 8326 + 8504 (8620 → 8621) | 453 | **62.38** vs soup augfix 64.00 (Δ −1.62, P 0.18), seed 1 61.30 (+1.08), seed 2 59.27 (+3.11, P 0.98) | soup lại thắng TB seed; vẫn < soup augfix trên 453, nhưng 453 không dự đoán public → chọn A/B bằng điểm public | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | **Final v5 B: soup think0+augfix** (8320 + 8575 → 8576 → 8577), ASR 7244 | public 634 | validate OK, 632 ok + 2 partial; p50/p95/max 10.8 / 20.8 / 26.6s (5 > 25s, 0 > 30s); 281/634 dòng khác v3 think0, 287 khác A | **public 63.21** > v3 think0 62.14 (+1.07) → **bản nộp chính mới**; seed 8320 riêng chỉ 60.44 → soup gỡ seed xấu | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | **Final v5 A: soup augfix 2 seed trên 1545** (8571 + 8572 → 8573 → 8574), ASR 7244, SNAPS 4 loại, small 1g | public 634 | validate OK, 632 ok + 2 dòng partial (lặp tới giới hạn bước); p50/p95/max 9.6 / 19.6 / 25.3s (4 > 25s, 0 > 30s); 297/634 dòng khác v3 think0 | **public 61.87** < v3 think0 62.14 (−0.27) → **không thay bản nộp chính**; soup +7.68 so seed xấu trên 453 không chuyển thành điểm public | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
@@ -156,8 +159,9 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
+| v5 T3 DPO r2 | decode cross-fit mọi bước của 1545 mẫu train (8506/8512 trên 2 nửa fold train, 8326 trên 291 + 453; transcript ASR, think0), cặp sai theo scorer, bước 0 dùng chung lý do gold → DPO/RPO (lr 2e-5, β 0.1, rpo 1.0, on-policy) trên soup B → public ASR 7244; nhận nếu ≥ B + 2 | smoke 8840; 8841, 8842 → 8843 → 8844 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T2 soup B thêm seed | soup 3 (8005 + 8320 + 8575) → public; seed 3, 4 lệnh 8575 trên 1545 → soup 5 → public ASR 7244 / ASR all | 8714 → 8715; 8716, 8717 → 8718 → 8719 / 8720 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T5 soup ASR | ASR 7244 seed 2 trên split.json → soup với 7244 → dev291 WER/entity + e2e (planner 8664, so 8665); seed 2 của 8662 → soup → public với soup B | 8735 → 8736 → 8737; 8738 → 8739 → 8740 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
+| v5 T5 soup ASR | ASR 7244 seed 2 trên split.json → soup với 7244 → dev291 WER/entity + e2e (planner 8664, so 8665); seed 2 của 8662 → soup → public với soup B | 8735 → 8736 → 8737; ~~8738 → 8739 → 8740~~ (huỷ: ASR all public 60.94) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T6-a v6 (nộp lại sạch) | prompt v6 + think0 augfix fold 2 seed (fla, chỉ adapter) → soup → 453 (so 8621) + f291 ASR 7244 (so 8708); chỉ số chính: số mẫu `time_value` | 8741, 8742 → 8743 → 8744, 8745 (8518–8521 huỷ: cây cũ không bật fla) | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
 | v5 T5 ASR giọng mới | ASR large recipe 7244 train trên đủ 1545 → public với planner 8005 (bản chính); thước đo mới: planner recipe 8005 trên split.json → e2e dev291 (ASR 7244 chưa nghe) + gold | 8662 → 8663; 8664 → 8665, 8666 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T4 hấp thụ thầy | 1 job large ngay sau 8656: gom vết đã kiểm → KD dump 27B mỗi seed → học sinh rationale / rationale + KD → 453 + fold 291 ASR 7244 (66 chưa nghe) | large 8709 + normal/small 8691, 8693–8697, 8700–8704, 8707–8708, 8710–8713 (afterany 8656), xem handoff | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
