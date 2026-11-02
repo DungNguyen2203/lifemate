@@ -27,6 +27,17 @@ class TtsSynthTests(unittest.TestCase):  # v5 T5-c (#263), invented records only
             picked = [v for t, v in jobs if t == text]
             self.assertEqual(len(set(picked)), 2)
 
+    def test_central_dialect_texts_get_a_central_voice_first(self):
+        voices = ["v1", "v2", "c1", "c2"]
+        texts = ["Cái ni để ở mô rứa", "Mở mô hình nhà", "Đi mô rồi", "Bật đèn"]
+        jobs = assign_voices(texts, voices, 2, seed=3, central=["c1", "c2"])
+        for text in texts:
+            picked = [v for t, v in jobs if t == text]
+            self.assertEqual(len(set(picked)), 2)
+            if text != "Mở mô hình nhà" and text != "Bật đèn":
+                self.assertIn(picked[0], {"c1", "c2"})
+        self.assertEqual(assign_voices(texts, voices, 2, seed=3), assign_voices(texts, voices, 2, seed=3, central=()))
+
     def test_holdout_pairs_drop_texts_any_dev_record_says(self):
         rows = [{"text": "a", "ids": ["r1"]}, {"text": "b", "ids": ["r1", "r9"]}, {"text": "c", "ids": ["r2"]}]
         self.assertEqual(keep_rows(rows, {"r1", "r2"}), [rows[0], rows[2]])
