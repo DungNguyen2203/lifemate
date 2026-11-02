@@ -56,12 +56,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 22:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **03/11/2026 00:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| v5 T5: B + ASR all 8662 (8680) | public 634 | validate OK, 631 ok + 3 lỗi; p50/p95/max 10.9 / 20.7 / 27.7s; 214/634 dòng khác B | **public 63.09** vs B 63.21 (Δ −0.12, hoà); cùng chiều với 8005 (−1.20) → **giữ ASR 7244** (cũng là bản trong Docker) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T1-b luật hỏi lại + T1-c văn bản tự do (mô phỏng, thiết kế trên decode cross-fit fold-train 801) | fold-train 801 / fold 291 | hỏi lại: giá trị không có nguồn 1 đúng / 26 hại; id khớp không duy nhất 6 / 156 (tool lạ 4 / 50); danh bạ trùng tên khớp quy ước gold 64/65 nhưng model đã tự làm đúng; bỏ phiếu mẫu +0.08. Văn bản tự do: kiểu viết đã giống gold, chép cụm lời người dùng +4/−2 trường trên 306, MBR 5 mẫu +0.37 | **không bật luật nào**: lỗi hỏi lại là ngữ nghĩa, tập trung ở tool lạ (fold 291: ghi luôn 12 / hỏi đúng 7) | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
 | **v5 T3 DPO r2 trên soup B** (cặp on-policy cross-fit 8841/8842 → DPO/RPO 8843, 1022 dòng, lr 2e-5, β 0.1, rpo 1.0, 1 epoch → public 8844), ASR 7244 | public 634 | validate OK, 631 ok + 3 lỗi (1 giới hạn bước, 2 tool không có); p50/p95/max 10.5 / 20.9 / 28.6s (7 > 25s, 0 > 30s); 263/634 dòng khác B, rỗng 49 (B 44); train: rewards/accuracies 0.887, margin 2.03 | **public 62.25** < B 63.21 (Δ −0.96: hoà theo luật, nghiêng xấu) → **giữ B**; xoá `dpo_8843/merged` (giữ adapter) | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T5-c: ASR recipe 7244 + FLEURS + TTS VieNeu (9914 clip, 10.6h, câu miền Trung lấy giọng Trung; 8916 → 8917) + planner 8664 (8918) | dev291 | ASR WER **8.95%** / thực thể **13.40%** (7244: 8.80% / 12.71%); e2e **65.20** vs 8665 64.80 (Δ +0.40, CI90 [−2.42, 3.30], P 0.58, thắng/thua 20/22) | hoà, trong nhiễu seed ASR → **giữ ASR 7244**, dừng hướng TTS; xoá checkpoint 8917 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
@@ -163,6 +164,7 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
+| v5 T1-b' hỏi lại trên tool lạ (#238) | `--ask-cf-prob 0.25`: thêm bản sao song sinh của mục mà lệnh ghi chọn trong kết quả đọc (mọi danh sách, bỏ thao tác trên nhiều mục) → đáp án hỏi lại id; chỉ bước hỏi là target; 243/801 record fold-train đủ điều kiện (30 loại tool/tham số). Fold 2 seed (công thức 8326 / 8504) → soup → decode cross-fit f291 + r453 (số lần hỏi đúng ở bước gold hỏi trên tool lạ, so 7/21) + e2e 453 (so 8621 62.38) / f291 → nếu thắng: 1545 2 seed → soup → public | xem handoff | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
 | v5 T3 DPO r2 | decode cross-fit mọi bước của 1545 mẫu train (8506/8512 trên 2 nửa fold train, 8326 trên 291 + 453; transcript ASR, think0), cặp sai theo scorer, bước 0 dùng chung lý do gold → DPO/RPO (lr 2e-5, β 0.1, rpo 1.0, on-policy) trên soup B → public ASR 7244; nhận nếu ≥ B + 2. **Cặp xong:** on-policy ha 194 / hb 271 / f291 242 / r453 341 = 1048, bỏ 26 prompt > 8192 → **1022 dòng** DPO; lỗi trên 100 bước (đã sửa kiểu xml, PR #285) ha 13.2 / hb 19.4 | smoke 8840; 8841, 8842 ✔ → **8843 (đang train)** → 8844 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T2 soup B thêm seed | soup 3 (8005 + 8320 + 8575) → public; seed 3, 4 lệnh 8575 trên 1545 → soup 5 → public ASR 7244 / ASR all | 8714 → 8715; 8716, 8717 → 8718 → 8719 / 8720 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T5-c ASR giọng TTS | smoke VieNeu-TTS → TTS đủ (2 giọng/câu, câu có từ miền Trung lấy 1 giọng Trung) → ASR recipe 7244 + FLEURS + TTS (≤ 40%/epoch) trên split.json → dev291 WER/thực thể (so 7244) → e2e dev291 (planner 8664 merge lại từ adapter, so 8665). 8725 treo (small chỉ 4 CPU/job), 8907 lỗi tên giọng (PR #287: 25 preset, 2 giọng Trung Quang Sơn, Ngọc Trân) | smoke 8911 → TTS 8913 → ASR 8914; merge 8912 → e2e 8915 (cây `lifemate287`) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
