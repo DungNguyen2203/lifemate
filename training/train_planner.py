@@ -393,7 +393,9 @@ def train(args) -> None:
                 if step % 10 == 0 or args.probe:
                     log.write(json.dumps({"epoch": epoch, "step": step, "tokens": len(seq), "loss": round(running / counted, 4),
                                           "seconds": round(time.time() - started, 1),
-                                          "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}) + "\n")
+                                          "max_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2),
+                                          # 8656: 27B bf16 at ~34 s/step vs 12 in its probe; > 0 = allocator at the slice's limit
+                                          "alloc_retries": torch.cuda.memory_stats().get("num_alloc_retries", 0)}) + "\n")
                     log.flush()
                     running, counted = 0.0, 0
         if args.save_every_epoch and epoch + 1 < len(orders):  # P3: epoch adapters to average (wise_ft.py)
