@@ -3,12 +3,13 @@
 # for asr_train.sbatch (TTS_PAIRS=...). SDK + transformers 4.57.6 go to their own target dir (pylib/vieneu), never
 # into the shared venv; torch comes from the venv. Smoke: append --limit 16.
 # Submit: sbatch --chdir=/datastore/$USER/lifemate --export=ALL -J <user>_263_tts src/hpc/tts_synth.sbatch [args]
+# small: live QOS mig1-18 caps a job at 4 CPU (sacctmgr 02/11; the policy table says 12): 8 pends forever.
 #SBATCH --job-name=lifemate_tts
 #SBATCH --account=uit
 #SBATCH --partition=small
 #SBATCH --qos=mig1-18
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=40G
 #SBATCH --time=03:00:00
 #SBATCH --gres=gpu:1g.18gb:1
