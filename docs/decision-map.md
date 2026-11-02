@@ -7,7 +7,7 @@
 
 **Rủi ro lớn nhất của đội là đi sai hướng mà không biết.** Bản đồ này liệt kê những gì đặc tả và dữ liệu nói (tầng A), và những quyết định kỹ thuật phải chọn (B), rồi nối hai phần với nhau.
 
-Điểm public của đội 49.22 (hạng 99/228, ngày 29/10), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
+Ngày 29/10: điểm public của đội 49.22 (hạng 99/228; nay cao nhất 63.21, xem dòng dưới), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
 
 **Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
 
@@ -23,7 +23,7 @@
 | 36% mẫu có `ask` đã write trước khi hỏi; `ask` luôn 1 tham số, luôn là call cuối | Quyết định hỏi nằm trong vòng lặp, không chỉ ở cổng đầu |
 | Tổng audio mỗi mẫu (cả lịch sử) tới 69 giây (train), 83 giây (public) | Rủi ro timeout khi ASR toàn bộ lịch sử |
 | Dev291 chấm lại theo đặc tả: mất điểm lớn nhất là "có call khớp nhưng hash sai" (21% mẫu) | Ưu tiên độ đúng của write |
-| Proxy dev291 (57.86) cao hơn điểm thật (49.22): dev chỉ chứa tool đã thấy, còn 65% mẫu public có app lạ | Cần dev giữ lại theo app |
+| Proxy dev291 (57.86) cao hơn điểm thật (49.22): dev chỉ chứa tool đã thấy, còn 65% mẫu public có app lạ | Dev giữ lại theo app: đã có từ 30/10: fold lớn `app_holdout10` giữ riêng 10 app (#45, #64); từ 01/11 chọn model bằng e2e 453 mẫu (#208), dev291 cũ chỉ để tham khảo |
 | ASR 7244 làm mất 7,5 điểm proxy dev291 (oracle 72,3 → 64,8); lỗi dồn vào nội dung tự do (38%) và tên riêng (20%), số và tên người gần như không lỗi (A2 mục 4F) | Ưu tiên biasing/neo cho trường fuzzy và tên riêng hơn là ITN số |
 | A1-R7: dừng mềm theo thời gian còn lại (P30) làm kết quả phụ thuộc đồng hồ thật; A1-R12: temperature fallback của ASR họ Whisper không tất định | Kiểm hai chỗ này trong code |
 
@@ -357,7 +357,7 @@ Giới hạn: chỉ lượt cuối (lượt lịch sử không có gold). Đặc
 
 ### E. Meta (không phải A2)
 - Bài nộp public: 0 call bị từ chối (đã kiểm chứng dương); hash chạy lại khớp hash đã nộp, nhưng đó chỉ là tự nhất quán.
-- **Sửa suy luận cũ**: proxy dev291 (57.86) cao hơn điểm thật (49.22) nghĩa là **proxy lạc quan**, đúng với giả thuyết dev chỉ có tool đã thấy. Cần dev giữ lại theo app.
+- **Sửa suy luận cũ**: proxy dev291 (57.86) cao hơn điểm thật (49.22) nghĩa là **proxy lạc quan**, đúng với giả thuyết dev chỉ có tool đã thấy. Dev giữ lại theo app đã có từ 30/10: fold lớn `app_holdout10` giữ riêng 10 app (#45, #64); từ 01/11 chọn model bằng e2e 453 mẫu (#208), dev291 cũ chỉ để tham khảo.
 - 6% gold rỗng ở public: chỉ là suy đoán từ leaderboard, không dùng cho quyết định.
 - Cần HPC (việc của đội): ~~ASR trên audio train (lỗi ở token đối số), chạy oracle transcript (H-e1), đếm token thật~~ đã đo 02/11 (mục F); còn đặc trưng người nói.
 
@@ -470,7 +470,7 @@ Mã: A1 dùng mã gốc (`A1-final.md`); A2 dùng tiền tố `A2-` (`A2-v2.md`;
 | Nội dung | Sự thật A trỏ tới |
 |---|---|
 | Nộp bài, Docker, tái lập | S1–S8, R7, R14, E5, E15 |
-| Validation / đo lường | S8, M7; A2-G10 (chia dev theo chữ ký cấu trúc), A2-E1…E6 (phân rã lỗi dev291), A2-H1; meta "proxy lạc quan → dev giữ lại theo app" |
+| Validation / đo lường | S8, M7; A2-G10 (chia dev theo chữ ký cấu trúc), A2-E1…E6 (phân rã lỗi dev291), A2-H1; meta "proxy lạc quan → dev giữ lại theo app" (đã có: fold lớn, gate 453 #208) |
 
 ### Tự kiểm
 - **Đủ:** mọi mã của A1 (69 mục) và A2 bản 2 (H1–H9, G1–G12, I1–I6, E1–E7) đều xuất hiện ít nhất một lần trong bảng trên. Đã đối chiếu từng mã khi lập bảng.
@@ -915,7 +915,7 @@ Mọi nhóm là **giả thuyết** (mục 1, nhãn sự thật / giả thuyết)
 | ~~Kiểm chéo thêm phần 2 bằng họ model khác~~ | **Xong 02/11** (Codex kiểm lại toàn bộ L3 cũ, mục 8) |
 | ~~A2 nhóm âm thanh: ASR train, lỗi token đối số, đếm token thật~~ | **Xong 02/11** (mục 4F, từ transcript có sẵn, không chạy job). Còn: đặc trưng người nói; lượt lịch sử (không có gold); đo trên 453 mẫu hoặc tập giữ app |
 | ~~9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, kiểm chéo việc G~~ | **Xong 02/11** (mục 8). Đã duyệt: 11 dòng không có số đo **bỏ**; 3 dòng không mở được bản gốc **giữ, không dùng làm căn cứ** |
-| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: dev giữ lại theo app |
+| Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. **Đã có số tách lỗi ASR/planner trên dev291 (AU1, AU2): ASR mất 7,5 điểm proxy, oracle transcript 72,3.** Còn cần: đo tách lỗi ASR/planner trên fold lớn (app lạ) |
 | ~~Kiểm chéo việc G bằng họ model khác~~ | **Xong 02/11** (Codex, mục 8). 11.9-g không mở được sau hai lượt: đã bỏ |
 | ~~Kiểm lại ý nghĩa ở L3 phần 1, phần 2~~ | **Xong 02/11** (mục 8): 766 dòng ngoài A2 |
 | ~~18 dòng L3 cũ Codex không mở được bản gốc~~ | **Xong 02/11** (mục 8): 14 dòng giữ có số theo bản gốc, 5 dòng bỏ (gồm 11.9-g) |
