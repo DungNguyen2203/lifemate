@@ -25,14 +25,14 @@ END = "<|im_end|>"
 
 def dpo_rows(pairs: list[dict], render, *, max_prompt_tokens: int, sources: set[str] | None = None,
              seed: int = 20261031) -> tuple[list[dict], dict]:
-    """`render(messages, tools) -> (text, token count)`; drops over-long prompts and unwanted sources."""
+    """`render(pair) -> (text, token count)`; drops over-long prompts and unwanted sources."""
     rows, counts = [], {"skipped_long": 0, "skipped_source": 0}
     for pair in pairs:
         if sources and pair["source"] not in sources:
             counts["skipped_source"] += 1
             continue
         try:
-            text, count = render(pair["messages"], pair["tools"])
+            text, count = render(pair)
         except ContextBudgetError:
             counts["skipped_long"] += 1
             continue
@@ -80,6 +80,7 @@ def main(argv=None) -> int:
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--max-prompt-tokens", type=int, default=8192)
     parser.add_argument("--seed", type=int, default=20261031)
+    parser.add_argument("--max-steps", type=int, default=-1, help="smoke: stop after N optimizer steps")
     args = parser.parse_args(argv)
 
     import dataclasses
@@ -93,16 +94,21 @@ def main(argv=None) -> int:
 
     loss_kwargs = dpo_loss_kwargs({f.name for f in dataclasses.fields(DPOConfig)}, args.rpo_alpha)  # fail before loading
 
-    from train_planner import LORA_TARGETS
+    from train_planner import LORA_TARGETS, _template_kwargs
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
     kwargs = dict(revision=config["revision"], local_files_only=True)
     tokenizer = AutoTokenizer.from_pretrained(config["repo"], **kwargs)
     pairs = [json.loads(line) for path in args.pairs for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    render = lambda messages, tools: render_prompt(messages, tools, tokenizer, template_kwargs=config.get("chat_template_kwargs"))
+    # #239: a pair from a think0 decode says whether its step thinks; render it like SFT did (enable_thinking per step)
+    render = lambda pair: render_prompt(pair["messages"], pair["tools"], tokenizer,
+                                        template_kwargs=_template_kwargs(config, pair, 0 if "thinks" in pair else None))
     rows, counts = dpo_rows(pairs, render, max_prompt_tokens=args.max_prompt_tokens,
                             sources={s for s in args.sources.split(",") if s} or None, seed=args.seed)
     print(json.dumps({**counts, "trl": trl.__version__, "loss": loss_kwargs}))
+    for row in rows[:3]:  # #239: eyeball that prompt end, chosen and rejected render like SFT/inference
+        print(json.dumps({"prompt_end": row["prompt"][-300:], "chosen": row["chosen"][:500],
+                          "rejected": row["rejected"][:500], "source": row["source"]}, ensure_ascii=False))
     if not rows or not rows[0]["prompt"].startswith("<|im_start|>system"):  # system prompt + tools must lead the row
         raise ValueError("no DPO rows, or a prompt that does not start with the system turn")
     model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)
@@ -110,7 +116,8 @@ def main(argv=None) -> int:
     training_args = DPOConfig(
         output_dir=str(args.out), learning_rate=args.lr, num_train_epochs=args.epochs, beta=args.beta,
         **loss_kwargs, per_device_train_batch_size=1, gradient_accumulation_steps=args.grad_accum,
-        gradient_checkpointing=True, bf16=True, logging_steps=10, save_strategy="no", seed=args.seed, report_to=[],
+        gradient_checkpointing=True, bf16=True, logging_steps=10, save_strategy="no", max_steps=args.max_steps,
+        seed=args.seed, report_to=[],
         max_length=args.max_prompt_tokens + 512)
     import pyarrow as pa
 
