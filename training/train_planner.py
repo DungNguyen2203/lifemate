@@ -74,7 +74,8 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                 if thinks:
                     target = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END + target
                 if thinking and think_max_step is not None:
-                    earlier = [(rationales or {}).get(f"{example['id']}#{k}") if k <= think_max_step else None
+                    source = variant[0].get("rationale_id", example["id"])  # ask_cf: the original's steps
+                    earlier = [(rationales or {}).get(f"{source}#{k}") if k <= think_max_step else None
                                for k in range(example["step"])]
                     attach_rationales(example["messages"], earlier + ([None] if example.get("recovery") else []))
                 examples.append({**example, "tools": tools, "target": target, "noisy": noisy is not None,
@@ -519,7 +520,8 @@ def main(argv=None) -> int:
     parser.add_argument("--drop-app-prob", type=float, default=0.0, help="P33: drop each unused installed app")
     parser.add_argument("--recovery-prob", type=float, default=0.0, help="P33: add rejected-then-correct steps")
     parser.add_argument("--uninstall-prob", type=float, default=0.0, help="D4: + copy with the only used app removed")
-    parser.add_argument("--ask-cf-prob", type=float, default=0.0, help="D4: + copy with a twin found item -> ask")
+    parser.add_argument("--ask-cf-prob", type=float, default=0.0,
+                        help="D4/#238: + copy with a twin of the listed item the next write picks -> ask")
     parser.add_argument("--empty-read-prob", type=float, default=0.0, help="D4: + copy with empty search -> list")
     parser.add_argument("--rationale-max-step", type=int, help="#148: only steps <= N think (0: first step; time budget)")
     parser.add_argument("--rationales", type=Path, help="#148: JSON {\"<id>#<step>\": text}; config with enable_thinking")
