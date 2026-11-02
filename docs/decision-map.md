@@ -1,7 +1,7 @@
 # Bản đồ quyết định kỹ thuật LifeMate
 
 > Issue: #114. Cập nhật: 29/10/2026. Người duyệt: operator (`duytran2525`).
-> Trạng thái: **tầng A (A1, A2), khung B (L0, L1), nối A → B, tầng meta, L2 cho trục 6, 7, 11, 12 và L0.1, L0.2, L0.5: đã duyệt.** L3/L4 của cùng phạm vi: đã qua đủ 4 bước, chờ duyệt. **L2/L3/L4 cho các trục còn lại (1, 2, 3, 4a, 4b, 5, 8, 9) và L0.3, L0.4: đã qua đủ 4 bước, chờ duyệt** (#134). Chưa làm: chọn L0 (cần thí nghiệm).
+> Trạng thái: **tầng A (A1, A2), khung B (L0, L1), nối A → B, tầng meta, L2 cho trục 6, 7, 11, 12 và L0.1, L0.2, L0.5: đã duyệt.** **L3/L4 cùng phạm vi, và L2/L3/L4 cho các trục còn lại (1, 2, 3, 4a, 4b, 5, 8, 9) và L0.3, L0.4: đã duyệt 02/11** (#134; phiên duyệt theo ủy quyền của người dùng, sau lượt kiểm cuối ở mục 8). Chưa làm: chọn L0 (cần thí nghiệm).
 
 ## 0. Đọc nhanh
 
@@ -538,7 +538,7 @@ Chuyển sang trục 3: huấn luyện ép đọc schema (che tên hàm, xáo th
 | Trục 8 | Chạy theo lô, chạy ASR song song với bước sinh |
 | L0.4 | Bộ phân loại hành vi riêng, phần "quyết định trong cùng lần sinh" |
 
-## 7b. B: L2 các phần còn lại (bản 2, sau kiểm chéo; chờ duyệt)
+## 7b. B: L2 các phần còn lại (bản 2, đã duyệt 02/11)
 
 Phạm vi: trục 1, 2, 3, 4a, 4b, 5, 8, 9 và L0.3, L0.4. Quy trình 4 bước:
 1. phiên đề xuất;
@@ -694,7 +694,14 @@ Nhật ký nhận/bác nằm trong hồ sơ quy trình (`L2b-v2.md`). Cột "Ngu
 
 Chuyển sang **L0.1:** tự phiên âm rồi hành động trong một lượt (5.10 cũ); suy luận đan xen audio–văn bản.
 
-## 8. B: L3 và L4 (bước 4 xong, chờ duyệt)
+## 8. B: L3 và L4 (đã duyệt 02/11)
+
+### Lượt kiểm cuối trước khi duyệt (02/11; người dùng ủy quyền cho phiên tự kiểm và tự duyệt)
+| Kiểm | Kết quả |
+|---|---|
+| Cấu trúc (script) | 146/146 họ L2 có bảng L3; mọi mã A ở L2 và L3 đều thuộc tập hợp lệ (69 mã A1 + A2); 0 URL bọc google.com/search; 890 dòng L3, 98 dòng ⚠ |
+| Kiểm lại lần hai số đã thay | Mở bản gốc 4 dòng ⚠ chọn ngẫu nhiên trong 26 dòng có link arXiv (WhisperX, When2Call, LongFuncEval, GPTQ): **4/4 số người kiểm thay vào là đúng** |
+| Còn lại | 94 dòng ⚠ chưa kiểm lại lần hai; phần 2 chỉ có người kiểm cùng họ model với người làm mù. Các đề xuất bỏ/chuyển ở cột "Ghi chú gộp" được duyệt cùng |
 
 ### Phần 1: trục 6, 7, 11, 12 và L0.1, L0.2, L0.5 (30/10)
 
@@ -760,8 +767,8 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 ## 9. Việc còn mở
 | Việc | Ghi chú |
 |---|---|
-| Duyệt L2 phần 2 (mục 7b) và L3/L4 cả hai phần (mục 8) | Phần 2 chỉ có người kiểm chéo cùng họ model với người làm mù (Claude và Gemini web hết quota); có thể kiểm thêm khi có quota |
-| Kiểm lại lần hai các số đã thay ở dòng ⚠ | Phần 1: 44 dòng; phần 2: 53 dòng. Số thay lấy từ người kiểm chéo, phiên chưa đối chiếu lại |
+| Kiểm chéo thêm phần 2 bằng họ model khác (Claude, Gemini) | Khi có quota. Phần 2 mới chỉ có người kiểm cùng họ model với người làm mù |
+| Kiểm lại lần hai phần còn lại của các dòng ⚠ | Mẫu 4/4 đúng; còn 94 dòng chưa kiểm lại |
 | Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. Cần: chạy planner với transcript gốc trên dev291 (tách lỗi ASR/planner); dev giữ lại theo app |
 | A2 nhóm âm thanh | Cần HPC: ASR trên audio train (lỗi ở token đối số), đặc trưng người nói, đếm token thật bằng tokenizer |
 | A1 chưa bão hòa | Ước lượng còn khoảng 5 mục nhỏ chưa ai thấy |

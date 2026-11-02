@@ -1,6 +1,6 @@
 # Bản đồ quyết định LifeMate: L3 và L4 (phụ lục của `decision-map.md`)
 
-> Issue: #134. Cập nhật: 02/11/2026. **Trạng thái: cả hai phần đã qua đủ 4 bước (đề xuất, làm mù, gộp, kiểm chéo); chờ người dùng duyệt.** Tóm tắt: mục 8 của `decision-map.md`.
+> Issue: #134. Cập nhật: 02/11/2026. **Trạng thái: cả hai phần đã qua đủ 4 bước (đề xuất, làm mù, gộp, kiểm chéo) và đã duyệt 02/11** (phiên duyệt theo ủy quyền của người dùng; lượt kiểm cuối ở mục 8 của `decision-map.md`). Tóm tắt: mục 8 của `decision-map.md`.
 
 ## Cách đọc
 
@@ -9,7 +9,7 @@
 - **Ai nêu** (bản làm mù): D = DeepSeek V4.1 (OpenCode) · F = Gemini 3.8 Flash (agy) · M = Muse · S = Claude Sonnet 4.6 (agy) · GT = Gemini 4 Task (web) · GD = Gemini 4 Deep Research (web).
 - **Nguồn:** ✓ = tiêu đề arXiv khớp với tên ghi (kiểm bằng API, **không** có nghĩa là số đúng) · A2 = số đo nội bộ (mục 4 của bản đồ) · ? = chưa kiểm · ✗ = ID trỏ sang bài khác (hoặc tên ghi khác tiêu đề) · — = không tìm thấy.
 - **Kiểm chéo** (người kiểm mở bản gốc): rD = DeepSeek · rF = Gemini Flash · rM = Muse.
-- Dòng có **"⚠ Số trong bản mù sai; theo bản gốc (người kiểm): …"** là dòng người kiểm thấy sai số hoặc sai ý nghĩa. Cột số đo đã được **thay** bằng số người kiểm đọc từ bản gốc. Phiên chưa kiểm lại lần hai các số thay này.
+- Dòng có **"⚠ Số trong bản mù sai; theo bản gốc (người kiểm): …"** là dòng người kiểm thấy sai số hoặc sai ý nghĩa. Cột số đo đã được **thay** bằng số người kiểm đọc từ bản gốc. Phiên đã kiểm lại lần hai một mẫu 4 dòng: cả 4 đúng; các dòng còn lại chưa kiểm lại.
 - **Ghi chú gộp:** liên quan yếu, sai trục hoặc trùng: đề xuất bỏ hoặc chuyển. Các dòng này vẫn để lại để truy vết.
 - **L4:** hợp các biến mà người kiểm đề xuất giữ (1–3 biến mỗi phần); cột ảnh hưởng / trade-off lấy từ dòng khớp tên trong các bản làm mù.
 
