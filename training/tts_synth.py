@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 import time
 import wave
@@ -25,6 +26,8 @@ from lifemate.asr import SAMPLE_RATE  # noqa: E402
 from training.train_asr import _clips  # noqa: E402
 
 MIN_SECONDS, MAX_SECONDS = 0.3, 30.0  # drop broken generations and anything past one Whisper window
+# Central-dialect words ("mô" only after ở/đi/chỗ: "mô hình", "mô tả" are standard Vietnamese)
+CENTRAL = re.compile(r"(?<!\w)(?:ni|rứa|nớ|hỉ|chừ|(?:ở|đi|chỗ) mô)(?!\w)", re.IGNORECASE)
 
 
 def texts_by_record(records, train_ids: set) -> dict[str, list[str]]:
@@ -38,10 +41,16 @@ def texts_by_record(records, train_ids: set) -> dict[str, list[str]]:
     return {text: sorted(ids) for text, ids in out.items()}
 
 
-def assign_voices(texts, voices: list[str], per_text: int, seed: int) -> list[tuple[str, str]]:
-    """(text, voice) jobs: `per_text` distinct voices for each text, independent of input order."""
+def assign_voices(texts, voices: list[str], per_text: int, seed: int, central=()) -> list[tuple[str, str]]:
+    """(text, voice) jobs: `per_text` distinct voices for each text, independent of input order. A text with
+    Central-dialect words gets one `central` voice first: Central speakers are where ASR 7244 fails worst on
+    dev291 (8665 vs gold 8666), and 2 of 23 presets would read only ~9% of those texts."""
     rng = random.Random(seed)
-    return [(text, voice) for text in sorted(texts) for voice in rng.sample(voices, per_text)]
+    jobs = []
+    for text in sorted(texts):
+        first = [rng.choice(central)] if central and CENTRAL.search(text) else []
+        jobs += [(text, voice) for voice in first + rng.sample([v for v in voices if v not in first], per_text - len(first))]
+    return jobs
 
 
 def keep_rows(rows: list[dict], train_ids: set) -> list[dict]:
@@ -73,6 +82,7 @@ def main(argv=None) -> int:
     parser.add_argument("--limit", type=int, help="smoke: first N texts")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--backend", help="vieneu backend override, e.g. onnx")
+    parser.add_argument("--central-voices", default="", help="comma list of Central-accent presets (model card)")
     args = parser.parse_args(argv)
 
     import numpy as np
@@ -87,7 +97,10 @@ def main(argv=None) -> int:
     tts = Vieneu(**({"backend": args.backend} if args.backend else {}))
     voices = [label for label, _ in tts.list_preset_voices()]
     rate = int(getattr(tts, "sample_rate", 0) or 48000)
-    jobs = assign_voices(chosen, voices, args.voices_per_text, args.seed)
+    central = [v for v in args.central_voices.split(",") if v]
+    if set(central) - set(voices):
+        raise SystemExit(f"unknown preset voices: {sorted(set(central) - set(voices))}")
+    jobs = assign_voices(chosen, voices, args.voices_per_text, args.seed, central)
     by_voice: dict[str, list[str]] = {}
     for text, voice in jobs:
         by_voice.setdefault(voice, []).append(text)
