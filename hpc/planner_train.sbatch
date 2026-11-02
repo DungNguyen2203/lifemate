@@ -30,7 +30,7 @@ eval_limit=${EVAL_LIMIT:-400}
 cd src
 args=(--data-root ../data --split-file "${SPLIT:-../data/split.json}")
 if [[ ${MODE:-train} == kd-dump ]]; then  # #219: teacher top-k on the student's chains -> runs/kd_<job>/kd.pt
-  python training/train_planner.py kd-dump "${args[@]}" --out "$PWD/../runs/kd_$SLURM_JOB_ID" "$@"
+  python training/train_planner.py kd-dump "${args[@]}" --out "$PWD/../runs/kd_${RUN_ID:-$SLURM_JOB_ID}" "$@"
   exit 0
 fi
 python training/train_planner.py train "${args[@]}" --out "$out" "$@"
