@@ -56,7 +56,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 10:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 12:10**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -157,6 +157,8 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
 | v5 T2 soup B thêm seed | soup 3 (8005 + 8320 + 8575) → public; seed 3, 4 lệnh 8575 trên 1545 → soup 5 → public ASR 7244 / ASR all | 8714 → 8715; 8716, 8717 → 8718 → 8719 / 8720 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| v5 T5 soup ASR | ASR 7244 seed 2 trên split.json → soup với 7244 → dev291 WER/entity + e2e (planner 8664, so 8665); seed 2 của 8662 → soup → public với soup B | 8735 → 8736 → 8737; 8738 → 8739 → 8740 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
+| v5 T6-a v6 (nộp lại sạch) | prompt v6 + think0 augfix fold 2 seed (fla, chỉ adapter) → soup → 453 (so 8621) + f291 ASR 7244 (so 8708); chỉ số chính: số mẫu `time_value` | 8741, 8742 → 8743 → 8744, 8745 (8518–8521 huỷ: cây cũ không bật fla) | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
 | v5 T5 ASR giọng mới | ASR large recipe 7244 train trên đủ 1545 → public với planner 8005 (bản chính); thước đo mới: planner recipe 8005 trên split.json → e2e dev291 (ASR 7244 chưa nghe) + gold | 8662 → 8663; 8664 → 8665, 8666 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T4 hấp thụ thầy | 1 job large ngay sau 8656: gom vết đã kiểm → KD dump 27B mỗi seed → học sinh rationale / rationale + KD → 453 + fold 291 ASR 7244 (66 chưa nghe) | large 8709 + normal/small 8691, 8693–8697, 8700–8704, 8707–8708, 8710–8713 (afterany 8656), xem handoff | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | v5 T2-a soup final | soup 2 seed trên 1545 → public (A augfix, B think0+augfix) | 8571, 8572 → 8573 → 8574; 8575 → 8576 → 8577 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
