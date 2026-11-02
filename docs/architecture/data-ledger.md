@@ -44,7 +44,7 @@ Từ 10/2025 Mozilla chỉ phát hành Common Voice qua Mozilla Data Collective 
 | License | **Apache-2.0** cả model, preset voice, codec và SDK (thẻ HF `license:apache-2.0`; card: người đọc preset đã đồng ý cho huấn luyện và tổng hợp). Không dùng VieNeu-TTS-0.3B (CC BY-NC) và dataset VieNeu-TTS-140h (metadata CC-BY-NC) |
 | NOTICE | "ASR training audio partly synthesized with VieNeu-TTS v3 Turbo (Phạm Nguyễn Ngọc Bảo, Apache-2.0) and MOSS-Audio-Tokenizer-Nano (OpenMOSS-Team, Apache-2.0). No synthesized audio is redistributed." |
 | Văn bản đọc | Chỉ transcript train của BTC (`audio_text` câu cuối + lượt user trong history); không bao giờ public. `pairs_split.jsonl` / `pairs_fold.jsonl` bỏ mọi câu mà một mẫu dev của split đó nói |
-| Giọng | 23 preset (Bắc/Trung/Nam, nam/nữ), 2 giọng ngẫu nhiên mỗi câu (seed 20261102); không clone giọng người thật |
+| Giọng | 25 preset (14 Bắc, 2 Trung: Quang Sơn, Ngọc Trân; 9 Nam; nam/nữ), 2 giọng ngẫu nhiên mỗi câu (seed 20261102), câu có từ miền Trung lấy 1 giọng Trung trước; không clone giọng người thật |
 | Dùng | `training/tts_synth.py` (`hpc/tts_synth.sbatch`) → 16 kHz PCM16 → `train_asr.py --extra-pairs` (≤ 40% mỗi epoch). Chỉ khi train, không ở inference |
 | Vị trí HPC | `/datastore/hangdv/lifemate/runs/tts_<job>/` |
 
