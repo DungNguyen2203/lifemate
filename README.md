@@ -56,7 +56,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 15:20**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 17:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -160,9 +160,9 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
-| v5 T3 DPO r2 | decode cross-fit mọi bước của 1545 mẫu train (8506/8512 trên 2 nửa fold train, 8326 trên 291 + 453; transcript ASR, think0), cặp sai theo scorer, bước 0 dùng chung lý do gold → DPO/RPO (lr 2e-5, β 0.1, rpo 1.0, on-policy) trên soup B → public ASR 7244; nhận nếu ≥ B + 2 | smoke 8840; 8841, 8842 → 8843 → 8844 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
+| v5 T3 DPO r2 | decode cross-fit mọi bước của 1545 mẫu train (8506/8512 trên 2 nửa fold train, 8326 trên 291 + 453; transcript ASR, think0), cặp sai theo scorer, bước 0 dùng chung lý do gold → DPO/RPO (lr 2e-5, β 0.1, rpo 1.0, on-policy) trên soup B → public ASR 7244; nhận nếu ≥ B + 2. **Cặp xong:** on-policy ha 194 / hb 271 / f291 242 / r453 341 = 1048, bỏ 26 prompt > 8192 → **1022 dòng** DPO; lỗi trên 100 bước (đã sửa kiểu xml, PR #285) ha 13.2 / hb 19.4 | smoke 8840; 8841, 8842 ✔ → **8843 (đang train)** → 8844 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T2 soup B thêm seed | soup 3 (8005 + 8320 + 8575) → public; seed 3, 4 lệnh 8575 trên 1545 → soup 5 → public ASR 7244 / ASR all | 8714 → 8715; 8716, 8717 → 8718 → 8719 / 8720 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T5-c ASR giọng TTS | smoke VieNeu-TTS → TTS đủ (2 giọng/câu, câu có từ miền Trung lấy 1 giọng Trung) → ASR recipe 7244 + FLEURS + TTS (≤ 40%/epoch) trên split.json → dev291 WER/thực thể (so 7244) → e2e dev291 (planner 8664, so 8665) | 8725 → chuỗi `t5c_asr2.sh` | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
+| v5 T5-c ASR giọng TTS | smoke VieNeu-TTS → TTS đủ (2 giọng/câu, câu có từ miền Trung lấy 1 giọng Trung) → ASR recipe 7244 + FLEURS + TTS (≤ 40%/epoch) trên split.json → dev291 WER/thực thể (so 7244) → e2e dev291 (planner 8664 merge lại từ adapter, so 8665). 8725 treo (small chỉ 4 CPU/job), 8907 lỗi tên giọng (PR #287: 25 preset, 2 giọng Trung Quang Sơn, Ngọc Trân) | smoke 8911 → TTS 8913 → ASR 8914; merge 8912 → e2e 8915 (cây `lifemate287`) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T6-a v6 (nộp lại sạch) | prompt v6 + think0 augfix fold 2 seed (fla, chỉ adapter) → soup → 453 (so 8621) + f291 ASR 7244 (so 8708); chỉ số chính: số mẫu `time_value` | 8741, 8742 → 8743 → 8744, 8745 (8518–8521 huỷ: cây cũ không bật fla) | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
 | v5 T5 ASR giọng mới | ASR large recipe 7244 train trên đủ 1545 → public với planner 8005 (bản chính); thước đo mới: planner recipe 8005 trên split.json → e2e dev291 (ASR 7244 chưa nghe) + gold | 8662 → 8663; 8664 → 8665, 8666 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T4 hấp thụ thầy | 1 job large ngay sau 8656: gom vết đã kiểm → KD dump 27B mỗi seed → học sinh rationale / rationale + KD → 453 + fold 291 ASR 7244 (66 chưa nghe) | large 8709 + normal/small 8691, 8693–8697, 8700–8704, 8707–8708, 8710–8713 (afterany 8656), xem handoff | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
