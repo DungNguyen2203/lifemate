@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 01/11/2026, điểm public **final v3 think0 62.14** (8005→8011); final v2 61.89.
+> Cập nhật: 02/11/2026, điểm public **final v5 B (soup think0+augfix) 63.21** (8320 + 8575 → 8576 → 8577); final v3 think0 62.14, final v5 A 61.87.
 
 ## 1. Mục tiêu và hạn
 
@@ -29,7 +29,8 @@ Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 724
 | **Điểm public thật** — B0 + ASR A2 medium 7121 | **49.11** (−0.11 so B0; 265/634 mẫu đổi đầu ra) | job 7288, #16 |
 | **Điểm public thật** — B0 + **ASR A2 large 7244** | **50.93** (+1.71 so B0): cao nhất; p50/max 7.1/18.1s/mẫu trên MIG | job 7346, #16 |
 | **Điểm public thật** — **final v1**: Qwen3 + prompt v3 + augmentation, toàn bộ 1545 bản ghi, ASR large | **53.66** (+2.73 so B0 + ASR large) | job 7449→7450, #126 |
-| **Điểm public thật** — **final v3 think0** (DungTruong1610, #177): Qwen3.5-4B + LoRA think0 (nghĩ ở bước 0, lý do teacher), v3, value snaps (date, minutes, free_text, email), 1545, ASR large 7244 | **62.14** (+0.25 so final v2): cao nhất. 634 mẫu, 3 lỗi, max 29.1s trên MIG 1g (5 mẫu > 25s). Bản think (nghĩ mọi bước, không snaps, 8008): **61.46** | job 8005→8011, #177; 8007→8008, #148 |
+| **Điểm public thật** — **final v5 B** (#237): soup trọng số 2 LoRA think0 + augfix (8320, 8575) trên 1545, gộp bf16, v3, value snaps 4 loại, ASR large 7244 | **63.21** (+1.07 so final v3 think0): **cao nhất, bản nộp chính** `outputs/public/submission_final_v5_soup_t0aug.jsonl`; max 26.6s trên MIG small, 2 dòng partial |
+| Trước đó — **final v3 think0** (DungTruong1610, #177): Qwen3.5-4B + LoRA think0 (nghĩ ở bước 0, lý do teacher), v3, value snaps (date, minutes, free_text, email), 1545, ASR large 7244 | **62.14** (+0.25 so final v2): cao nhất. 634 mẫu, 3 lỗi, max 29.1s trên MIG 1g (5 mẫu > 25s). Bản think (nghĩ mọi bước, không snaps, 8008): **61.46** | job 8005→8011, #177; 8007→8008, #148 |
 | Điểm public — **final v2**: Qwen3.5-4B + LoRA, prompt v3, augmentation A1, toàn bộ 1545 bản ghi, ASR large 7244 | **61.89** (+8.23 so final v1): cao nhất. 634 mẫu, 0 timeout, 1 lỗi (`public_0547` chạm giới hạn bước planner, giữ call partial), VRAM đỉnh 13.65 GiB | job 7898→7728, #126 |
 | **dev291 end-to-end, LLM 6769, code R1–R6 + R5** (mốc mới) | **63.95** (163/291 trọn điểm); so code cũ 6852 Δ +0.43 | job 7101, #55 |
 | Tất định: 2 lần chạy dev291 khác thứ tự | giống từng byte (291/291) | job 7101/7102, #55 |
@@ -76,6 +77,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 ## 5. Quyết định gần đây
 
 - 01/11 22:00: **plan v5 bản 2** (`docs/architecture/v5_0111_plan.md`, mục tiêu operator 90): oracle 7 run 4B trên 453 = **81.7**, vote 64.0, pass@7 72.2%, 56 mẫu sai mọi run → lỗi chủ yếu là dao động. Thứ tự: T0 đo pass@k một model + oracle transcript, T1 rail ở bước chạy, T2 soup seed, T3 RFT/RL cross-fit (cần duyệt), T6 bảng lịch / tool tính toán (cần duyệt), T5 ASR. 90 chỉ còn khả thi nếu đạt mốc A (04/11, ≥ 64 trên 453) và B (07/11, ≥ 70 trên 453, public ≥ 66).
+- 02/11 10:40: **final v5 B (soup think0 + augfix, 2 seed) đạt public 63.21** > v3 think0 62.14 → **bản nộp chính**; A (soup augfix) 61.87. Một seed của B (8320) chỉ được 60.44 → soup gỡ được seed xấu trên public. 453 xếp A > B (64.00 / 62.38 trên fold) ngược với public → không dùng 453 để chọn bản nộp; thước đo mới dev291 với ASR chưa nghe (#263) đang đo.
 - 01/11 20:30: **final v4 think0 + augfix đạt public 60.44** < final v3 think0 **62.14** → bản nộp chính giữ v3 think0. Trên 453 v4 +3.74 (P 0.99) nhưng public −1.70: gate 453 không đoán đúng cho thay đổi train này (cùng chiều nhiễu seed M1 ~7.7). So sánh retrain trên 453 phải có ≥ 2 seed (8424 → 8426 đang chạy).
 - 01/11 20:00: **final v4 think0 + augfix** sẵn sàng (`outputs/public/submission_final_v4_think0aug.jsonl`, max 26.6s): 453 61.30 vs think0 57.56 (+3.74, P 0.99, cùng seed), fold hoà. Teacher 9B trên 453 65.73, chỉ +1.70 so seed tốt của 8000a. Mỗi bản nộp kèm `.describe.md` (operator).
 - 01/11 17:00: **M1 (#208): nhiễu seed lớn trên 453**: cùng recipe 8000a, seed 20261028 được 56.32 vs 64.03 (Δ −7.71, CI90 [−10.87, −4.58]); fold ngược chiều (+3.32). → +6.98 của augfix chủ yếu là may seed; so sánh retrain trên 453 cần ≥ 2 seed hoặc Δ vượt rõ ~7.7. R3 (rationale-weight 0.2) trung tính (57.57 vs 57.56), L4 G0 không đạt → cả hai không vào final v4. Bản nộp chính vẫn **final v3 think0 62.14** cho tới khi final v4 (8320 → 8321) thắng rõ.
