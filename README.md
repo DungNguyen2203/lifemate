@@ -157,7 +157,7 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 | Hướng | Việc | Job | Issue |
 |---|---|---|---|
 | v5 T5 ASR giọng mới | ASR large recipe 7244 train trên đủ 1545 → public với planner 8005 (bản chính); thước đo mới: planner recipe 8005 trên split.json → e2e dev291 (ASR 7244 chưa nghe) + gold | 8662 → 8663; 8664 → 8665, 8666 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
-| v5 T4 hấp thụ thầy | 1 job large ngay sau 8656: gom vết đã kiểm → KD dump 27B mỗi seed → học sinh rationale / rationale + KD → 453 + fold 291 ASR 7244 (66 chưa nghe) | 8668 (afterany 8656) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| v5 T4 hấp thụ thầy | 1 job large ngay sau 8656: gom vết đã kiểm → KD dump 27B mỗi seed → học sinh rationale / rationale + KD → 453 + fold 291 ASR 7244 (66 chưa nghe) | 8681 (afterany 8656; thêm soup 2 seed và bản 1545 → public) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | v5 T2-a soup final | soup 2 seed trên 1545 → public (A augfix, B think0+augfix) | 8571, 8572 → 8573 → 8574; 8575 → 8576 → 8577 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8506, 8512; 8468; 8507–8510, 8513–8516; 8511, 8517 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T4 thầy 27B | Qwen3.8-27B NF4 think0 → gate 453 → vết trên 1545 mẫu train → học sinh 4B 2 seed | 8623 → 8624 → 8625; 8626–8629 → 8630 → 8631→8632, 8633→8634 (8529 OOM chuỗi 9.6k → `--max-chain-tokens 8192` + expandable_segments) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
