@@ -7,9 +7,11 @@
 
 **Rủi ro lớn nhất của đội là đi sai hướng mà không biết.** Bản đồ này liệt kê những gì đặc tả và dữ liệu nói (tầng A), và những quyết định kỹ thuật phải chọn (B), rồi nối hai phần với nhau.
 
-Ngày 29/10: điểm public của đội 49.22 (hạng 99/228; nay cao nhất 63.21, xem dòng dưới), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
+Ngày 29/10: điểm public của đội 49.22 (hạng 99/228; nay điểm được xếp hạng cao nhất là 63.09, xem dòng dưới), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
 
 **Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
+
+**Cập nhật 03/11 (bài nộp):** điểm SLM cao nhất là **63.09** (B + ASR all, 02/11 23:39); bản B 63.21 vẫn gắn APIs/Others, chưa nộp lại dạng SLM. Bảng 16 bài nộp và việc nhóm đã làm theo từng họ: mục 8d.
 
 **Cập nhật 03/11 (hoàn thiện bản đồ):** L3 có 1192 dòng, mỗi dòng đã mở bản gốc; L4 đủ 316 dòng + 12 dòng họ mới, mọi nhận định gắn nhãn căn cứ / suy luận; thêm 4 họ (1.15, 2.11, 6.17, L0.2-h); A1 phủ hết 181 câu đặc tả (83 mục). Số L3 là sự thật về bài gốc, còn áp cho LifeMate là giả thuyết cần thử (mục 1). Việc người dùng cần quyết: D1b (mục 9).
 
@@ -908,6 +910,121 @@ Mọi nhóm là **giả thuyết** (mục 1, nhãn sự thật / giả thuyết)
 | G21. Phản biện tương tác trước khi hợp nhất ứng viên | 1 | L3 9.1 | thấp | Multiagent Debate gpt-3.5-turbo, 3 agent/2 vòng: Arithmetic 67,0→81,8%, GSM8K 77,0→85,0% (100 bài mỗi tập) |
 
 Điều rút ra: khung bao phủ phần lớn hướng (120/227 khớp, 6/227 ngoài khung). Ba chỗ khung thiếu cả một họ L2: **NLU văn bản nhỏ + compiler (2.11)**, **planner biểu tượng (6.17)**, **gán nhãn yếu (1.15)**; cộng một cách đặt L0 mới (**L0.2-h**, dự đoán tập call). Bốn nhóm ưu tiên cao nhưng không có số đo ngoài (G01, G03, G04, G13) đều là logic nhỏ suy từ đặc tả: kiểm được trực tiếp bằng ablation trên train.
+
+## 8d. Việc nhóm đã làm, đặt lên bản đồ (03/11, #297)
+
+Nguồn: tiêu đề và comment của 71 issue, mô tả 226 PR, trang Public Submissions của portal (16 bài, người dùng chép 03/11). Không đọc code của người khác. Gắn họ là suy từ mô tả, có thể lệch; sai thì sửa ở dòng đó.
+
+### Bài nộp public
+
+Leaderboard chỉ xếp hạng bài gắn loại **SLM** (S10). **Điểm được xếp hạng cao nhất là 63.09** (B + ASR all, 02/11 23:39). Bản B gốc **63.21** gắn "APIs/Others" nên không được xếp hạng; nộp lại đúng file đó với loại SLM sẽ tốn 1 lượt nộp.
+
+| Lúc | Người nộp | Điểm | Loại | Cấu hình | Issue |
+|---|---|---|---|---|---|
+| 29/10 00:25 | Nguyễn Trung Dũng | 49.22 | APIs/Others | B0: Qwen3 LoRA v3 (6619) + ASR 6462 beam 5 | #16 |
+| 29/10 08:56 | Nguyễn Trung Dũng | 48.44 | APIs/Others | LLM 6769 | #16 |
+| 29/10 17:47 | Nguyễn Trung Dũng | 48.55 | APIs/Others | A1: 6769 + augmentation | #9, #16 |
+| 29/10 21:47 | Nguyễn Trung Dũng | 49.11 | APIs/Others | B0 + ASR medium 7121 | #73 |
+| 29/10 23:32 | Nguyễn Trung Dũng | 50.93 | APIs/Others | B0 + ASR large 7244 | #73 |
+| 30/10 20:12 | Nguyễn Trung Dũng | 53.66 | APIs/Others | final v1: Qwen3 + v3 + augmentation, 1545 mẫu | #126 |
+| 31/10 09:43 | Trương Đình Việt Dũng | 61.89 | APIs/Others | final v2: Qwen3.5-4B + v3 | #126 |
+| 01/11 08:54 | Nguyễn Trung Dũng | 62.14 | APIs/Others | final v3 think0 | #177 |
+| 01/11 08:55 | Nguyễn Trung Dũng | 61.46 | APIs/Others | final v3 think (nghĩ mọi bước) | #148 |
+| 01/11 19:46 | Nguyễn Trung Dũng | 60.44 | APIs/Others | final v4 think0 + augfix | #218 |
+| 02/11 09:07 | Nguyễn Trung Dũng | 61.87 | APIs/Others | final v5 A: soup augfix | #237 |
+| 02/11 10:18 | Nguyễn Trung Dũng | **63.21** | APIs/Others | final v5 B: soup 2 seed think0 + augfix | #237 |
+| 02/11 13:37 | Nguyễn Trung Dũng | 60.94 | SLM | think0 (8005) + ASR all 8662 | #263 |
+| 02/11 21:27 | Nguyễn Trung Dũng | 62.25 | SLM | DPO r2 trên B | #239 |
+| 02/11 23:39 | Nguyễn Trung Dũng | **63.09** | SLM | B + ASR all 8662 | #263 |
+| 03/11 02:51 | Trần Hoàng Đức | 16.89 | SLM | Qwen3-4B-Instruct (mô tả bị cắt) | không có issue |
+
+### Theo họ phương pháp
+
+Ký hiệu: ✅ đang dùng trong bản nộp hoặc mặc định trong code · ✗ đã thử, bỏ · ◐ đã thử, chưa xong · ⏳ đang làm (03/11). Một việc có thể chạm hai họ; khi đó ghi ở cả hai.
+
+| Họ | Trạng thái | Việc nhóm làm | Kết quả | Issue / PR |
+|---|---|---|---|---|
+| L0.1-a | ✅ đang dùng | ASR 1-best (PhoWhisper, beam 5) rồi đưa chữ cho planner | đang trong mọi bài nộp | #16, #73 |
+| L0.1-b | ✗ đã thử, bỏ | N-best của ASR cho câu cuối | dừng: chỉ 3/600 clip khác chữ | #24 |
+| L0.2-b | ✅ đang dùng | Vòng lặp gọi tool từng bước với ToolEnv; think0 = nghĩ ngắn ở bước đầu | think0 vào final v3 (62.14) và v5 B (63.21) | #148, #177 |
+| L0.3-Chuỗi model | ✅ đang dùng | ASR → LLM planner | cấu trúc hiện tại | #16 |
+| L0.4-Trong vòng | ✅ đang dùng | `ask` là một tool trong vòng lặp planner | cấu trúc hiện tại | A2 (ask luôn là call cuối) |
+| L0.5-b | ✅ đang dùng | Schema tool đầy đủ trong prompt (prompt v3) | cấu trúc hiện tại | #105 |
+| 1.1 | ✗ đã thử, bỏ | Synth có teacher kiểm (D1 taxonomy, D3 teacher thứ hai, D5) | D5 bỏ ngày 31/10 để dồn sức cho think | #65 |
+| 1.2 | ◐ đã thử, chưa xong | Re-skin app/tool (D2, rồi L4): đổi tên schema, teacher viết lời | D2 chưa đo được; L4 pilot 62% qua kiểm code (< 80%), chưa quyết làm tiếp | #65, #209 |
+| 1.3 | ✗ đã thử, bỏ | Phản ví dụ D4 (gỡ app, 2 ứng viên, read rỗng) | +3.82 trên Qwen3, nhưng −1.11 trên Qwen3.5 | #80, #104 |
+| 1.3 | ⏳ đang làm | ask_cf: thêm ví dụ "hai mục giống nhau → hỏi lại id" (v5 T1) | chạy qua đêm 03/11, có cổng tự động trước khi train final | #238, PR #293 |
+| 1.4 | ✗ đã thử, bỏ | TTS 2 giọng cho ASR (v5 T5-c) | hoà (65.20 vs 64.80, P 0.58), dừng hướng TTS | #263 |
+| 1.11 | ◐ đã thử, chưa xong | FLEURS cho ASR; Common Voice chưa làm | ASR large + FLEURS chết vì Datastore đầy; ASR chính vẫn 7244 (không FLEURS) | #66, #73 |
+| 2.1 | ✅ đang dùng | PhoWhisper medium → large fine-tune (7244) | large: public +1.71 (50.93 vs 49.22) | #73 |
+| 2.1 | ✗ đã thử, bỏ | Qwen3-ASR-0.6B zero-shot | WER 32.92% vs 10.34% PhoWhisper fine-tune | #28 |
+| 2.3 | ✅ đang dùng | Qwen3-4B → Qwen3.5-4B | fold lớn 55.79 vs 47.43; final v2 61.89 | #104, #126 |
+| 3.2b | ✅ đang dùng | LoRA trên planner, lr 2e-4 | lr 1e-4 kém trên fold lớn (−3.26) | #70 |
+| 3.4 | ✗ đã thử, bỏ | RL v1 (nhiều ToolEnv cho mỗi mẫu train) | 63.84 vs 63.52: không đổi; on-policy mở lại trong v5 (D1 #232) | #25 |
+| 3.6 | ✗ đã thử, bỏ | DPO cross-fit; DPO r2 trên bản B (v5 T3) | r2 public 62.25 < B 63.21 → giữ B | #173, #239 |
+| 3.7 | ✗ đã thử, bỏ | RFT cross-fit (v5 T3) | bỏ phần RFT riêng (chỉ đổi lời lý do, hành động vẫn là gold) | #239 |
+| 3.8 | ✗ đã thử, bỏ | Chưng cất từ teacher Qwen3.5-9B | 60.89 vs 64.03 trên 453: dừng | #219 |
+| 3.8 | ⏳ đang làm | Teacher Qwen3.8-27B → KD / vết suy luận cho 4B (v5 T4) | đang train, dự kiến xong tối 03/11 | #249 |
+| 3.8 | ✗ đã thử, bỏ | Lý do v2 không thấy gold + trọng số loss lý do | trung tính (+0.01 trên 453) | #214 |
+| 3.12 | ✅ đang dùng | Augmentation đổi tên schema (A1, sau đó augfix sửa lỗi lộ tên) | augfix nằm trong bản B 63.21 | #9, #218, PR #186 |
+| 3.12 | ◐ đã thử, chưa xong | Hammer masking (che tên ngẫu nhiên 0.3/0.5) | chạy lại sau khi sửa lỗi lộ tên; issue chưa ghi kết quả cuối | #174 |
+| 3.14 | ✅ đang dùng | Fine-tune toàn bộ PhoWhisper-large trên audio train (7244) | WER dev291 8.80%; bản train trên đủ 1545 (ASR all) public 63.09 vs 63.21: hoà, giữ 7244 | #73, #263 |
+| 4a.1 | ✅ đang dùng | Cắt clip > 30s ở khoảng lặng (R4) | test đạt, mặc định bật | #58 |
+| 4a.2 | ✗ đã thử, bỏ | Gợi ý tên cho ASR (ASR_PROMPT), context prompt | 57.48 vs 57.86; context prompt làm entity-error tăng | #13, #120 |
+| 4b.4 | ✗ đã thử, bỏ | Prompt v5 | không cộng dồn với think0 (−0.90); giữ v3 | #181 |
+| 5.1 | ✗ đã thử, bỏ | Decode ràng buộc (ép khuôn) | không làm: 0 lỗi định dạng, 0 SDK reject trên fold (L10) | #123 |
+| 5.5 | ✅ đang dùng | think0: nghĩ ngắn ở bước 0, lý do từ teacher | final v3 think0 62.14 > think mọi bước 61.46 | #148, #177 |
+| 9.1 | ✗ đã thử, bỏ | Lấy mẫu k lần + bỏ phiếu (v5 T0, chỉ để đo trần) | vote@4 62.87 < greedy 64.03; trần oracle@4 69.69, 2 model khác nhau ~79 | #235 |
+| 6.4 | ✅ đang dùng | Chặn lặp write done:false (rail R6) | mặc định bật | #56, PR #61, #186 |
+| 6.8 | ✅ đang dùng | Retry nêu tool được phép sau lỗi tool không có | 1/291 mẫu đổi, điểm không đổi | #200 |
+| 6.10 | ✅ đang dùng | Giới hạn số bước planner; giữ call đã làm khi chạm giới hạn | có mẫu partial ở mọi bài nộp final | #126 |
+| 7.2 | ✗ đã thử, bỏ | Rail schema ở bước chạy (v5 T1-a) | không cần: 0 tham số lạ, 0 thiếu required, 0 sai enum | #238 |
+| 7.4 | ✅ đang dùng | Rail nguồn x-ref: ID phải lấy từ kết quả read, chặn trước SDK (R6) | mặc định bật | #56, PR #61 |
+| 7.11 | ✅ đang dùng | Như 6.8: báo lại danh sách tool được phép | xem 6.8 | #200 |
+| 8.3 | ✗ đã thử, bỏ | Snapshot prefix cache cho Qwen3.5 | p95 giảm nhưng max 32.1s (timeout) → không bật | #183 |
+| 8.5b | ✅ đang dùng | fla + Triton cho Qwen3.5 khi train; causal_conv1d | fla dùng khi train; causal_conv1d không bật (15/291 dòng khác) | #108, #190 |
+| 8.9a | ✅ đang dùng | Chặn lặp một token 32 lần (TokenRunGuard) | mặc định bật | #53 |
+| 9.3 | ✅ đang dùng | Soup trọng số 2 seed think0+augfix (bản B) | public 63.21, cao nhất (gắn APIs/Others) | #237 |
+| 9.3 | ⏳ đang làm | Soup 3 và 5 seed (v5 T2) | soup3 chưa nộp; soup5 đang chạy | #237 |
+| 9.3 | ✗ đã thử, bỏ | WiSE-FT (α 0.6/0.8); soup ASR | WiSE-FT thua 7730; soup ASR kém 7244 | #87, #263 |
+| 11.6 | ✗ đã thử, bỏ | ASK_BIAS: tăng xác suất hỏi | −1.67 trên nửa A; hỏi nhiều hơn nhưng không đúng hơn | #172 |
+| 11.10 | ✗ đã thử, bỏ | Rail hỏi lại theo luật (v5 T1-b) | mô phỏng xong, không bật | #238 |
+| 11.10 | ⏳ đang làm | Như 1.3: dạy model hỏi lại id khi có 2 mục giống nhau (ask_cf) | xem 1.3 | #238 |
+| 12.5 | ✅ đang dùng | Snap chuỗi tự do và email từ lời nói (R1) | vô hại, không kỳ vọng điểm (0 thay đổi trên 453) | #188, #204 |
+| 12.5 | ✗ đã thử, bỏ | Prompt v4 tìm kiếm nguyên văn; snap query; rail chép cụm từ (v5 T1-c) | v4 −0.75 vs v3; snap query không kích hoạt; T1-c không bật | #124, #171, #238 |
+| 12.7 | ✅ đang dùng | Prompt v3: khối gợi ý số/giờ; snap ngày và phút | v3 +4.89 trên fold lớn | #105, #188 |
+| 12.7 | ✗ đã thử, bỏ | Snap giờ trong ngày | 453/453 hoà, không bật | #204 |
+| 12.7 | ⏳ đang làm | Prompt v6 = v3 + lịch 14 ngày (v5 T6-a) | đang chạy lại 2 seed | #242 |
+| 12.9 | ✅ đang dùng | vi_itn: số/giờ nói bằng chữ (R5) | mặc định bật | #82 |
+| 12.15 | ✗ đã thử, bỏ | Như L0.1-b (N-best) | dừng | #24 |
+
+Ngoài họ (không thuộc ô nào ở L2): thước đo (dev291 #8, fold lớn #64, gate 453 #208, bootstrap ghép cặp #57, entity-error #71, WER ngoài phân phối #120, transcript gold #48 #70 #235); tất định (reset KV cache, #55); chặn rò dữ liệu (PR #94); Docker và đếm tham số (#92, #211); sổ quy luật (#123).
+
+### Chưa ai làm
+
+Đã chạm **42/176** ô L2 (kể cả lựa chọn L0). Các ô còn lại, theo trục:
+
+| Trục | Đã chạm | Ô chưa ai làm |
+|---|---|---|
+| Trục 6: Điều phối với Env | 3/17 | 6.1, 6.2, 6.3, 6.5, 6.6, 6.7, 6.9, 6.11a, 6.11b, 6.13, 6.14, 6.15, 6.16, 6.17 |
+| Trục 7: Kiểm trước khi gọi Env | 3/12 | 7.1, 7.3, 7.5, 7.6, 7.7, 7.8, 7.9, 7.12, 7.13 |
+| Trục 11: Chính sách hành vi | 2/13 | 11.1, 11.2, 11.5, 11.7, 11.8, 11.9, 11.11, 11.12, 11.15, 11.16, 11.17 |
+| Trục 12: Điền và neo đối số | 4/17 | 12.1, 12.2, 12.3, 12.4, 12.6, 12.8, 12.10, 12.11, 12.12, 12.14, 12.16, 12.17, 12.18 |
+| L0.1 Âm thanh đi qua dạng gì | 2/8 | L0.1-c, L0.1-d, L0.1-e, L0.1-f, L0.1-g, L0.1-h |
+| L0.2 Sinh hành động theo thời gian | 1/8 | L0.2-a, L0.2-c, L0.2-d, L0.2-e, L0.2-f, L0.2-g, L0.2-h |
+| L0.5 Tri thức về tool nằm ở đâu | 1/3 | L0.5-a, L0.5-c |
+| Trục 1: Dữ liệu | 5/15 | 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.12, 1.13, 1.14, 1.15 |
+| Trục 2: Model nền / kiến trúc | 2/10 | 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.10, 2.11 |
+| Trục 3: Huấn luyện | 7/16 | 3.1, 3.2a, 3.3, 3.5, 3.9, 3.10, 3.11, 3.13, 3.15 |
+| Trục 4a: Tiền xử lý audio / ASR | 2/10 | 4a.3, 4a.4a, 4a.4b, 4a.6, 4a.7, 4a.9, 4a.10, 4a.11 |
+| Trục 4b: Dựng ngữ cảnh văn bản | 1/9 | 4b.1, 4b.2a, 4b.2b, 4b.2c, 4b.3, 4b.5, 4b.6, 4b.7 |
+| Trục 5: Tính toán lúc inference | 2/10 | 5.2, 5.3, 5.4, 5.6, 5.8, 5.9, 5.11, 5.12 |
+| Trục 8: Hiệu năng / nén | 3/15 | 8.1, 8.2, 8.4, 8.5a, 8.5c, 8.6, 8.7, 8.8, 8.9b, 8.10, 8.11, 8.12 |
+| Trục 9: Ensemble / merge | 2/7 | 9.5, 9.7, 9.8, 9.9, 9.10 |
+| L0.3 Phân rã mô-đun | 1/3 | L0.3-Một model, L0.3-Router + |
+| L0.4 Vị trí quyết định làm / hỏi / `[]` | 1/3 | L0.4-Hai tầng, L0.4-Kiểm sau |
+
+"Chưa ai làm" chỉ nghĩa là không thấy trong issue hoặc PR; không có nghĩa là nên làm. Chọn ô nào làm tiếp thì đối chiếu L3 (số đo ngoài) và mục 8c (khoảng trống ưu tiên).
 
 ## 9. Việc còn mở
 | Việc | Ghi chú |
