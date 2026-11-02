@@ -56,12 +56,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 21:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **02/11/2026 22:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| v5 T1-b luật hỏi lại + T1-c văn bản tự do (mô phỏng, thiết kế trên decode cross-fit fold-train 801) | fold-train 801 / fold 291 | hỏi lại: giá trị không có nguồn 1 đúng / 26 hại; id khớp không duy nhất 6 / 156 (tool lạ 4 / 50); danh bạ trùng tên khớp quy ước gold 64/65 nhưng model đã tự làm đúng; bỏ phiếu mẫu +0.08. Văn bản tự do: kiểu viết đã giống gold, chép cụm lời người dùng +4/−2 trường trên 306, MBR 5 mẫu +0.37 | **không bật luật nào**: lỗi hỏi lại là ngữ nghĩa, tập trung ở tool lạ (fold 291: ghi luôn 12 / hỏi đúng 7) | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
 | **v5 T3 DPO r2 trên soup B** (cặp on-policy cross-fit 8841/8842 → DPO/RPO 8843, 1022 dòng, lr 2e-5, β 0.1, rpo 1.0, 1 epoch → public 8844), ASR 7244 | public 634 | validate OK, 631 ok + 3 lỗi (1 giới hạn bước, 2 tool không có); p50/p95/max 10.5 / 20.9 / 28.6s (7 > 25s, 0 > 30s); 263/634 dòng khác B, rỗng 49 (B 44); train: rewards/accuracies 0.887, margin 2.03 | **public 62.25** < B 63.21 (Δ −0.96: hoà theo luật, nghiêng xấu) → **giữ B**; xoá `dpo_8843/merged` (giữ adapter) | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
 | v5 T5-c: ASR recipe 7244 + FLEURS + TTS VieNeu (9914 clip, 10.6h, câu miền Trung lấy giọng Trung; 8916 → 8917) + planner 8664 (8918) | dev291 | ASR WER **8.95%** / thực thể **13.40%** (7244: 8.80% / 12.71%); e2e **65.20** vs 8665 64.80 (Δ +0.40, CI90 [−2.42, 3.30], P 0.58, thắng/thua 20/22) | hoà, trong nhiễu seed ASR → **giữ ASR 7244**, dừng hướng TTS; xoá checkpoint 8917 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T5 soup ASR: 7244 seed 2 trên split.json (8735) + soup với 7244 (8736) | dev291 (ASR, greedy) | seed 2: WER 9.39%, lỗi thực thể 15.46%; soup: WER 9.12%, thực thể 14.09% | 7244: 8.80% / 12.71% → soup **kém** 7244 → **giữ 7244**, huỷ e2e 8737. Nhiễu seed ASR ≈ 0.6 WER / 2.8 thực thể: T5-c phải hơn 7244 quá khoảng này mới tính. Dữ liệu giọng địa phương ngoài không dùng được: ViMD CC BY-NC-ND, Bud500 thẻ CC BY-NC-SA ("research only"), VietSpeech gated, nguồn mạng xã hội, không nhãn vùng → giọng Trung chỉ còn preset TTS (T5-c) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
