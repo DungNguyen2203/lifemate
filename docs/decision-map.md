@@ -9,6 +9,8 @@
 
 Điểm public của đội 49.22 (hạng 99/228, ngày 29/10), top 97.63, khoảng 23 đội ≥ 90. Bài nộp public không có call bị từ chối, nên điểm thấp không do lỗi chạy mà do chất lượng từng mẫu.
 
+**Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
+
 **Sự thật có thể sửa vào pipeline ngay** (đều đã đo trên ToolEnv train, xem A2):
 | Sự thật | Hệ quả |
 |---|---|
@@ -151,6 +153,7 @@
 | S6 | Vòng private: số lần nộp, "chronological order" nghĩa là gì | mập mờ-lựa chọn | "displayed in chronological order" | 2 | G81 |
 | S7 | Email BTC là kênh giải các mập mờ không tự test được | đòn bẩy | "You may email to aichallenge@zalo.me" | 3 | G82 |
 | S8 | Leaderboard 5 lượt/ngày dùng làm A/B cho phần chấm không tái hiện được ở local, mỗi lần chỉ đổi một biến. Điểm public chỉ để tham khảo, dev chính lấy từ train | đòn bẩy | "up to 5 submissions per day"; "for reference only" | 6 | G52, G53 |
+| S10 | **Leaderboard chỉ xếp hạng theo điểm SLM** (model < 6B). Loại model được chọn khi nộp; gắn nhầm "APIs/Others" thì bài không được xếp hạng (đo ngày 02/11: bài 63.21 bị gắn APIs/Others) | bẫy | "Public Leaderboard rankings are based solely on SLM scores." (portal, không phải đặc tả) | — | (mới 02/11) |
 
 ### Bổ sung 02/11 (rà bão hòa: Claude web và một bản web thứ hai; câu trích đã đối chiếu bằng script với đặc tả, 22/22 khớp)
 
@@ -166,7 +169,7 @@
 | S9 | `sample_submission.jsonl` của public trông như đáp án thật. Dùng nó để hiệu chỉnh tỉ lệ `[]` có thể rơi vào luật cấm gán nhãn (R3). Mặc định: chỉ dùng làm mẫu định dạng | mập mờ-lựa chọn | "Submission file example (three lines of public_test/sample_submission.jsonl)" | 1 |
 
 **Bác:** đề xuất hạ R3 (pseudo-label bằng model của đội) thành mập mờ. Mệnh đề chính "Labelling public_test or private_test … to train or tune a solution is not allowed" đã cấm; phần trong ngoặc chỉ nêu cách gán nhãn. Theo luật mập mờ đã chốt, như vậy là cấm trực tiếp. **Bác:** "hai trần tham số" (R5 và K8 đã phủ).
-**Còn sót** (người rà tự nêu): khối mã mẫu, JSON ví dụ, lịch nộp private. Sau bổ sung, A1 có **77 mục**.
+**Còn sót** (người rà tự nêu): khối mã mẫu, JSON ví dụ, lịch nộp private. Sau bổ sung, A1 có **77 mục**, cộng S10 lấy từ portal (78).
 
 ### Kết quả review
 
@@ -297,6 +300,18 @@ Cột "Đổi so với bản 1": **giữ** / **sửa số** / **đảo kết lu�
 | E5 | Đúng hoàn toàn (kể cả 13 mẫu rỗng đúng) | 149 (51%) |
 | E6 | Đối số làm hỏng call không khớp: sai hoặc thiếu tool 68, fuzzy 44, thời gian 31, khác 27, x-ref 11, enum 8 | — |
 | E7 | 31/162 mẫu lỗi có transcript ASR khớp hoàn toàn, tức lỗi thuần do planner (so sánh 43% với 34% ở bản 1 bị bỏ vì không có ý nghĩa thống kê) | — |
+
+### D2. Lỗi của final v5 B trên 453 mẫu (A2.3 đo lại 02/11; e2e_8621, proxy 62.38; script `a23.py`, cùng bộ khớp theo đặc tả)
+| # | Sự thật | Số liệu |
+|---|---|---|
+| E8 | Nhóm mất điểm lớn nhất là **không call nào khớp**, tiếp theo là **có call khớp nhưng hash sai** | 64 (14,1%) và 50 (11,0%) mẫu; mất 14,1 và 11,0 điểm |
+| E9 | Hash đúng nhưng F1 < 1 (thừa hoặc thiếu call, chủ yếu là read) | 86 mẫu (19,0%); mất 7,8 điểm. Dự đoán đọc nhiều hơn gold ở 49 mẫu, ít hơn ở 25 mẫu |
+| E10 | **Thiếu hỏi:** gold có `ask` mà dự đoán không hỏi; chiều ngược lại ít hơn nhiều | 42 mẫu (9%) so với 11 |
+| E11 | Đòn bẩy A2-H4 (khóa lạ), H5/H6 (định dạng giờ), H7 (write lặp), G5 (ask cuối) **đã về 0** trên bản này: rail hiện có đã xử lý | 0 / 0 / 0 / 0 |
+| E12 | Gold rỗng mà nộp có call; gold có call mà nộp rỗng | 13 / 8 mẫu; mất 2,9 / 1,8 điểm |
+| E13 | Lý do hỏng ở cấp call: sai hoặc thiếu tool áp đảo; sau đó là fuzzy và giá trị "khác" | 114 / 51 / 50 call gold |
+
+Giới hạn: 453 chỉ gồm app quen (fold bỏ ra); public có 46% phần app lạ (plan v5 §1.4). Proxy không phải scorer BTC.
 
 ### E. Meta (không phải A2)
 - Bài nộp public: 0 call bị từ chối (đã kiểm chứng dương); hash chạy lại khớp hash đã nộp, nhưng đó chỉ là tự nhất quán.
@@ -792,7 +807,7 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 | Việc | Ghi chú |
 |---|---|
 | Kiểm chéo thêm phần 2 bằng họ model khác (Claude, Gemini) | Khi có quota. Phần 2 mới chỉ có người kiểm cùng họ model với người làm mù |
-| A2.3 phân rã lỗi của bản 63.21; A2 nhóm âm thanh | Cần HPC và đầu ra e2e của đội (chưa làm) |
+| A2 nhóm âm thanh | Cần chạy ASR trên audio train (job GPU); A2.3 đã đo lại 02/11 (mục 4, D2) |
 | 9 dòng ⚠ vẫn sai, 2 dòng chưa kiểm, 71 nguồn mới của việc G chưa kiểm | Còn lại sau vòng hoàn thiện 02/11 |
 | Chọn L0.1 (cascade hay speech-LLM) | Bằng chứng tài liệu trái chiều, không có số tiếng Việt. Cần: chạy planner với transcript gốc trên dev291 (tách lỗi ASR/planner); dev giữ lại theo app |
 | A2 nhóm âm thanh | Cần HPC: ASR trên audio train (lỗi ở token đối số), đặc trưng người nói, đếm token thật bằng tokenizer |
