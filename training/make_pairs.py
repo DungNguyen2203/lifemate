@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lifemate.decision_decoder import OPEN, DecisionDecodeError, decode_decisions, split_thinking  # noqa: E402
+from lifemate.arg_normalizer import normalize_arguments  # noqa: E402
 from lifemate.evaluation import _matches  # noqa: E402
 from prepare_planner_data import _target  # noqa: E402
 
@@ -34,17 +35,22 @@ SYSTEM_TOOL = "sys.ask_missing_info"
 THINK_END = "\n</think>\n\n"  # = train_planner.THINK_END (kept here: train_planner's imports are heavy)
 
 
-def scorer_wrong(predicted: str, remaining: list[dict], fuzzy: dict) -> bool:
+def scorer_wrong(predicted: str, remaining: list[dict], fuzzy: dict, tools: dict | None = None,
+                 current_time: str | None = None) -> bool:
     """#239: a decoded step as the proxy scorer sees it. Right when it stops with no gold call left, or when its
     first call matches ANY gold call still to come (calls are matched order-free, fuzzy args by token-F1), so a
-    harmless reordering is never a rejected answer."""
+    harmless reordering is never a rejected answer. `tools` (name -> schema with `parameters`): arguments are
+    typed like the runtime does before execution (xml scalars decode as strings: "50000" vs gold 50000)."""
     try:
         calls = decode_decisions(predicted)
     except DecisionDecodeError:
         return True
     if not calls:
         return bool(remaining)
-    first = {"name": calls[0].name, "arguments": dict(calls[0].arguments)}
+    name, arguments = calls[0].name, dict(calls[0].arguments)
+    if tools and name in tools:
+        arguments = normalize_arguments(tools[name], arguments, current_time)
+    first = {"name": name, "arguments": arguments}
     return not any(_matches(gold, first, fuzzy) for gold in remaining)
 
 
@@ -128,10 +134,12 @@ def hard_negatives(target: str, chat_tools: list[dict], messages: list[dict], ta
 
 def build_pairs(examples: list[dict], per_example: dict[tuple, dict] | None, target_format: str,
                 rng: random.Random, max_negatives: int = 2, *, gold: dict[str, list] | None = None,
-                fuzzy: dict | None = None, negative_sources: set[str] | None = None) -> tuple[list[dict], dict]:
+                fuzzy: dict | None = None, negative_sources: set[str] | None = None,
+                now: dict[str, str] | None = None) -> tuple[list[dict], dict]:
     """Pairs and counts. `per_example`: (id, step) -> eval row with `lora_text` and `lora.match`.
     `gold` (#239, id -> gold calls): a step is wrong by `scorer_wrong` against the calls from that step on,
-    instead of `lora.match` (first call vs this step's call). `negative_sources`: code-made sources to keep."""
+    instead of `lora.match` (first call vs this step's call). `negative_sources`: code-made sources to keep.
+    `now` (id -> context current_time): relative dates are normalized against it, as at inference."""
     pairs, decoded, wrong, unparsed = [], 0, 0, 0
     for example in examples:
         thinks = bool(example.get("thinks"))
@@ -142,7 +150,9 @@ def build_pairs(examples: list[dict], per_example: dict[tuple, dict] | None, tar
             decoded += 1
             text = row.get("lora_text", "")
             if gold is not None:
-                is_wrong = scorer_wrong(text, gold[example["id"]][example["step"]:], fuzzy or {})
+                schemas = {t["function"]["name"]: t["function"] for t in example["tools"] if "function" in t}
+                is_wrong = scorer_wrong(text, gold[example["id"]][example["step"]:], fuzzy or {}, schemas,
+                                        (now or {}).get(example["id"]))
             else:
                 is_wrong = not row["lora"]["match"] and text.strip() != example["target"].strip()
             if is_wrong:
@@ -205,6 +215,7 @@ def main(argv=None) -> int:
     gold = {r["id"]: r["label"]["tool_calls"] for r in records}
     pairs, counts = build_pairs(examples, per_example, args.target_format, random.Random(args.seed), args.max_negatives,
                                 gold=gold, fuzzy=fuzzy_fields(catalog),
+                                now={r["id"]: r["context"].get("current_time") for r in records},
                                 negative_sources={s for s in args.negative_sources.split(",") if s} or None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as sink:

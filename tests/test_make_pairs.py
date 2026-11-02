@@ -65,6 +65,12 @@ class PairTests(unittest.TestCase):  # v2.1 #1
         self.assertTrue(scorer_wrong(near, remaining, {}))
         self.assertFalse(scorer_wrong(near, remaining, {"pet.search": {"query"}}))  # token-F1 0.8 > 0.6
 
+    def test_scorer_wrong_types_xml_values_like_the_runtime(self):  # #239: xml scalars decode as strings
+        topup = {"name": "pet.tip", "arguments": {"amount": 50000}}
+        tools = {"pet.tip": {"parameters": {"type": "object", "properties": {"amount": {"type": "integer"}}}}}
+        self.assertTrue(scorer_wrong(_target(topup, "xml"), [topup], {}))  # "50000" != 50000 without the schema
+        self.assertFalse(scorer_wrong(_target(topup, "xml"), [topup], {}, tools))
+
     def test_thinking_step_pairs_share_the_gold_rationale(self):  # #239: think0 decodes
         call = _target(BOOK, "xml")
         chosen = "Bé Mực đã có trong kết quả." + THINK_END + call
