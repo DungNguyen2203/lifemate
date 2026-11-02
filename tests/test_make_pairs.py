@@ -3,7 +3,7 @@ import random
 import unittest
 
 from lifemate.context_builder import ContextBudgetError
-from training.make_pairs import build_pairs, hard_negatives, seen_ids
+from training.make_pairs import THINK_END, build_pairs, hard_negatives, rejected_text, scorer_wrong, seen_ids
 from training.prepare_planner_data import _target
 from training.rewards import exact_reward, group_variance_share
 from training.train_dpo import dpo_dataset, dpo_loss_kwargs, dpo_rows
@@ -52,13 +52,48 @@ class PairTests(unittest.TestCase):  # v2.1 #1
         self.assertEqual(sum(p["source"] == "on_policy" for p in pairs), 1)
         self.assertTrue(all(p["chosen"] == target and p["rejected"] != target for p in pairs))
 
+    def test_scorer_wrong_is_order_free_and_fuzzy(self):  # #239
+        search = {"name": "pet.search", "arguments": {"query": "bé Mực"}}
+        remaining = [search, BOOK]
+        self.assertFalse(scorer_wrong(_target(BOOK, "xml"), remaining, {}))  # gold's later call first: not a mistake
+        self.assertTrue(scorer_wrong(_target({"name": "pet.list", "arguments": {}}, "xml"), remaining, {}))
+        self.assertTrue(scorer_wrong("Đã xong.", remaining, {}))  # stops with calls left
+        self.assertFalse(scorer_wrong("Đã xong.", [], {}))
+        self.assertTrue(scorer_wrong(_target(BOOK, "xml"), [], {}))  # acts after gold is done
+        self.assertTrue(scorer_wrong("<tool_call>broken", remaining, {}))
+        near = _target({"name": "pet.search", "arguments": {"query": "tìm bé Mực"}}, "xml")
+        self.assertTrue(scorer_wrong(near, remaining, {}))
+        self.assertFalse(scorer_wrong(near, remaining, {"pet.search": {"query"}}))  # token-F1 0.8 > 0.6
+
+    def test_thinking_step_pairs_share_the_gold_rationale(self):  # #239: think0 decodes
+        call = _target(BOOK, "xml")
+        chosen = "Bé Mực đã có trong kết quả." + THINK_END + call
+        wrong = _target({"name": "pet.list", "arguments": {}}, "xml")
+        self.assertEqual(rejected_text("Mình liệt kê trước.\n</think>\n\n" + wrong, chosen, True),
+                         "Bé Mực đã có trong kết quả." + THINK_END + wrong)
+        self.assertEqual(rejected_text("Mình liệt kê trước. " + wrong, chosen, True),  # </think> lost in decoding
+                         "Bé Mực đã có trong kết quả." + THINK_END + wrong)
+        self.assertIsNone(rejected_text("Mình nghĩ mãi", chosen, True))
+        self.assertEqual(rejected_text(" " + wrong + "\n", call, False), wrong)
+        examples = [{"id": "a", "step": 0, "messages": MESSAGES, "tools": TOOLS, "target": chosen, "thinks": True}]
+        per_example = {("a", 0): {"lora": {"match": False}, "lora_text": "Mình liệt kê trước.\n</think>\n\n" + wrong}}
+        pairs, counts = build_pairs(examples, per_example, "xml", random.Random(0), max_negatives=3,
+                                    gold={"a": [BOOK]}, fuzzy={}, negative_sources={"wrong_tool", "swap_id"})
+        self.assertEqual({p["source"] for p in pairs}, {"on_policy", "wrong_tool", "swap_id"})  # no over_ask
+        self.assertTrue(all(p["rejected"].startswith("Bé Mực đã có trong kết quả." + THINK_END) and p["thinks"]
+                            for p in pairs))
+        per_example[("a", 0)]["lora_text"] = "Đặt luôn.\n</think>\n\n" + call  # right call, own rationale
+        pairs, counts = build_pairs(examples, per_example, "xml", random.Random(0), max_negatives=0,
+                                    gold={"a": [BOOK]}, fuzzy={})
+        self.assertEqual((pairs, counts["on_policy_errors"]), ([], 0))
+
 
 class DpoRowTests(unittest.TestCase):
     def test_rows_render_filter_and_end_token(self):
         pairs = [{"messages": [], "tools": [], "chosen": "c", "rejected": "r", "source": s}
                  for s in ("on_policy", "swap_id", "long", "budget")]
 
-        def render(messages, tools, state={"n": 0}):
+        def render(pair, state={"n": 0}):
             state["n"] += 1
             if state["n"] == 4:
                 raise ContextBudgetError("too long")
@@ -67,7 +102,7 @@ class DpoRowTests(unittest.TestCase):
         rows, counts = dpo_rows(pairs, render, max_prompt_tokens=100)
         self.assertEqual(counts, {"skipped_long": 2, "skipped_source": 0, "rows": 2})
         self.assertTrue(all(r["chosen"].endswith("<|im_end|>") for r in rows))
-        rows, counts = dpo_rows(pairs[:2], lambda m, t: ("P", 1), max_prompt_tokens=100, sources={"swap_id"})
+        rows, counts = dpo_rows(pairs[:2], lambda p: ("P", 1), max_prompt_tokens=100, sources={"swap_id"})
         self.assertEqual([r["source"] for r in rows], ["swap_id"])
 
 

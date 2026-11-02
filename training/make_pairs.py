@@ -26,10 +26,39 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
+from lifemate.decision_decoder import OPEN, DecisionDecodeError, decode_decisions, split_thinking  # noqa: E402
+from lifemate.evaluation import _matches  # noqa: E402
 from prepare_planner_data import _target  # noqa: E402
 
 SYSTEM_TOOL = "sys.ask_missing_info"
+THINK_END = "\n</think>\n\n"  # = train_planner.THINK_END (kept here: train_planner's imports are heavy)
+
+
+def scorer_wrong(predicted: str, remaining: list[dict], fuzzy: dict) -> bool:
+    """#239: a decoded step as the proxy scorer sees it. Right when it stops with no gold call left, or when its
+    first call matches ANY gold call still to come (calls are matched order-free, fuzzy args by token-F1), so a
+    harmless reordering is never a rejected answer."""
+    try:
+        calls = decode_decisions(predicted)
+    except DecisionDecodeError:
+        return True
+    if not calls:
+        return bool(remaining)
+    first = {"name": calls[0].name, "arguments": dict(calls[0].arguments)}
+    return not any(_matches(gold, first, fuzzy) for gold in remaining)
+
+
+def rejected_text(predicted: str, chosen: str, thinks: bool) -> str | None:
+    """#239: on a thinking step (think0 = step 0) the model's own rationale differs from the gold one in almost
+    every token, so DPO would score the pair on free text; the rejected side keeps the chosen rationale and only
+    the decision differs (a shared prefix cancels in the DPO margin). None when the decision cannot be cut out."""
+    if not thinks:
+        return predicted.strip()
+    rationale, rest = split_thinking(predicted)
+    if rationale is None:
+        rest = predicted[predicted.index(OPEN):] if OPEN in predicted else ""
+    head = chosen.split(THINK_END, 1)[0] + THINK_END
+    return head + rest.strip() if rest.strip() else None
 
 
 def _properties(chat_tool: dict) -> dict:
@@ -98,22 +127,37 @@ def hard_negatives(target: str, chat_tools: list[dict], messages: list[dict], ta
 
 
 def build_pairs(examples: list[dict], per_example: dict[tuple, dict] | None, target_format: str,
-                rng: random.Random, max_negatives: int = 2) -> tuple[list[dict], dict]:
-    """Pairs and counts. `per_example`: (id, step) -> eval row with `lora_text` and `lora.match`."""
-    pairs, decoded, wrong = [], 0, 0
+                rng: random.Random, max_negatives: int = 2, *, gold: dict[str, list] | None = None,
+                fuzzy: dict | None = None, negative_sources: set[str] | None = None) -> tuple[list[dict], dict]:
+    """Pairs and counts. `per_example`: (id, step) -> eval row with `lora_text` and `lora.match`.
+    `gold` (#239, id -> gold calls): a step is wrong by `scorer_wrong` against the calls from that step on,
+    instead of `lora.match` (first call vs this step's call). `negative_sources`: code-made sources to keep."""
+    pairs, decoded, wrong, unparsed = [], 0, 0, 0
     for example in examples:
+        thinks = bool(example.get("thinks"))
         base = {"id": example["id"], "step": example["step"], "messages": example["messages"],
-                "tools": example["tools"], "chosen": example["target"]}
+                "tools": example["tools"], "chosen": example["target"], "thinks": thinks}
         row = (per_example or {}).get((example["id"], example["step"]))
         if row is not None:
             decoded += 1
-            if not row["lora"]["match"] and row.get("lora_text", "").strip() != example["target"].strip():
+            text = row.get("lora_text", "")
+            if gold is not None:
+                is_wrong = scorer_wrong(text, gold[example["id"]][example["step"]:], fuzzy or {})
+            else:
+                is_wrong = not row["lora"]["match"] and text.strip() != example["target"].strip()
+            if is_wrong:
                 wrong += 1
-                pairs.append({**base, "rejected": row["lora_text"], "source": "on_policy"})
+                rejected = rejected_text(text, example["target"], thinks)
+                if rejected is None or rejected.strip() == example["target"].strip():
+                    unparsed += 1
+                else:
+                    pairs.append({**base, "rejected": rejected, "source": "on_policy"})
+        head = example["target"].split(THINK_END, 1)[0] + THINK_END if thinks else ""
         negatives = hard_negatives(example["target"], example["tools"], example["messages"], target_format, rng)
+        negatives = [(s, t) for s, t in negatives if negative_sources is None or s in negative_sources]
         rng.shuffle(negatives)
-        pairs += [{**base, "rejected": text, "source": source} for source, text in negatives[:max_negatives]]
-    counts = {"pairs": len(pairs), "decoded_steps": decoded, "on_policy_errors": wrong,
+        pairs += [{**base, "rejected": head + text, "source": source} for source, text in negatives[:max_negatives]]
+    counts = {"pairs": len(pairs), "decoded_steps": decoded, "on_policy_errors": wrong, "unparsed_errors": unparsed,
               "errors_per_100_steps": round(100 * wrong / decoded, 1) if decoded else None}
     for pair in pairs:
         counts[pair["source"]] = counts.get(pair["source"], 0) + 1
@@ -121,7 +165,8 @@ def build_pairs(examples: list[dict], per_example: dict[tuple, dict] | None, tar
 
 
 def main(argv=None) -> int:
-    from train_planner import STOP_TEXT, _load, build_examples  # noqa: F401  (heavy imports stay lazy)
+    from lifemate.evaluation import fuzzy_fields
+    from train_planner import _load, _options, _rationales, _thinking, build_examples, load_transcripts
 
     parser = argparse.ArgumentParser(prog="python training/make_pairs.py")
     parser.add_argument("--data-root", type=Path, required=True)
@@ -132,18 +177,35 @@ def main(argv=None) -> int:
     parser.add_argument("--target-format", choices=("json", "xml"), default="xml")
     parser.add_argument("--normalize-digits", action="store_true")
     parser.add_argument("--max-negatives", type=int, default=2, help="code-made negatives per step")
+    parser.add_argument("--negative-sources", default="wrong_tool,swap_id",
+                        help="#239: code-made sources kept ('' = all). over_ask teaches 'never ask' while the "
+                             "planner under-asks ~4x more than it over-asks; query_drift contradicts gold queries")
     parser.add_argument("--min-errors-per-100", type=float, default=10.0, help="smoke gate on on-policy errors")
     parser.add_argument("--seed", type=int, default=20261031)
+    # #239: rebuild the decode's exact prompts (same flags as the `train_planner.py eval` that made --per-example)
+    parser.add_argument("--config", type=Path, help="decode's LLM config (its chat_template_kwargs say if it thinks)")
+    parser.add_argument("--transcripts", type=Path, nargs="+", help="decode's ASR transcripts (all dev steps noisy)")
+    parser.add_argument("--rationales", type=Path)
+    parser.add_argument("--rationale-max-step", type=int)
+    parser.add_argument("--think-max-step", type=int)
     args = parser.parse_args(argv)
     args.mode = "eval"  # `_load` never mixes synthetic records into a decoded split
     records, catalog, split = _load(args)
-    examples = build_examples(records, catalog, set(split["dev"]), prompt_version=args.prompt_version,
-                              normalize_digits=args.normalize_digits, target_format=args.target_format)
+    config = json.loads(args.config.read_text(encoding="utf-8")) if args.config else {}
+    transcripts = load_transcripts(args.transcripts) if args.transcripts else None
+    limited = args.think_max_step is not None
+    examples = build_examples(records, catalog, set(split["dev"]), transcripts=transcripts,  # = train_planner.evaluate
+                              noisy_fraction=1.0 if transcripts else 0.0, thinking=limited and _thinking(config),
+                              rationales=_rationales(args) if limited else None,
+                              think_max_step=args.think_max_step, **_options(args))
     per_example = None
     if args.per_example:
         rows = [json.loads(line) for line in args.per_example.read_text(encoding="utf-8").splitlines() if line.strip()]
         per_example = {(r["id"], r["step"]): r for r in rows if "lora" in r}
-    pairs, counts = build_pairs(examples, per_example, args.target_format, random.Random(args.seed), args.max_negatives)
+    gold = {r["id"]: r["label"]["tool_calls"] for r in records}
+    pairs, counts = build_pairs(examples, per_example, args.target_format, random.Random(args.seed), args.max_negatives,
+                                gold=gold, fuzzy=fuzzy_fields(catalog),
+                                negative_sources={s for s in args.negative_sources.split(",") if s} or None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as sink:
         sink.writelines(json.dumps(p, ensure_ascii=False) + "\n" for p in pairs)
