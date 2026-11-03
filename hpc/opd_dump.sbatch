@@ -1,0 +1,23 @@
+#!/bin/bash
+# #249 on-policy distillation, teacher part (large slice, bf16 27B as in its 453 gate 75.05): student episodes
+# (e2e_dev.sbatch ORACLE=1 TRACES=1 SAMPLE_SEED runs on TRAIN records) -> runs/opd_<job>/records.jsonl
+# (training/opd_records.py: kept only when the replayed state hash equals the rollout's) -> the teacher's top-k on
+# exactly those chains -> runs/kd_<job>/kd.pt. Pass the student run's data args so the chains match its training.
+# Submit: RUNS="runs/e2e_A runs/e2e_B" TEACHER=runs/planner_8656_train/adapter sbatch --chdir=<tree> -p large \
+#   --qos=mig3-71 --gres=gpu:3g.71gb:1 --cpus-per-task=16 --mem=112G --time=08:00:00 src/hpc/opd_dump.sbatch <args>
+#SBATCH --job-name=lifemate_opd_dump
+#SBATCH --account=uit
+#SBATCH --ntasks=1
+#SBATCH --output=/datastore/%u/lifemate/logs/opd_%j.out
+#SBATCH --error=/datastore/%u/lifemate/logs/opd_%j.err
+set -euo pipefail
+[[ -n "${SLURM_JOB_ID:-}" && -n "${RUNS:-}" && -d "${TEACHER:-}" ]] \
+  || { echo 'BLOCKED: run inside Slurm with RUNS (e2e trace runs) and TEACHER (adapter dir)' >&2; exit 2; }
+out=runs/opd_$SLURM_JOB_ID
+mkdir -p "$out"
+runs=(); for r in $RUNS; do runs+=("../$r"); done
+(source src/hpc/env.sh && cd src && python training/opd_records.py --data-root ../data --runs "${runs[@]}" \
+  --out "../$out/records.jsonl")
+MODE=kd-dump RUN_ID=$SLURM_JOB_ID SPLIT=${SPLIT:-../data/split_all.json} bash src/hpc/planner_train.sbatch "$@" \
+  --opd-records "../$out/records.jsonl" --kd-teacher "../$TEACHER" \
+  --kd-teacher-config configs/llm-qwen38-27b-think0-bf16.json
