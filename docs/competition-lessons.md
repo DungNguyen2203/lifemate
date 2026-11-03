@@ -6,6 +6,7 @@
 
 - **325 nguồn khác nhau** sau khi gộp bảng của 4 agent: ZAC 109, LifeMate 2026 34, cuộc thi khác 182. ZAC 2024 không có nguồn: 2026 là mùa thứ 8, tức năm 2024 không tổ chức (blog Zalo, Sol tìm).
 - **Đội LifeMate khác (mục 1):** 26 repo công khai, 17 repo có nội dung LifeMate thật. Không repo nào báo điểm public. Điểm tự báo cao nhất 63.03 trên holdout 200 mẫu với transcript gold (repo 226), 55.21 khi qua ASR.
+- **Cách các cuộc thi đo giờ** (mục 3): không ZAC nào nói có tính nạp model; không nguồn nào công bố ngưỡng "differs".
 - **Bài học theo ô bản đồ** và **bài học chung** (mục 2): chọn bài nộp bằng phép đo ổn định chứ không bằng một điểm public; ensemble không mặc nhiên đáng nộp; chia tập theo đơn vị có nguy cơ rò.
 - Nguồn đã kiểm link gốc (168 dòng quan trọng nhất: có giọng nói hoặc LifeMate): 96 đúng, 24 mẹo đã sửa, 18 sai nguồn (đã loại), 30 không mở được (phần lớn là repo GitHub có thật, người kiểm bị chặn mạng; repo LifeMate đã đọc README qua `gh`).
 
@@ -219,7 +220,49 @@ Không ép nguồn vào các ô điều phối Env như 6.1–6.17, kiểm `x-re
 
 Không bê nguyên model vượt giới hạn vào suy luận: Zephyr/WizardLM/MetaMath/DeepSeek-Math 7B–13B (29, 47, 49, 218), Qwen3-8B/32B (156, 159), Vistral-7B (167), Qwen2-Audio 7B (324) và recipe SLAM-ASR dùng Vicuna-7B (325) đều không đáp ứng dưới 6B; lượng tử hóa không đổi số tham số. Teacher lớn có thể là ý tưởng cho giai đoạn chuẩn bị dữ liệu/chưng cất, nhưng không trở thành dịch vụ inference. Nhận dạng lại bằng Google ASR API ở test-time (60) không hợp offline; không dùng nhánh Gemini của 135 nếu phải gọi dịch vụ ngoài. Các kỹ thuật xuất hiện nhiều như YOLO/tiling/NMS/tracking/TTA hình ảnh (12, 25, 30–35, 123), GAN/diffusion/layout banner (4, 5, 129–132, 277), sinh nhạc và nối vòng audio (130, 276) không có đối tượng xử lý tương ứng trong speech→tool. Demucs và forced alignment lyric đã biết (20, 38–40, 128) không trực tiếp giải quyết nhận dạng câu lệnh hay tách người nói chính; dịch timestamp −120 ms hoặc ngưỡng IoU của lyric alignment không chuyển thành lợi ích tool-call. Chỉ giữ các nguyên tắc chung có căn cứ ở phần trên, không chuyển điểm số, ngưỡng hay tuyên bố thời gian chạy của các bài khác sang LifeMate.
 
-## 3. Giới hạn
+## 3. Các cuộc thi đo thời gian chạy thế nào (thêm 03/11, #311)
+
+Bốn ẩn số ở bản đồ mục 8b. Sol (33 nguồn) và Muse (44 nguồn) tìm độc lập; CodeBuddy hết giờ, không có kết quả. Các câu luật ZAC dưới đây đã được mở lại kiểm, trừ dòng ghi "chưa kiểm".
+
+**Tiền lệ ZAC:**
+
+| Năm, đề | Luật thời gian | Kiểm |
+|---|---|---|
+| 2025 RoadBuddy | "Inference time ≤ 30s/sample" ([dataset card OpenHay](https://huggingface.co/datasets/OpenHay/zalo-ai-2025-new-training-data-v2/blob/main/README.md)); README đội ghi "30-second inference budget" ([road-buddy](https://github.com/0Nguyen0Cong0Tuan0/road-buddy#overview)). Không nói đồng hồ bắt đầu ở đâu | đã kiểm |
+| 2023 Background Music Generation | Sinh 10 giây nhạc trong tối đa 10 giây mỗi mẫu; quá giờ thì bị dừng, chỉ chấm phần đã sinh xong ([Scribd](https://www.scribd.com/document/693285008/zalo-challenge-ai-background-music-generation)) | một phần: chỉ thấy trong bản tóm tắt tự động của Scribd, chưa đọc được tài liệu gốc |
+| 2023 Advertising Banner Generation | Tổng thời gian inference trên cả tập quá 2 giờ thì bài không được chấm (Muse, [Scribd](https://www.scribd.com/document/693285112/zalo-challenge-ai-advertising-banner-generation)) | chưa kiểm: Scribd không cho đọc phần đó |
+| 2023 (chung) | BTC chạy lại mô hình của đội trên tập đánh giá; điểm cuối tính trên lần chạy đó ([VietNamNet](https://vietnamnet.vn/xay-dung-mo-hinh-ai-tu-giai-toan-thiet-ke-hinh-anh-va-sang-tac-nhac-2211908.html)) | theo Muse |
+| 2022 E2E QA, Liveness | Thời gian trả lời từng truy vấn là một phần điểm; giải phụ cho đội xử lý nhanh nhất (bài báo [Zalo AI Summit 2022](http://ezing.me/Zalo-AI-Summit-2022--Trao-giai-cho-cac-doi-thi-AI-Challenge-xuat-sac-tin2836112.html)) | theo Muse |
+
+Không nguồn ZAC nào nói thời gian nạp model hay khởi động container có được tính hay không.
+
+**Theo từng ẩn số:**
+
+- **Q1. 30 giây gồm những gì.** Các cuộc thi khác chia hai phe:
+  - không tính phần chuẩn bị (nạp model, warm-up): 7 nguồn, ví dụ AI City Challenge ([FAQ 2025](https://www.aicitychallenge.org/2025-faqs/)) và MLPerf ([luật](https://github.com/mlcommons/inference_policies/blob/master/inference_rules.adoc));
+  - tính hết từ đầu tới cuối: Kaggle ([code competition](https://www.kaggle.com/code-competition-debugging)) và 3 nguồn khác.
+
+  Không có cách nào là phổ biến. Mức tin: thấp nếu đoán LifeMate theo phe nào.
+- **Q2. Thời gian trung bình để phân hạng khi bằng điểm.** Không ZAC nào công bố công thức. Cách đo rõ nhất là của AI City: cộng thời gian xử lý của từng mẫu rồi chia cho số mẫu, không tính lúc nạp model. Không nguồn nào dùng "tổng thời gian container chia số mẫu". Mức tin: thấp khi áp sang LifeMate.
+- **Q3. Mẫu quá giờ thì BTC làm gì.** Mỗi nơi một kiểu:
+  - ZAC 2023 Music: dừng mẫu, chấm phần đã xong;
+  - ZAC 2023 Banner: hủy cả bài (chưa kiểm);
+  - NeurIPS: câu quá giờ được 0 ([2503.13507](https://arxiv.org/html/2503.13507v1)).
+
+  Luật LifeMate đã nói mẫu quá giờ được 0, nên chỉ còn ẩn cách BTC ngắt mẫu.
+- **Q4. Chạy lại.** Thường chạy lại trên toàn bộ tập (ZAC 2023, Kaggle, AIMO). **Không nguồn nào** công bố ngưỡng lệch bao nhiêu thì bị coi là "differs". Mức tin: vừa cho "chạy toàn bộ"; với ngưỡng thì không có dữ liệu.
+
+**Chốt 03/11 (người dùng):** coi như BTC đo **từng mẫu, không tính nạp model** (giống AI City/MLPerf và giống cách đội đang đo). Không làm thêm việc đo giờ.
+
+**Thiết kế an toàn khi chưa biết** (để tham khảo, không làm tiếp) `[suy luận của Claude, không phải luật]`: làm sao cho cách BTC đo không ảnh hưởng tới kết quả.
+
+1. Mỗi mẫu, kể cả ASR lịch sử, phải xong dưới 30 giây ngay cả khi thời gian nạp model bị tính vào mẫu đầu. Hiện nạp model nằm ngoài đồng hồ, nên cần đo riêng thời gian nạp và cộng vào mẫu đầu để xem còn dư bao nhiêu.
+2. Khi tự đo thì ghi cả tổng thời gian container, thời gian từng mẫu, mẫu chậm nhất và p95; không lấy số này thay cho số kia.
+3. Giải mã tất định: chạy hai lần trên cùng máy, so tool call và state hash từng mẫu. Hai lần trùng nhau thì không phụ thuộc vào ngưỡng "differs".
+
+Dữ liệu thô: `timing/sol/out.md`, `timing/muse/out.md` trong thư mục ghi chú của phiên (ngoài repo).
+
+## 4. Giới hạn
 
 - Số trong nguồn là tự báo; điểm local của đội khác không so được với điểm public của mình (khác tập đo, khác bộ chấm).
 - Gắn ô bản đồ do Codex suy từ mô tả, có thể lệch. Dòng "dự đoán của Codex" là suy luận, không phải bằng chứng.
