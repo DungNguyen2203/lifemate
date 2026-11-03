@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 02/11/2026, điểm public **final v5 B (soup think0+augfix) 63.21** (8320 + 8575 → 8576 → 8577); final v3 think0 62.14, final v5 A 61.87.
+> Cập nhật: 03/11/2026, điểm public **soup5 B 63.81** (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`) = **bản nộp chính**; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
 
 ## 1. Mục tiêu và hạn
 
@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 03/11: **soup5 B (5 LoRA think0, 4 có augfix; ASR 7244) public 63.81 → bản nộp chính + bản cho Docker.** Soup tăng đều theo số seed: 2 → 63.21, 3 → 63.69, 5 → 63.81. Δ +0.60 so B vẫn < 2 (hoà theo luật) nhưng chọn bản trung bình nhiều seed hơn vì ổn định hơn cho private (tool lạ). Trọng số merge lại ở `runs/wise_9275/merged` (8718 đã xoá). ask_cf (#238) hoà → dừng; RFT fold (#249) 453 64.13 vs 62.38 (P 0.87), bản 1545 đang train.
 - 02/11 21:30: **DPO r2 trên soup B (8843 → 8844) public 62.25** < B 63.21 (Δ −0.96, hoà nghiêng xấu) → giữ B. **T5-c ASR + FLEURS + TTS** (8917) hoà trên dev291 (WER 8.95% vs 8.80%, e2e 65.20 vs 64.80, P 0.58) → giữ ASR 7244. Bản nộp chính vẫn **final v5 B 63.21**.
 - 02/11 14:00: **ASR all (8662, recipe 7244 trên đủ 1545) public 60.94** < 62.14 cùng planner 8005 (Δ −1.20, hoà nhưng nghiêng xấu) → **giữ ASR 7244**; ASR mới chọn bằng soup trên dev291 chưa nghe (#263). Hướng tiếp: **DPO r2 trên soup B** (#239, on-policy theo D1): cặp từ decode cross-fit cả 1545 mẫu, sai theo scorer; nhận nếu public ≥ B + 2. Không còn LLM < 5B nào mạnh hơn Qwen3.5-4B (khảo sát HF 02/11).
 - 01/11 22:00: **plan v5 bản 2** (`docs/architecture/v5_0111_plan.md`, mục tiêu operator 90): oracle 7 run 4B trên 453 = **81.7**, vote 64.0, pass@7 72.2%, 56 mẫu sai mọi run → lỗi chủ yếu là dao động. Thứ tự: T0 đo pass@k một model + oracle transcript, T1 rail ở bước chạy, T2 soup seed, T3 RFT/RL cross-fit (cần duyệt), T6 bảng lịch / tool tính toán (cần duyệt), T5 ASR. 90 chỉ còn khả thi nếu đạt mốc A (04/11, ≥ 64 trên 453) và B (07/11, ≥ 70 trên 453, public ≥ 66).
