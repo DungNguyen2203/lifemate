@@ -101,7 +101,16 @@ thay đổi dính seed (augfix); dev291 không dự đoán gì. Chỉ thay đổ
 **Luật chọn mới:** offline chỉ để lọc (bỏ hướng thua rõ trên cả 453 và f291, đo trên soup 2 seed); chọn bản nộp chỉ bằng public,
 chênh < 2 coi là hoà; thay đổi lớn phải đo trần trước (≥ 3 điểm mới làm).
 
-## 8. Việc 4 (người dùng đồng ý 03/11): dữ liệu app tổng hợp có thầy 27B gán nhãn — CHƯA BẮT ĐẦU, thiết kế
+## 8. Việc 4 (người dùng đồng ý 03/11): dữ liệu app tổng hợp có thầy 27B gán nhãn — ĐANG CHẠY (#325)
+
+**Đã làm (04/11 00:45):** `training/synth_apps.py` + `hpc/synth_apps.sbatch` (PR #326, #330). Thu hẹp so với thiết kế dưới: chỉ đổi tên
+app/tool/tham số + viết lại mô tả (không đổi kiểu id, gộp/tách hay thêm tham số, vì phải sửa state/kết quả SDK, AGENTS.md cấm). `SynthEnv`
+ánh xạ ngược lời gọi về tool gốc → nhãn kiểm bằng SDK train thật. Pilot **9566**: thầy giải đúng 155/200 = 77.5% (gate 80% trượt); lời nói
+viết lại lệch nghĩa và trên fold train thầy có thể nhớ gold nên bộ lọc không chặn → chạy đủ **9666** (`KEEP_WORDS=1 PILOT=0`, cây
+`lifemate330`, 14h) với lời nói gốc. V2–V4 (#237) giữ hold tới khi 9666 chạy (`outputs/watch/release_v.sh`). Tiếp: train B + `kept.jsonl`
+(`--extra-records runs/synthapps_9666/kept.jsonl --extra-catalog runs/synthapps_9666/catalog.json`, rationales gộp), 2 seed → soup → public.
+
+Thiết kế gốc:
 
 Mục tiêu: 65% mẫu public dùng app không có trong train; học sinh yếu nhất ở tool lạ (fold 291: ở bước gold hỏi lại, ghi luôn 12/21).
 Thiết kế đề xuất (4–5 ngày; đọc trước #209 L4 pilot 62% qua kiểm, `training/synth_data.py`, `generate_synth.py`, `reskin.py`, `augment.py`):
