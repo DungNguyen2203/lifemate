@@ -57,11 +57,19 @@ class DockerfileTests(unittest.TestCase):  # R7: offline, writable caches, audit
     def test_image_invariants(self):
         text = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
         for needle in ("HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1", "TRITON_CACHE_DIR=/tmp/triton",
-                       "torch==2.11.0", "transformers==5.21.0", "python -m lifemate.model_audit"):
+                       "torch==2.11.0", "python -m lifemate.model_audit",
+                       # #211: everything but torch from the checksummed, pinned `wheels` context, never an index
+                       "sha256sum -c SHA256SUMS", "--no-index", "-r /wheels/requirements.txt"):
             self.assertIn(needle, text)
         for line in text.splitlines():
             if "pip install" in line:
                 self.assertNotRegex(line, r"\b(torch|transformers) ")  # every package pinned with ==
+
+    def test_wheel_pins_come_from_the_scoring_venv(self):  # #211: hpc/docker_wheels.sh writes requirements.txt
+        script = (Path(__file__).resolve().parents[1] / "hpc" / "docker_wheels.sh").read_text(encoding="utf-8")
+        for needle in ('"transformers"', '"fla-core"', '"flash-linear-attention"', "--no-deps",
+                       "--only-binary=:all:", "--python-version 3.12", "SHA256SUMS"):
+            self.assertIn(needle, script)
 
 
 if __name__ == "__main__":
