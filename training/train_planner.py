@@ -21,7 +21,7 @@ from lifemate.context_builder import PROMPT_VERSIONS, ContextBudgetError, attach
 from lifemate.decision_decoder import DecisionDecodeError, decode_decisions  # noqa: E402
 from lifemate.evaluation import _matches, fuzzy_fields  # noqa: E402
 from lifemate.llm_backend import load_kwargs, stop_token_ids  # noqa: E402
-from augment import (AugmentConfig, augment_record, described_twin_counterfactual,  # noqa: E402
+from augment import (AugmentConfig, augment_record, copies, described_twin_counterfactual,  # noqa: E402
                      empty_read_counterfactual, history_search_counterfactual, two_candidates_counterfactual,
                      uninstall_counterfactual)
 from prepare_planner_data import examples_for_record  # noqa: E402
@@ -51,9 +51,8 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
     rng = random.Random(seed)
     augment = augment or AugmentConfig()
     examples = []
-    for item in records:
-        if item["id"] not in ids:
-            continue
+    weighted = ((item, k) for item in records if item["id"] in ids for k in range(copies(item, augment, rng)))
+    for item, repeat in weighted:  # #320 group C: a weighted record repeats (fresh augmentation), counterfactuals once
         raw_tools = item.get("tools") or tools_for_sample(catalog, item["context"])  # D2 re-skins carry their own
         noisy = transcripts if transcripts and rng.random() < noisy_fraction else None
         if augment.active:
@@ -64,7 +63,7 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                            (augment.empty_read_prob, lambda i, t: empty_read_counterfactual(i, t, rng)),
                            (augment.desc_cf_prob, lambda i, t: described_twin_counterfactual(i, t, rng)),  # #320
                            (augment.hist_search_prob, history_search_counterfactual)):
-            if prob and rng.random() < prob:
+            if prob and not repeat and rng.random() < prob:
                 made = make(item, raw_tools)
                 variants += made if isinstance(made, list) else [made]  # desc_cf: an ask and an act copy
         for variant in filter(None, variants):
@@ -294,7 +293,9 @@ def _augment_config(args) -> AugmentConfig:
                          drop_app_prob=args.drop_app_prob, recovery_prob=args.recovery_prob,
                          uninstall_prob=args.uninstall_prob, ask_cf_prob=args.ask_cf_prob,
                          empty_read_prob=args.empty_read_prob, desc_cf_prob=args.desc_cf_prob,
-                         hist_search_prob=args.hist_search_prob, mask_prob=args.mask_prob)
+                         hist_search_prob=args.hist_search_prob, new_batch_weight=args.new_batch_weight,
+                         message_weight=args.message_weight, profile_place_weight=args.profile_place_weight,
+                         mask_prob=args.mask_prob)
 
 
 def _template_kwargs(config: dict, example: dict, think_max_step: int | None) -> dict | None:
@@ -573,6 +574,12 @@ def _parser() -> argparse.ArgumentParser:
                              "only the look-alike suffixed -> the exact name, gold calls")
     parser.add_argument("--hist-search-prob", type=float, default=0.0,
                         help="#320 D: + copy with the contacts.search moved into a history turn, not searched again")
+    parser.add_argument("--new-batch-weight", type=float, default=1.0,
+                        help="#320 C: train records with ID >= train_0900 (newer gold habits, inferred) this many times")
+    parser.add_argument("--message-weight", type=float, default=1.0,
+                        help="#320 C: weight of records with sms/chat/email send, reply or draft calls")
+    parser.add_argument("--profile-place-weight", type=float, default=1.0,
+                        help="#320 C: weight of records whose weather/maps argument comes from user_profile")
     parser.add_argument("--rationale-max-step", type=int, help="#148: only steps <= N think (0: first step; time budget)")
     parser.add_argument("--rationales", type=Path, help="#148: JSON {\"<id>#<step>\": text}; config with enable_thinking")
     parser.add_argument("--think-max-step", type=int,

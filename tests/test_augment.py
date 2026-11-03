@@ -471,6 +471,65 @@ class NewCounterfactualFlagTests(unittest.TestCase):  # #320
 
 
 
+class RecordWeightTests(unittest.TestCase):  # #320 group C: repeat the records whose gold habits the fold lacks
+    def item(self, rid="train_0950", calls=None, results=None):
+        item = cf_record(calls, results)
+        item["id"] = rid
+        return item
+
+    def test_weight_of_a_record(self):
+        from training.augment import record_weight
+        config = AugmentConfig(new_batch_weight=2.0, message_weight=3.0, profile_place_weight=5.0)
+        self.assertEqual(record_weight(self.item("train_0899"), config), 1.0)
+        self.assertEqual(record_weight(self.item("train_0900"), config), 2.0)  # the newer batch starts at 900
+        self.assertEqual(record_weight(self.item("synth_0950"), config), 1.0)  # synthetic IDs are no batch
+        sms = self.item("train_0100", [{"name": "sms.send", "arguments": {"contact_id": "c_05", "content": "x"}}],
+                        [{"ok": True}])
+        self.assertEqual(record_weight(sms, config), 3.0)
+        sms["id"] = "train_1000"
+        self.assertEqual(record_weight(sms, config), 6.0)  # both: the weights multiply
+        self.assertEqual(record_weight(sms, AugmentConfig()), 1.0)
+
+    def test_profile_places_are_weather_or_maps_arguments_from_the_user_profile(self):
+        from training.augment import record_weight
+        config = AugmentConfig(profile_place_weight=2.0)
+        item = self.item("train_0010", [{"name": "weather.get_current", "arguments": {"location": "Demo work"}}], [{"ok": True}])
+        self.assertEqual(record_weight(item, config), 2.0)  # record_fixture's work_address
+        item["label"]["tool_calls"][0]["arguments"]["location"] = "Hà Nội"
+        self.assertEqual(record_weight(item, config), 1.0)
+        note = self.item("train_0010", [{"name": "notes.create", "arguments": {"content": "Demo work"}}], [{"ok": True}])
+        self.assertEqual(record_weight(note, config), 1.0)
+
+    def test_weighted_records_repeat_their_examples_without_more_counterfactuals(self):
+        data = cf_data()
+        old, new = self.item("train_0100"), self.item("train_0950")
+        plain = build_examples([old, new], data, {"train_0100", "train_0950"})
+        self.assertEqual(plain, build_examples([old, new], data, {"train_0100", "train_0950"},
+                                               augment=AugmentConfig(new_batch_weight=1.0)))
+        doubled = build_examples([old, new], data, {"train_0100", "train_0950"},
+                                 augment=AugmentConfig(new_batch_weight=2.0, hist_search_prob=1.0))
+        count = lambda rid: sum(e["id"] == rid for e in doubled)  # noqa: E731
+        self.assertEqual(count("train_0950"), 2 * sum(e["id"] == "train_0950" for e in plain))
+        self.assertEqual(count("train_0100"), sum(e["id"] == "train_0100" for e in plain))
+        self.assertEqual(count("train_0950#hist_search"), count("train_0100#hist_search"))
+
+    def test_a_fractional_weight_adds_a_copy_with_that_chance(self):
+        from training.augment import copies
+        config = AugmentConfig(new_batch_weight=1.5)
+        rng = random.Random(0)
+        counts = [copies(self.item(), config, rng) for _ in range(400)]
+        self.assertEqual(set(counts), {1, 2})
+        self.assertAlmostEqual(sum(counts) / len(counts), 1.5, delta=0.1)
+        self.assertEqual(copies(self.item("train_0100"), config, rng), 1)
+
+    def test_cli_weight_flags(self):
+        from training.train_planner import _augment_config, _parser
+        args = _parser().parse_args(["train", "--data-root", "d", "--split-file", "s", "--out", "o", "--new-batch-weight",
+                                     "2", "--message-weight", "1.5", "--profile-place-weight", "3"])
+        config = _augment_config(args)
+        self.assertEqual((config.new_batch_weight, config.message_weight, config.profile_place_weight), (2.0, 1.5, 3.0))
+
+
 class ThinkingTargetTests(unittest.TestCase):  # #148
     def test_targets_carry_the_step_rationale_then_close_think(self):
         data, ids = catalog(), {"r1"}

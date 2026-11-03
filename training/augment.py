@@ -16,7 +16,8 @@ the one found item gets a twin -> ask for its ID and stop; the search comes back
 name) -> list everything and pick. Steps in `no_target_steps` are shown as context, never trained.
 #320 adds two from the gold rules of #315/#317: the picked item and a look-alike both carry the user's words
 plus a suffix -> ask; only the look-alike does -> the exact name is picked as before; the contact search
-happened in an earlier turn -> its ID is used without searching again.
+happened in an earlier turn -> its ID is used without searching again. Its group C weights repeat records
+whose gold habits the app hold-out fold barely trains (the newer batch, messages, places from the user profile).
 """
 from __future__ import annotations
 
@@ -51,6 +52,9 @@ class AugmentConfig:
     empty_read_prob: float = 0.0
     desc_cf_prob: float = 0.0  # #320 group B
     hist_search_prob: float = 0.0  # #320 group D
+    new_batch_weight: float = 1.0  # #320 group C: record weights, see `record_weight`
+    message_weight: float = 1.0
+    profile_place_weight: float = 1.0
     mask_prob: float = 0.0  # v2.1 #3 (Hammer): names become meaningless strings, only descriptions carry meaning
 
     @property
@@ -70,6 +74,41 @@ def _used_apps(item: dict) -> set[str]:
     apps |= {_app(c["arguments"]["tool_name"]) for c in calls
              if c["name"] == SYSTEM_TOOL and isinstance(c["arguments"].get("tool_name"), str)}
     return apps
+
+
+# #320 group C (#317): gold habits change around train ID 900 (inferred from the data, not stated by the
+# organisers): message wording, room filters, contact names... and the app hold-out fold puts most newer
+# records of several tools in its dev side.
+NEW_BATCH_FROM = 900
+MESSAGE_TOOLS = ("sms.send", "chat_ott.send_message", "email.send", "email.reply", "email.create_draft")
+PLACE_APPS = ("weather", "maps")
+PROFILE_PLACES = ("home_address", "work_address", "city")
+
+
+def record_weight(item: dict, config: AugmentConfig) -> float:
+    """Product of the group C weights that apply: newer batch (numeric ID >= 900), a message call, or a weather/maps
+    argument taken from `context.user_profile` ("gần nhà" -> home_address, "vựa" -> work_address, "chỗ anh" -> city)."""
+    weight = 1.0
+    number = re.fullmatch(r"train_(\d+)", item["id"])
+    if number and int(number.group(1)) >= NEW_BATCH_FROM:
+        weight *= config.new_batch_weight
+    calls = item["label"]["tool_calls"]
+    if any(c["name"] in MESSAGE_TOOLS for c in calls):
+        weight *= config.message_weight
+    profile = (item.get("context") or {}).get("user_profile") or {}
+    places = {profile[k] for k in PROFILE_PLACES if isinstance(profile.get(k), str) and profile[k]}
+    if any(_app(c["name"]) in PLACE_APPS and v in places for c in calls for v in c["arguments"].values()
+           if isinstance(v, str)):
+        weight *= config.profile_place_weight
+    return weight
+
+
+def copies(item: dict, config: AugmentConfig, rng: random.Random) -> int:
+    """How many times the record is trained: the whole part of its weight, plus one with the fractional chance
+    (no draw when the weight is whole, so default data keeps its random stream)."""
+    weight = record_weight(item, config)
+    whole, fraction = int(weight), weight - int(weight)
+    return max(1, whole + (1 if fraction and rng.random() < fraction else 0))
 
 
 def _rename_word(word: str, rng: random.Random) -> str:
