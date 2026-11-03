@@ -83,6 +83,18 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
     return examples
 
 
+def opd_examples(records: list[dict], catalog: dict, transcripts: dict | None, *, seed: int, thinking: bool,
+                 think_max_step: int | None, prompt_version: str, normalize_digits: bool, target_format: str) -> list[dict]:
+    """#249 on-policy distillation: the student's episodes (training/opd_records.py) rendered as the rollout saw
+    them: ASR text on every turn, no augmentation or tool shuffle, the student's own step-0 rationale. Their only
+    training signal is the teacher's top-k (kd-dump on these chains), never the NLL of the student's own tokens."""
+    rationales = {k: v.strip() for r in records for k, v in (r.get("rationales") or {}).items()}
+    return build_examples(records, catalog, {r["id"] for r in records}, transcripts=transcripts,
+                          noisy_fraction=1.0, seed=seed, prompt_version=prompt_version,
+                          normalize_digits=normalize_digits, target_format=target_format, thinking=thinking,
+                          rationales=rationales, think_max_step=think_max_step)
+
+
 def pack_examples(data) -> list[tuple[list[int], list[tuple[int, int]]]]:
     """Training speed (#45): the steps of one record repeat the same long prompt. An example whose
     prompt tokens start with an open chain of its record (earlier prompt + target + later turns) is
@@ -310,16 +322,35 @@ def train(args) -> None:
             think = len(tokenizer(head, add_special_tokens=False).input_ids)  # rationale + </think>
         data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, think))
     print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
-    data = data[:args.limit]  # smoke runs only
-    chains = pack_examples(data)
+    opd_data = []
+    if args.opd_records:  # #249: the student's own episodes, kd_only
+        opd = [json.loads(line) for line in args.opd_records.read_text(encoding="utf-8").splitlines() if line.strip()]
+        for example in opd_examples(opd, catalog, transcripts, seed=args.seed, thinking=_thinking(config),
+                                    think_max_step=args.think_max_step, **_options(args)):
+            try:
+                text, _ = render_prompt(example["messages"], example["tools"], tokenizer,
+                                        template_kwargs=_template_kwargs(config, example, args.think_max_step))
+            except ContextBudgetError:
+                continue
+            target = tokenizer(example["target"], add_special_tokens=False).input_ids + [end]
+            opd_data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, 0))
+        print(json.dumps({"opd_records": len(opd), "opd_examples": len(opd_data)}))
+    data, opd_data = data[:args.limit], opd_data[:args.limit]  # smoke runs only
+    chains, opd_chains = pack_examples(data), pack_examples(opd_data)
     if args.max_chain_tokens:  # T4: 27B NF4 OOMs on the 9.6k-token chain in a 32.5GB slice (8529); drop the few longest
-        print(json.dumps({"dropped_long_chains": sum(len(ids) > args.max_chain_tokens for ids, _ in chains)}))
+        print(json.dumps({"dropped_long_chains": sum(len(ids) > args.max_chain_tokens for ids, _ in chains + opd_chains)}))
         chains = [c for c in chains if len(c[0]) <= args.max_chain_tokens]
+        opd_chains = [c for c in opd_chains if len(c[0]) <= args.max_chain_tokens]
     print(json.dumps({"packed_sequences": len(chains), "tokens_before": sum(len(p) + len(t) for _, p, t, *_ in data),
-                      "tokens_after": sum(len(ids) for ids, _ in chains), "chain_tokens": chain_stats(chains)}))
+                      "tokens_after": sum(len(ids) for ids, _ in chains), "chain_tokens": chain_stats(chains),
+                      "opd_sequences": len(opd_chains)}))
 
-    fingerprint = {"chains": len(chains), "tokens": sum(len(ids) for ids, _ in chains),
-                   "targets": sum(n for _, spans in chains for _, n, *_ in spans)}
+    def chain_fingerprint(group):
+        return {"chains": len(group), "tokens": sum(len(ids) for ids, _ in group),
+                "targets": sum(n for _, spans in group for _, n, *_ in spans)}
+
+    kd_chains = opd_chains if args.opd_records else chains  # what a kd-dump covers / a kd.pt was made on
+    fingerprint = chain_fingerprint(kd_chains)
     if args.mode == "kd-dump":  # #219: teacher top-k on exactly these chains (same args as the student run)
         if args.kd_teacher_config:  # T4: NF4 base (e.g. Qwen3.8-27B) + the teacher's unmerged adapter dir
             from peft import PeftModel
@@ -332,7 +363,7 @@ def train(args) -> None:
             teacher = AutoModelForCausalLM.from_pretrained(str(args.kd_teacher), dtype=torch.bfloat16,
                                                            local_files_only=True).cuda().eval()
         with torch.inference_mode():
-            dump = [kd_targets(teacher, seq, spans, args.kd_topk) for seq, spans in chains]
+            dump = [kd_targets(teacher, seq, spans, args.kd_topk) for seq, spans in kd_chains]
         args.out.mkdir(parents=True, exist_ok=True)
         torch.save({"fingerprint": fingerprint, "teacher": str(args.kd_teacher), "topk": dump}, args.out / "kd.pt")
         print(json.dumps({"kd_dump": str(args.out / "kd.pt"), **fingerprint}))
@@ -342,7 +373,8 @@ def train(args) -> None:
         saved = torch.load(args.kd_logits, weights_only=False)  # our own file
         if saved["fingerprint"] != fingerprint:
             raise ValueError(f"KD dump was made on other chains: {saved['fingerprint']} vs {fingerprint}")
-        kd = {id(chain): saved["topk"][i] for i, chain in enumerate(chains)}
+        kd = {id(chain): saved["topk"][i] for i, chain in enumerate(kd_chains)}
+    chains = chains + opd_chains  # #249: gold chains keep plain CE; OPD chains train on the teacher's top-k only
     args.out.mkdir(parents=True, exist_ok=False)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -381,8 +413,9 @@ def train(args) -> None:
             if wanted != checkpointing:
                 model.gradient_checkpointing_enable() if wanted else model.gradient_checkpointing_disable()
                 checkpointing = wanted
-            loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight,
-                               kd=kd[id(chain)] if kd else None, kd_weight=args.kd_weight)
+            teacher = kd.get(id(chain)) if kd else None
+            loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight, kd=teacher,
+                               kd_weight=1.0 if args.opd_records and teacher is not None else args.kd_weight)
             (loss / args.grad_accum).backward()
             running, counted = running + loss.item(), counted + len(spans)
             if do_step:
@@ -539,6 +572,9 @@ def main(argv=None) -> int:
     parser.add_argument("--kd-logits", type=Path, help="train: kd.pt of a kd-dump run with the same data args")
     parser.add_argument("--kd-weight", type=float, default=0.0, help="train: KD share of the loss (#219)")
     parser.add_argument("--kd-teacher-config", type=Path, help="kd-dump: base config when --kd-teacher is an adapter dir (NF4 teacher)")
+    parser.add_argument("--opd-records", type=Path,
+                        help="#249: student episodes (opd_records.py), kd_only: kd-dump covers only their chains; "
+                             "train needs that kd.pt as --kd-logits and trains them on pure KD")
     parser.add_argument("--no-merge", action="store_true", help="save the adapter only (soup ingredients; 8GB less each)")
     parser.add_argument("--probe", type=int, help="T4: train one step on each of the N longest chains, log VRAM/time, save nothing")
     parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
@@ -554,6 +590,8 @@ def main(argv=None) -> int:
             parser.error("--rationale-max-step above --think-max-step: those rationales would never be trained")
     if args.mode == "kd-dump" and not args.kd_teacher:
         parser.error("kd-dump needs --kd-teacher")
+    if args.opd_records and (args.mode == "eval" or (args.mode == "train" and not args.kd_logits)):
+        parser.error("--opd-records: kd-dump, or train with that dump as --kd-logits (no NLL on the student text)")
     (evaluate if args.mode == "eval" else train)(args)
     return 0
 
