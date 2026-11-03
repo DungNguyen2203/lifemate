@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 03/11 chiều: **RFT 1545 public 63.02** (= B 2 seed, < soup5 63.81) → giữ soup5. Docker `lifemate:soup5-6381` build offline (PR #314), audit 5,815,443,456 tham số. Đang chạy: RFT + KD 27B NF4 (9321–9324), soup7 (9294), chưng cất on-policy (9331–9337), bản bf16 trên large (9353, 9357).
 - 03/11: **soup5 B (5 LoRA think0, 4 có augfix; ASR 7244) public 63.81 → bản nộp chính + bản cho Docker.** Soup tăng đều theo số seed: 2 → 63.21, 3 → 63.69, 5 → 63.81. Δ +0.60 so B vẫn < 2 (hoà theo luật) nhưng chọn bản trung bình nhiều seed hơn vì ổn định hơn cho private (tool lạ). Trọng số merge lại ở `runs/wise_9275/merged` (8718 đã xoá). ask_cf (#238) hoà → dừng; RFT fold (#249) 453 64.13 vs 62.38 (P 0.87), bản 1545 đang train.
 - 02/11 21:30: **DPO r2 trên soup B (8843 → 8844) public 62.25** < B 63.21 (Δ −0.96, hoà nghiêng xấu) → giữ B. **T5-c ASR + FLEURS + TTS** (8917) hoà trên dev291 (WER 8.95% vs 8.80%, e2e 65.20 vs 64.80, P 0.58) → giữ ASR 7244. Bản nộp chính vẫn **final v5 B 63.21**.
 - 02/11 14:00: **ASR all (8662, recipe 7244 trên đủ 1545) public 60.94** < 62.14 cùng planner 8005 (Δ −1.20, hoà nhưng nghiêng xấu) → **giữ ASR 7244**; ASR mới chọn bằng soup trên dev291 chưa nghe (#263). Hướng tiếp: **DPO r2 trên soup B** (#239, on-policy theo D1): cặp từ decode cross-fit cả 1545 mẫu, sai theo scorer; nhận nếu public ≥ B + 2. Không còn LLM < 5B nào mạnh hơn Qwen3.5-4B (khảo sát HF 02/11).
