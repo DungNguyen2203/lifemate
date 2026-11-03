@@ -3,6 +3,7 @@ import json
 import random
 import re
 import unittest
+from dataclasses import asdict
 
 from lifemate.catalog import tools_for_sample
 from tests.helpers import catalog_fixture, record_fixture
@@ -284,6 +285,189 @@ class CounterfactualTests(unittest.TestCase):  # D4 (#65)
         self.assertEqual(turns[-1].get("reasoning_content"), "Tìm Minh trong danh bạ.")
         self.assertNotIn("</think>", ask["target"])
         self.assertIn("sys.ask_missing_info", ask["target"])
+
+
+def cf_listed():
+    return [{"id": "c_04", "name": "Lan", "relation": "vợ", "phone": "0911000004"},
+            {"id": "c_05", "name": "Minh", "relation": "bạn", "phone": "0911000005"},
+            {"id": "c_07", "name": "Hà", "relation": "sếp", "phone": "0911000007"}]
+
+
+def cf_data():
+    return {"apps": [{"id": a, "tools": [t for t in cf_tools() if t["name"].startswith(a + ".")]}
+                     for a in ("contacts", "phone", "sys")]}
+
+
+class DescribedTwinTests(unittest.TestCase):  # #320 group B: ask when >= 2 items still match what the user said
+    def variants(self, text="gọi Minh", seed=0, **kwargs):
+        from training.augment import described_twin_counterfactual
+        item = cf_record(results=[{"ok": True, "contacts": cf_listed()}, {"ok": True}], **kwargs)
+        item["audio_text"] = text
+        original = copy.deepcopy(item)
+        out = described_twin_counterfactual(item, cf_tools(), random.Random(seed))
+        self.assertEqual(item, original)
+        return out
+
+    def test_ask_side_renames_the_picked_item_and_adds_a_twin_neither_matches_exactly(self):
+        (ask, _), _ = self.variants()
+        self.assertEqual(ask["id"], "r9#desc_ask")
+        shown = ask["label"]["tool_results"][0]["contacts"]
+        self.assertEqual(len(shown), 4)
+        picked = next(c for c in shown if c["id"] == "c_05")
+        twin = next(c for c in shown if c["id"] not in {"c_04", "c_05", "c_07"})
+        self.assertRegex(twin["id"], r"^c_\d\d$")
+        for contact in (picked, twin):
+            self.assertTrue(contact["name"].startswith("Minh "), contact)
+        self.assertNotEqual(picked["name"], twin["name"])
+        self.assertEqual(ask["label"]["tool_calls"], [cf_record()["label"]["tool_calls"][0], {
+            "name": "sys.ask_missing_info", "arguments": {"tool_name": "phone.call", "params": ["contact_id"]}}])
+        self.assertEqual(ask["label"]["tool_results"][-1], {"ok": True, "waiting_for_user": True})
+        self.assertEqual(ask["no_target_steps"], [0])
+        self.assertEqual(ask["rationale_id"], "r9")
+
+    def test_act_side_keeps_the_exact_name_and_the_gold_calls(self):  # "Kevin Park" vs "Kevin Parker"
+        _, (act, _) = self.variants()
+        self.assertEqual(act["id"], "r9#desc_act")
+        self.assertEqual(act["label"]["tool_calls"], cf_record()["label"]["tool_calls"])
+        shown = act["label"]["tool_results"][0]["contacts"]
+        self.assertIn(cf_listed()[1], shown)
+        twin = next(c for c in shown if c["id"] not in {"c_04", "c_05", "c_07"})
+        self.assertTrue(twin["name"].startswith("Minh ") and twin["name"] != "Minh")
+        self.assertNotEqual(twin["phone"], "0911000005")
+        self.assertEqual(act["no_target_steps"], [0, 2])  # only the write is a target
+        self.assertEqual(act["rationale_id"], "r9")
+
+    def test_suffixes_never_come_from_the_user_s_words(self):
+        from training.augment import _plain
+        for seed in range(30):
+            (ask, _), (act, _) = self.variants("gọi Minh ở công ty hàng xóm", seed)
+            names = [c["name"] for v in (ask, act) for c in v["label"]["tool_results"][0]["contacts"]]
+            for name in names:
+                if name.startswith("Minh "):
+                    self.assertNotIn(_plain(name[5:]), _plain("gọi Minh ở công ty hàng xóm"))
+
+    def test_contacts_get_a_relation_that_matches_the_suffix(self):
+        (ask, _), (act, _) = self.variants()
+        for variant in (ask, act):
+            for contact in variant["label"]["tool_results"][0]["contacts"]:
+                if contact["name"].startswith("Minh "):
+                    self.assertEqual(contact["relation"], contact["name"][5:])
+
+    def test_skipped_unless_the_name_is_said_as_a_whole_phrase(self):
+        self.assertIsNone(self.variants("gọi bạn tôi"))
+        self.assertIsNone(self.variants("gọi Minhh"))
+        self.assertIsNotNone(self.variants("Gọi dùm tôi MINH, nha."))
+
+    def test_skipped_when_the_user_names_the_item_s_relation(self):  # the said relation picks it already
+        self.assertIsNone(self.variants("gọi Minh bạn tôi"))
+
+    def test_skipped_when_the_action_uses_several_listed_items(self):
+        both = cf_record(calls=[{"name": "contacts.search", "arguments": {}},
+                                {"name": "phone.call", "arguments": {"contact_id": "c_05"}},
+                                {"name": "phone.call", "arguments": {"contact_id": "c_04"}}],
+                         results=[{"ok": True, "contacts": cf_listed()}, {"ok": True}, {"ok": True}])
+        both["audio_text"] = "gọi Minh rồi gọi Lan"
+        from training.augment import described_twin_counterfactual
+        self.assertIsNone(described_twin_counterfactual(both, cf_tools(), random.Random(0)))
+
+    def test_devices_get_a_place_suffix(self):
+        from training.augment import described_twin_counterfactual
+        tools = [{"name": "home.list", "kind": "read", "parameters": {"type": "object", "properties": {}}},
+                 {"name": "home.set", "kind": "write", "parameters": {"type": "object", "properties": {
+                     "device_id": {"type": "string", "x-ref": "home.devices"}}}},
+                 {"name": "sys.ask_missing_info", "kind": "meta", "parameters": {"type": "object"}}]
+        lamp = {"id": "light_bedroom", "name": "đèn phòng ngủ", "room": "phòng ngủ", "state": {"power": "off"}}
+        item = cf_record(calls=[{"name": "home.list", "arguments": {}}, {"name": "home.set", "arguments": {"device_id": "light_bedroom"}}],
+                         results=[{"ok": True, "devices": [lamp]}, {"ok": True}])
+        item["audio_text"] = "bật đèn phòng ngủ"
+        (ask, _), _ = described_twin_counterfactual(item, tools, random.Random(0))
+        shown = ask["label"]["tool_results"][0]["devices"]
+        self.assertEqual({d["id"] for d in shown}, {"light_bedroom", "light_bedroom2"})
+        from training.augment import PLACE_SUFFIXES
+        self.assertTrue(all(d["name"][len("đèn phòng ngủ "):] in PLACE_SUFFIXES for d in shown))
+
+
+class HistorySearchTests(unittest.TestCase):  # #320 group D: an ID already in the history is not searched again
+    def record(self, calls=None, results=None):
+        return cf_record(calls, results or [{"ok": True, "contacts": [cf_listed()[1]]}, {"ok": True}])
+
+    def test_the_search_moves_into_a_new_history_turn(self):
+        from training.augment import history_search_counterfactual
+        item = self.record()
+        original = copy.deepcopy(item)
+        new, tools = history_search_counterfactual(item, cf_tools())
+        self.assertEqual(item, original)
+        self.assertEqual(tools, cf_tools())
+        self.assertEqual(new["id"], "r9#hist_search")
+        user, assistant = new["history"][-2:]
+        self.assertEqual(user["role"], "user")
+        self.assertEqual(user["audio_text"], "Tìm số của Minh")
+        self.assertEqual(assistant, {"role": "assistant", "text": "Số của Minh là 0911000005.",
+                                     "tool_calls": [original["label"]["tool_calls"][0]],
+                                     "tool_results": [original["label"]["tool_results"][0]]})
+        self.assertEqual(new["label"]["tool_calls"], [{"name": "phone.call", "arguments": {"contact_id": "c_05"}}])
+        self.assertEqual(new["label"]["tool_results"], [{"ok": True}])
+        self.assertEqual(new["audio_text"], item["audio_text"])
+
+    def test_steps_before_the_search_stay_as_context(self):
+        from training.augment import history_search_counterfactual
+        alarm = {"name": "phone.call", "arguments": {"phone_number": "0912"}}
+        item = self.record([alarm] + cf_record()["label"]["tool_calls"],
+                           [{"ok": True}, {"ok": True, "contacts": [cf_listed()[1]]}, {"ok": True}])
+        new, _ = history_search_counterfactual(item, cf_tools())
+        self.assertEqual(new["label"]["tool_calls"], [alarm, cf_record()["label"]["tool_calls"][1]])
+        self.assertEqual(new["no_target_steps"], [0])
+        self.assertEqual(new["rationale_id"], "r9")
+        self.assertNotIn("step_rationales", new)
+
+    def test_a_first_step_search_gets_its_own_step_0_rationale(self):  # think0: the original's is about searching
+        from training.augment import history_search_counterfactual
+        new, _ = history_search_counterfactual(self.record(), cf_tools())
+        self.assertNotIn("rationale_id", new)
+        self.assertIn("c_05", new["step_rationales"][0])
+        self.assertIn("Minh", new["step_rationales"][0])
+
+    def test_skipped_without_a_used_contact_or_its_phone(self):
+        from training.augment import history_search_counterfactual
+        unused = self.record([{"name": "contacts.search", "arguments": {"query": "Minh"}},
+                              {"name": "phone.call", "arguments": {"phone_number": "0912"}}])
+        self.assertIsNone(history_search_counterfactual(unused, cf_tools()))
+        no_phone = self.record(results=[{"ok": True, "contacts": [{"id": "c_05", "name": "Minh"}]}, {"ok": True}])
+        self.assertIsNone(history_search_counterfactual(no_phone, cf_tools()))
+
+
+class NewCounterfactualFlagTests(unittest.TestCase):  # #320
+    def item(self):
+        item = cf_record(results=[{"ok": True, "contacts": cf_listed()}, {"ok": True}])
+        return item
+
+    def test_flags_add_copies_only_when_asked(self):
+        plain = build_examples([self.item()], cf_data(), {"r9"})
+        self.assertEqual(plain, build_examples([self.item()], cf_data(), {"r9"}, augment=AugmentConfig()))
+        mixed = build_examples([self.item()], cf_data(), {"r9"},
+                               augment=AugmentConfig(desc_cf_prob=1.0, hist_search_prob=1.0))
+        counts = {i: sum(e["id"] == i for e in mixed) for i in {e["id"] for e in mixed}}
+        self.assertEqual(counts, {"r9": len(plain), "r9#desc_ask": 2, "r9#desc_act": 1, "r9#hist_search": 2})
+
+    def test_history_search_step_0_thinks_with_its_own_rationale(self):
+        out = build_examples([self.item()], cf_data(), {"r9"}, augment=AugmentConfig(hist_search_prob=1.0),
+                             thinking=True, rationales={"r9#0": "Tìm Minh trong danh bạ."}, think_max_step=0)
+        hist = [e for e in out if e["id"] == "r9#hist_search"]
+        self.assertTrue(hist[0]["target"].startswith("Lịch sử") or "c_05" in hist[0]["target"].split("</think>")[0])
+        self.assertNotIn("Tìm Minh trong danh bạ", hist[0]["target"])
+        earlier = [m for m in hist[1]["messages"] if m["role"] == "assistant"][-1]
+        self.assertNotIn("Tìm Minh trong danh bạ", earlier.get("reasoning_content") or "")
+        self.assertIn("c_05", earlier.get("reasoning_content") or "")
+
+    def test_cli_flags_reach_the_augment_config(self):
+        from training.train_planner import _augment_config, _parser
+        args = _parser().parse_args(["train", "--data-root", "d", "--split-file", "s", "--out", "o",
+                                     "--uninstall-prob", "0.3", "--desc-cf-prob", "0.5", "--hist-search-prob", "0.4"])
+        config = _augment_config(args)
+        self.assertEqual((config.uninstall_prob, config.desc_cf_prob, config.hist_search_prob, config.ask_cf_prob),
+                         (0.3, 0.5, 0.4, 0.0))
+        defaults = _augment_config(_parser().parse_args(["train", "--data-root", "d", "--split-file", "s", "--out", "o"]))
+        self.assertEqual(asdict(defaults), asdict(AugmentConfig()))  # train_planner imports `augment`, not `training.augment`
 
 
 
