@@ -6,6 +6,8 @@
 # Submit: sbatch --chdir=<tree> -J <user>_325_synthapps src/hpc/synth_apps.sbatch
 # Optional: COUNT (default 200), VARIANTS (default 2), PILOT=0 (all records; default 1 = records outside
 # fold train that 8656 solved on the original, so a failure points at the variant, not the teacher).
+# PILOT=0 solves with TRACES=1 SAMPLE_SEED (8656 trained on fold train; data, not a score) and needs
+# --time ~14h for 1545 records. KEEP_WORDS=1 keeps the original utterances (9566: rewrites drifted).
 #SBATCH --job-name=lifemate_synthapps
 #SBATCH --account=uit
 #SBATCH --partition=normal
@@ -30,7 +32,8 @@ pilot=()
 [[ ${PILOT:-1} == 1 ]] && pilot=(--split-file ../data/app_holdout10/split.json
   --runs ../runs/e2e_8656_s1p1 ../runs/e2e_8656_s1p2 ../runs/e2e_8656_s2p1 ../runs/e2e_8656_s2p2)
 (cd src && python training/synth_apps.py --data-root ../data --teacher "$writer" --load-4bit --out "../$out" \
-  --count "${COUNT:-200}" --variants "${VARIANTS:-2}" "${pilot[@]}")
+  --count "${COUNT:-200}" --variants "${VARIANTS:-2}" ${KEEP_WORDS:+--no-rewrite-utterances} "${pilot[@]}")
+[[ ${PILOT:-1} == 1 ]] || export TRACES=1 SAMPLE_SEED=${SAMPLE_SEED:-20261104}
 ORACLE=1 SYNTH=$out PROMPT=v3 ASR_RUN=runs/asr_ft_6462 LLM_BASE_CONFIG=src/configs/llm-qwen38-27b-think0.json \
   BUDGET=120 LLM_RUN=runs/planner_8656_train RUN_ID=${J}_solve IDS=$out/ids.json bash src/hpc/e2e_dev.sbatch
 (cd src && python training/rft_rationales.py --data-root ../data --runs "../runs/e2e_${J}_solve" \
