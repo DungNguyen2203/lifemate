@@ -252,7 +252,9 @@ Không nguồn ZAC nào nói thời gian nạp model hay khởi động containe
   Luật LifeMate đã nói mẫu quá giờ được 0, nên chỉ còn ẩn cách BTC ngắt mẫu.
 - **Q4. Chạy lại.** Thường chạy lại trên toàn bộ tập (ZAC 2023, Kaggle, AIMO). **Không nguồn nào** công bố ngưỡng lệch bao nhiêu thì bị coi là "differs". Mức tin: vừa cho "chạy toàn bộ"; với ngưỡng thì không có dữ liệu.
 
-**Thiết kế an toàn khi chưa biết** `[suy luận của Claude, không phải luật]`: làm sao cho cách BTC đo không ảnh hưởng tới kết quả.
+**Chốt 03/11 (người dùng):** coi như BTC đo **từng mẫu, không tính nạp model** (giống AI City/MLPerf và giống cách đội đang đo). Không làm thêm việc đo giờ.
+
+**Thiết kế an toàn khi chưa biết** (để tham khảo, không làm tiếp) `[suy luận của Claude, không phải luật]`: làm sao cho cách BTC đo không ảnh hưởng tới kết quả.
 
 1. Mỗi mẫu, kể cả ASR lịch sử, phải xong dưới 30 giây ngay cả khi thời gian nạp model bị tính vào mẫu đầu. Hiện nạp model nằm ngoài đồng hồ, nên cần đo riêng thời gian nạp và cộng vào mẫu đầu để xem còn dư bao nhiêu.
 2. Khi tự đo thì ghi cả tổng thời gian container, thời gian từng mẫu, mẫu chậm nhất và p95; không lấy số này thay cho số kia.
