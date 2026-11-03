@@ -49,10 +49,23 @@ def main(argv=None) -> int:
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
     parser.add_argument("--base", type=Path, help="teacher rationales, kept for records with no verified episode")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--synthetic", type=Path, help="#325: synth_apps.py output the runs solved; gold names are "
+                        "its (renamed) labels, rationales are keyed by synthetic ID, solved records -> kept.jsonl")
     args = parser.parse_args(argv)
     with (args.data_root / "train" / "train.jsonl").open(encoding="utf-8") as stream:
         gold = {r["id"]: [c["name"] for c in r["label"]["tool_calls"]] for r in map(json.loads, stream)}
+    synthetic = {}
+    if args.synthetic:
+        with (args.synthetic / "records.jsonl").open(encoding="utf-8") as stream:
+            synthetic = {r["synth_of"]: r for r in map(json.loads, stream)}
+        gold = {k: [c["name"] for c in r["label"]["tool_calls"]] for k, r in synthetic.items()}
     sampled = collect([load_run(r) for r in args.runs], gold)
+    if args.synthetic:
+        sampled = {f"{synthetic[k.rsplit('#', 1)[0]]['id']}#{k.rsplit('#', 1)[1]}": v for k, v in sampled.items()}
+        solved = [r for r in synthetic.values() if f"{r['id']}#0" in sampled]
+        with (args.synthetic / "kept.jsonl").open("w", encoding="utf-8") as sink:
+            sink.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in solved)
+        print(json.dumps({"synthetic": len(synthetic), "solved": len(solved)}))
     ids = {k.rsplit("#", 1)[0] for k in sampled}
     base = json.loads(args.base.read_text(encoding="utf-8")) if args.base else {}
     merged = {k: v for k, v in base.items() if k.rsplit("#", 1)[0] not in ids} | sampled
