@@ -56,12 +56,15 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **03/11/2026 00:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **03/11/2026 sáng**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| v5 T1-b' ask_cf mọi danh sách (p 0.25, fold 2 seed 9108/9109 → soup 9111) | 453 / f291 | 453 **62.53** vs mốc cùng cây 9121 62.38 (Δ +0.15, P 0.54); f291 **62.38** vs 9114 62.88 (Δ −0.50, P 0.40) | hoà → cổng tự động chặn final (9122/9123 exit 1), huỷ 9124/9125/9115 | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
+| v5 T4/T3 RFT: soup fold 8693 + 8694 (vết thầy 27B + mẫu T3 đã kiểm) → 8696 | 453 | **64.13** vs soup B-fold 62.38 (Δ +1.75, CI90 [−0.76, 4.34], P 0.87) | tốt nhất trên 453 tới nay; f291 8697 đang chạy; bản 1545 8700/8701 → soup 8702 → public 8703 đang train | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| v5 T2 soup 5 seed B (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719), ASR 7244 | public 634 | validate OK, 631 ok + 3 lỗi; p50/p95/max 10.9 / 20.8 / 26.6s; 193/634 dòng khác B | chờ điểm portal (`outputs/public/submission_v5_t2_soup5B.jsonl`) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | v5 T5: B + ASR all 8662 (8680) | public 634 | validate OK, 631 ok + 3 lỗi; p50/p95/max 10.9 / 20.7 / 27.7s; 214/634 dòng khác B | **public 63.09** vs B 63.21 (Δ −0.12, hoà); cùng chiều với 8005 (−1.20) → **giữ ASR 7244** (cũng là bản trong Docker) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
 | v5 T1-b luật hỏi lại + T1-c văn bản tự do (mô phỏng, thiết kế trên decode cross-fit fold-train 801) | fold-train 801 / fold 291 | hỏi lại: giá trị không có nguồn 1 đúng / 26 hại; id khớp không duy nhất 6 / 156 (tool lạ 4 / 50); danh bạ trùng tên khớp quy ước gold 64/65 nhưng model đã tự làm đúng; bỏ phiếu mẫu +0.08. Văn bản tự do: kiểu viết đã giống gold, chép cụm lời người dùng +4/−2 trường trên 306, MBR 5 mẫu +0.37 | **không bật luật nào**: lỗi hỏi lại là ngữ nghĩa, tập trung ở tool lạ (fold 291: ghi luôn 12 / hỏi đúng 7) | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
 | **v5 T3 DPO r2 trên soup B** (cặp on-policy cross-fit 8841/8842 → DPO/RPO 8843, 1022 dòng, lr 2e-5, β 0.1, rpo 1.0, 1 epoch → public 8844), ASR 7244 | public 634 | validate OK, 631 ok + 3 lỗi (1 giới hạn bước, 2 tool không có); p50/p95/max 10.5 / 20.9 / 28.6s (7 > 25s, 0 > 30s); 263/634 dòng khác B, rỗng 49 (B 44); train: rewards/accuracies 0.887, margin 2.03 | **public 62.25** < B 63.21 (Δ −0.96: hoà theo luật, nghiêng xấu) → **giữ B**; xoá `dpo_8843/merged` (giữ adapter) | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
