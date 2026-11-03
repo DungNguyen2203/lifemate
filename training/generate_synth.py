@@ -39,9 +39,11 @@ from synth_data import (RATIONALE_PROMPT_MAX_CHARS, STORE_CATEGORIES, SYSTEM_TOO
 class Teacher:
     """Chat generation with a local model: vLLM when installed (fast), else transformers."""
 
-    def __init__(self, path: str, *, temperature: float, max_new_tokens: int, seed: int):
+    def __init__(self, path: str, *, temperature: float, max_new_tokens: int, seed: int, load_4bit: bool = False):
         self.path, self.temperature, self.max_new_tokens, self.seed = path, temperature, max_new_tokens, seed
         try:
+            if load_4bit:  # #325: NF4 27B on a 2g.35gb slice (the vLLM path would load bf16)
+                raise ImportError
             import os
             os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")  # #108: fork after CUDA init fails
             os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")  # its JIT needs nvcc, absent on HPC (7287)
@@ -52,12 +54,13 @@ class Teacher:
                              gpu_memory_utilization=0.92)
             self._params = SamplingParams(temperature=temperature, top_p=0.95, max_tokens=max_new_tokens)
         except ImportError:
-            import torch
             from transformers import AutoModelForCausalLM, AutoTokenizer
+
+            from lifemate.llm_backend import load_kwargs
             self._vllm = None
             self._tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
-            self._model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, device_map="auto",
-                                                               local_files_only=True).eval()
+            self._model = AutoModelForCausalLM.from_pretrained(path, device_map="auto", local_files_only=True,
+                                                               **load_kwargs(load_4bit, "bfloat16")).eval()
 
     def __call__(self, prompts: list[str]) -> list[str]:
         chats = [[{"role": "user", "content": p}] for p in prompts]
