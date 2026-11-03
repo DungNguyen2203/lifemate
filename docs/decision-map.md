@@ -11,7 +11,7 @@ Ngày 29/10: điểm public của đội 49.22 (hạng 99/228; nay điểm đư�
 
 **Cập nhật 02/11 (portal):** leaderboard **chỉ xếp hạng theo điểm SLM** (S10). Đội đang **hạng 16, SLM 60.94**: đó là bài nộp duy nhất gắn loại SLM. Bài tốt nhất **63.21** (final v5 B) bị gắn "APIs/Others" nên không được xếp hạng. Hạng 1 SLM là 96.51; 3 đội trên 90.
 
-**Cập nhật 03/11 (bài nộp):** điểm SLM cao nhất là **63.09** (B + ASR all, 02/11 23:39); bản B 63.21 vẫn gắn APIs/Others, chưa nộp lại dạng SLM. Bảng 16 bài nộp và việc nhóm đã làm theo từng họ: mục 8d.
+**Cập nhật 03/11 10:15 (bài nộp):** điểm SLM cao nhất là **63.81** (soup 5 seed B, 03/11 10:14) = bản nộp chính. Bảng 19 bài nộp và việc nhóm đã làm theo từng họ: mục 8d.
 
 **Cập nhật 03/11 (hoàn thiện bản đồ):** L3 có 1192 dòng, mỗi dòng đã mở bản gốc; L4 đủ 316 dòng + 12 dòng họ mới, mọi nhận định gắn nhãn căn cứ / suy luận; thêm 4 họ (1.15, 2.11, 6.17, L0.2-h); A1 phủ hết 181 câu đặc tả (83 mục). Số L3 là sự thật về bài gốc, còn áp cho LifeMate là giả thuyết cần thử (mục 1). Việc người dùng cần quyết: D1b (mục 9).
 
@@ -913,11 +913,11 @@ Mọi nhóm là **giả thuyết** (mục 1, nhãn sự thật / giả thuyết)
 
 ## 8d. Việc nhóm đã làm, đặt lên bản đồ (03/11, #297)
 
-Nguồn: tiêu đề và comment của 71 issue, mô tả 226 PR, trang Public Submissions của portal (16 bài, người dùng chép 03/11). Không đọc code của người khác. Gắn họ là suy từ mô tả, có thể lệch; sai thì sửa ở dòng đó.
+Nguồn: tiêu đề và comment của 71 issue, mô tả 226 PR, trang Public Submissions của portal (19 bài, người dùng chép 03/11 sau 10:15). Không đọc code của người khác. Gắn họ là suy từ mô tả, có thể lệch; sai thì sửa ở dòng đó.
 
 ### Bài nộp public
 
-Leaderboard chỉ xếp hạng bài gắn loại **SLM** (S10). **Điểm được xếp hạng cao nhất là 63.09** (B + ASR all, 02/11 23:39). Bản B gốc **63.21** gắn "APIs/Others" nên không được xếp hạng; nộp lại đúng file đó với loại SLM sẽ tốn 1 lượt nộp.
+Leaderboard chỉ xếp hạng bài gắn loại **SLM** (S10). **Điểm được xếp hạng cao nhất là 63.81** (soup 5 seed B, 03/11 10:14, SLM). Các bài gắn "APIs/Others" (gồm B 63.21, soup3 63.69) không được xếp hạng.
 
 | Lúc | Người nộp | Điểm | Loại | Cấu hình | Issue |
 |---|---|---|---|---|---|
@@ -932,11 +932,14 @@ Leaderboard chỉ xếp hạng bài gắn loại **SLM** (S10). **Điểm đư�
 | 01/11 08:55 | Nguyễn Trung Dũng | 61.46 | APIs/Others | final v3 think (nghĩ mọi bước) | #148 |
 | 01/11 19:46 | Nguyễn Trung Dũng | 60.44 | APIs/Others | final v4 think0 + augfix | #218 |
 | 02/11 09:07 | Nguyễn Trung Dũng | 61.87 | APIs/Others | final v5 A: soup augfix | #237 |
-| 02/11 10:18 | Nguyễn Trung Dũng | **63.21** | APIs/Others | final v5 B: soup 2 seed think0 + augfix | #237 |
+| 02/11 10:18 | Nguyễn Trung Dũng | 63.21 | APIs/Others | final v5 B: soup 2 seed think0 + augfix | #237 |
 | 02/11 13:37 | Nguyễn Trung Dũng | 60.94 | SLM | think0 (8005) + ASR all 8662 | #263 |
 | 02/11 21:27 | Nguyễn Trung Dũng | 62.25 | SLM | DPO r2 trên B | #239 |
-| 02/11 23:39 | Nguyễn Trung Dũng | **63.09** | SLM | B + ASR all 8662 | #263 |
+| 02/11 23:39 | Nguyễn Trung Dũng | 63.09 | SLM | B + ASR all 8662 | #263 |
 | 03/11 02:51 | Trần Hoàng Đức | 16.89 | SLM | Qwen3-4B-Instruct (mô tả bị cắt) | không có issue |
+| 03/11 07:01 | Trần Hoàng Đức | 20.75 | SLM | mô tả "aaa" | không có issue |
+| 03/11 10:14 | Nguyễn Trung Dũng | **63.81** | SLM | soup 5 seed B (8005 + 8320 + 8575 + 8716 + 8717), ASR 7244: **bản nộp chính** | #237 |
+| 03/11 10:15 | Nguyễn Trung Dũng | 63.69 | APIs/Others | soup 3 seed B (8005 + 8320 + 8575), ASR 7244 | #237 |
 
 ### Theo họ phương pháp
 
@@ -953,7 +956,7 @@ Ký hiệu: ✅ đang dùng trong bản nộp hoặc mặc định trong code ·
 | 1.1 | ✗ đã thử, bỏ | Synth có teacher kiểm (D1 taxonomy, D3 teacher thứ hai, D5) | D5 bỏ ngày 31/10 để dồn sức cho think | #65 |
 | 1.2 | ◐ đã thử, chưa xong | Re-skin app/tool (D2, rồi L4): đổi tên schema, teacher viết lời | D2 chưa đo được; L4 pilot 62% qua kiểm code (< 80%), chưa quyết làm tiếp | #65, #209 |
 | 1.3 | ✗ đã thử, bỏ | Phản ví dụ D4 (gỡ app, 2 ứng viên, read rỗng) | +3.82 trên Qwen3, nhưng −1.11 trên Qwen3.5 | #80, #104 |
-| 1.3 | ⏳ đang làm | ask_cf: thêm ví dụ "hai mục giống nhau → hỏi lại id" (v5 T1) | chạy qua đêm 03/11, có cổng tự động trước khi train final | #238, PR #293 |
+| 1.3 | ✗ đã thử, bỏ | ask_cf: thêm ví dụ "hai mục giống nhau → hỏi lại id" (v5 T1) | hoà (453 +0.15, f291 −0.50) → cổng tự động chặn final; #238 đóng 03/11 | #238, PR #293 |
 | 1.4 | ✗ đã thử, bỏ | TTS 2 giọng cho ASR (v5 T5-c) | hoà (65.20 vs 64.80, P 0.58), dừng hướng TTS | #263 |
 | 1.11 | ◐ đã thử, chưa xong | FLEURS cho ASR; Common Voice chưa làm | ASR large + FLEURS chết vì Datastore đầy; ASR chính vẫn 7244 (không FLEURS) | #66, #73 |
 | 2.1 | ✅ đang dùng | PhoWhisper medium → large fine-tune (7244) | large: public +1.71 (50.93 vs 49.22) | #73 |
@@ -963,8 +966,9 @@ Ký hiệu: ✅ đang dùng trong bản nộp hoặc mặc định trong code ·
 | 3.4 | ✗ đã thử, bỏ | RL v1 (nhiều ToolEnv cho mỗi mẫu train) | 63.84 vs 63.52: không đổi; on-policy mở lại trong v5 (D1 #232) | #25 |
 | 3.6 | ✗ đã thử, bỏ | DPO cross-fit; DPO r2 trên bản B (v5 T3) | r2 public 62.25 < B 63.21 → giữ B | #173, #239 |
 | 3.7 | ✗ đã thử, bỏ | RFT cross-fit (v5 T3) | bỏ phần RFT riêng (chỉ đổi lời lý do, hành động vẫn là gold) | #239 |
+| 3.7 | ⏳ đang làm | RFT bằng vết thầy 27B + mẫu T3 đã kiểm (v5 T4/T3), soup 2 seed | fold: 453 **64.13** vs 62.38 (Δ +1.75, P 0.87), tốt nhất trên 453 tới nay; bản 1545 đang train → public | #249 |
 | 3.8 | ✗ đã thử, bỏ | Chưng cất từ teacher Qwen3.5-9B | 60.89 vs 64.03 trên 453: dừng | #219 |
-| 3.8 | ⏳ đang làm | Teacher Qwen3.8-27B → KD / vết suy luận cho 4B (v5 T4) | đang train, dự kiến xong tối 03/11 | #249 |
+| 3.8 | ⏳ đang làm | Teacher Qwen3.8-27B → KD / vết suy luận cho 4B (v5 T4) | vết thầy đã dùng cho RFT (3.7); nhánh KD 27B đang chạy | #249 |
 | 3.8 | ✗ đã thử, bỏ | Lý do v2 không thấy gold + trọng số loss lý do | trung tính (+0.01 trên 453) | #214 |
 | 3.12 | ✅ đang dùng | Augmentation đổi tên schema (A1, sau đó augfix sửa lỗi lộ tên) | augfix nằm trong bản B 63.21 | #9, #218, PR #186 |
 | 3.12 | ◐ đã thử, chưa xong | Hammer masking (che tên ngẫu nhiên 0.3/0.5) | chạy lại sau khi sửa lỗi lộ tên; issue chưa ghi kết quả cuối | #174 |
@@ -984,12 +988,11 @@ Ký hiệu: ✅ đang dùng trong bản nộp hoặc mặc định trong code ·
 | 8.3 | ✗ đã thử, bỏ | Snapshot prefix cache cho Qwen3.5 | p95 giảm nhưng max 32.1s (timeout) → không bật | #183 |
 | 8.5b | ✅ đang dùng | fla + Triton cho Qwen3.5 khi train; causal_conv1d | fla dùng khi train; causal_conv1d không bật (15/291 dòng khác) | #108, #190 |
 | 8.9a | ✅ đang dùng | Chặn lặp một token 32 lần (TokenRunGuard) | mặc định bật | #53 |
-| 9.3 | ✅ đang dùng | Soup trọng số 2 seed think0+augfix (bản B) | public 63.21, cao nhất (gắn APIs/Others) | #237 |
-| 9.3 | ⏳ đang làm | Soup 3 và 5 seed (v5 T2) | soup3 chưa nộp; soup5 đang chạy | #237 |
+| 9.3 | ✅ đang dùng | Soup trọng số nhiều seed think0+augfix (bản B) | 2 seed 63.21 → 3 seed 63.69 → **5 seed 63.81** (bản nộp chính, SLM); tăng đều theo số seed nhưng mỗi bước < 2 điểm (hoà theo luật) | #237 |
 | 9.3 | ✗ đã thử, bỏ | WiSE-FT (α 0.6/0.8); soup ASR | WiSE-FT thua 7730; soup ASR kém 7244 | #87, #263 |
 | 11.6 | ✗ đã thử, bỏ | ASK_BIAS: tăng xác suất hỏi | −1.67 trên nửa A; hỏi nhiều hơn nhưng không đúng hơn | #172 |
 | 11.10 | ✗ đã thử, bỏ | Rail hỏi lại theo luật (v5 T1-b) | mô phỏng xong, không bật | #238 |
-| 11.10 | ⏳ đang làm | Như 1.3: dạy model hỏi lại id khi có 2 mục giống nhau (ask_cf) | xem 1.3 | #238 |
+| 11.10 | ✗ đã thử, bỏ | Như 1.3: dạy model hỏi lại id khi có 2 mục giống nhau (ask_cf) | hoà, dừng (xem 1.3) | #238 |
 | 12.5 | ✅ đang dùng | Snap chuỗi tự do và email từ lời nói (R1) | vô hại, không kỳ vọng điểm (0 thay đổi trên 453) | #188, #204 |
 | 12.5 | ✗ đã thử, bỏ | Prompt v4 tìm kiếm nguyên văn; snap query; rail chép cụm từ (v5 T1-c) | v4 −0.75 vs v3; snap query không kích hoạt; T1-c không bật | #124, #171, #238 |
 | 12.7 | ✅ đang dùng | Prompt v3: khối gợi ý số/giờ; snap ngày và phút | v3 +4.89 trên fold lớn | #105, #188 |
