@@ -82,3 +82,37 @@ giao người dùng nộp (nhắc chọn **SLM**), rồi ghi điểm vào README
 - Cấm: đọc `*_environment/`, dùng nhãn/đầu vào public để train hay chỉnh, gold train lúc inference, `git add .`, force-push, đẩy nhánh
   backup, huỷ job người khác, xoá thư mục nhóm khác (`models/hf`, `envs/`, …). Datastore ~260G cả tài khoản: dọn `merged/` không dùng.
 - Trả lời người dùng bằng tiếng Việt, ngắn.
+
+## 7. Kiểm thước đo (việc 1, xong 03/11 tối; script `outputs/hpc/scripts/tools/proxy_audit.py`)
+
+Ghép 39 lần chạy offline với 8 công thức có điểm public (lần ngược run → soup → adapter → tham số train):
+
+| Thay đổi | f291 (fold, ASR 6462) | 453 | dev291 | Public |
+|---|---|---|---|---|
+| Qwen3 → Qwen3.5 | +3.0 (52.32 → 55.29) | — | — | **+8.2** (53.66 → 61.89) |
+| + think0 | **+4.6** (59.92) | +0.5 (57.56) | — | +0.25 (62.14) |
+| think mọi bước | **+5.3** (60.63) | — | — | −0.4 (61.46) |
+| + augfix (1 seed) | −0.1 (59.79) | **+3.7** (61.30; seed 2 59.27) | — | **−1.7** (60.44) |
+| LLM 6769 | — | — | **+5.7** (63.52) | −0.8 (48.44) |
+| RFT 27B (soup 2) | 61.92 | **+1.75** (64.13) | — | −0.2 (63.02) |
+
+**Kết luận:** không thước đo offline nào đoán được thay đổi < ~4 điểm. f291 thổi phồng mọi thay đổi về "nghĩ"; 453 thổi phồng
+thay đổi dính seed (augfix); dev291 không dự đoán gì. Chỉ thay đổi rất lớn (đổi model nền) cùng chiều trên mọi thước đo.
+**Luật chọn mới:** offline chỉ để lọc (bỏ hướng thua rõ trên cả 453 và f291, đo trên soup 2 seed); chọn bản nộp chỉ bằng public,
+chênh < 2 coi là hoà; thay đổi lớn phải đo trần trước (≥ 3 điểm mới làm).
+
+## 8. Việc 4 (người dùng đồng ý 03/11): dữ liệu app tổng hợp có thầy 27B gán nhãn — CHƯA BẮT ĐẦU, thiết kế
+
+Mục tiêu: 65% mẫu public dùng app không có trong train; học sinh yếu nhất ở tool lạ (fold 291: ở bước gold hỏi lại, ghi luôn 12/21).
+Thiết kế đề xuất (4–5 ngày; đọc trước #209 L4 pilot 62% qua kiểm, `training/synth_data.py`, `generate_synth.py`, `reskin.py`, `augment.py`):
+1. **App mới từ app train, biến đổi sâu** (không dùng catalog public — quy định nhóm cấm): đổi tên app/tool/tham số (đã có `rename_record`),
+   **viết lại mô tả** bằng thầy, gộp/tách tham số, đổi kiểu id (`x-ref`), thêm tham số tuỳ chọn mới. State (`state.json`) đổi theo cùng ánh xạ
+   → SDK train vẫn chạy được qua lớp ánh xạ ngược (gọi tool gốc), nên **nhãn kiểm bằng SDK thật**, không phải code tự viết như L4.
+2. Câu nói: giữ transcript train (đổi tên thực thể theo ánh xạ) + thầy viết thêm biến thể; thầy 27B (bf16, `planner_8656_train`) giải trên
+   app đã biến đổi, chỉ giữ episode có state hash bằng hash của chuỗi gold đã ánh xạ (kiểm chặt như RFT).
+3. Train: công thức B + các record tổng hợp (`--extra-records/--extra-catalog` đã có), 2 seed → soup → public (so B 63.21 / soup5).
+Cổng trước khi train đủ: pilot 200 record, tỉ lệ episode qua kiểm ≥ 80%, đo trần bằng thầy trên f291 (app lạ thật).
+
+## 9. Hạn mức
+
+Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session sau: tiết kiệm token (đọc file theo đoạn, lệnh gọn).
