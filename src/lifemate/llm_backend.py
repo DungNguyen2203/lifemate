@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
 
 from .context_builder import MAX_CONTEXT_TOKENS, render_prompt
+
+# causal_conv1d stays off on purpose (#190: 15/291 rows changed, p50 only -2%), so drop transformers'
+# per-run reminder about it; the fla fallback warning stays, it means LIFEMATE_FLA was forgotten.
+logging.getLogger("transformers.integrations.hub_kernels").addFilter(
+    lambda record: "`causal_conv1d` is not installed" not in record.getMessage())
 
 
 def reusable_prefix(new_ids: list[int], old_ids: list[int], *, cached: int) -> int:

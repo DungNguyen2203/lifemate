@@ -20,9 +20,10 @@
 
 set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'BLOCKED: run inside Slurm' >&2; exit 2; }
+export LIFEMATE_FLA=1  # before env.sh: it adds the fla kernels only when this is set
 source src/hpc/env.sh
 python -c "import bitsandbytes" 2>/dev/null || pip install -q --no-index --no-deps wheels/bitsandbytes-0.50.2-py3-none-manylinux_2_24_x86_64.whl
-export HF_HUB_OFFLINE=1 LIFEMATE_FLA=1 PYTHONPATH=$PWD/src/src
+export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}  # keep fla from env.sh
 J=$SLURM_JOB_ID out=runs/synthapps_$SLURM_JOB_ID
 writer=$HF_HOME/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
 pilot=()

@@ -213,3 +213,18 @@ class AskBiasTests(unittest.TestCase):  # v2.1 #5
             scores = Grid()
             AskBias(1, 2.5, {'{"name": "': 7}, lambda ids: texts[state])(Ids([[0, 1, 2]]), scores)
             self.assertEqual(scores[0, 7], expected)
+
+
+class KernelWarningTest(unittest.TestCase):
+    def test_only_causal_conv1d_fallback_is_dropped(self):
+        import logging
+        import lifemate.llm_backend  # noqa: F401  (installs the filter)
+
+        log = logging.getLogger("transformers.integrations.hub_kernels")
+        msg = ("`{0}` is falling back to its reference PyTorch implementation because `{1}` is not installed. "
+               "This is correct but much slower; install `{1}` for the optimized kernel.")
+        with self.assertLogs(log, "WARNING") as seen:
+            log.warning(msg.format("causal_conv1d_fn", "causal_conv1d"))
+            log.warning(msg.format("chunk_gated_delta_rule", "flash-linear-attention"))
+        self.assertEqual(len(seen.records), 1)
+        self.assertIn("flash-linear-attention", seen.records[0].getMessage())
