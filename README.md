@@ -2,12 +2,12 @@
 
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
-> **Trạng thái 29/10/2026:**
-> - Pipeline offline chạy thật với model đã fine-tune. **Điểm public: B0 49.22, 6769 48.44** (portal BTC). 6769 hơn B0 5.7 điểm trên dev291 nhưng không hơn trên public: dev291 không dự đoán được public.
-> - Mọi số dev bên dưới là **proxy** tự chấm trên dev tách từ train, không phải scorer BTC.
-> - Thời gian mỗi mẫu đo trên MIG H200, **chưa** đo trên A30.
-> - Lệnh `demo` hoàn toàn là giả lập, **không dùng để nộp**.
-> - Trạng thái và số đo mới nhất: [docs/STATE.md](docs/STATE.md). Việc đang làm: [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues). Kiến trúc train: [docs/training-architecture.md](docs/training-architecture.md).
+> **Trạng thái 03/11/2026 (chiều):**
+> - **Bản nộp chính: soup 5 seed B, public 63.81** (SLM; `outputs/public/submission_v5_t2_soup5B.jsonl`). Docker của đúng bản này đã build và kiểm offline (`lifemate:soup5-6381`, mục 5).
+> - Leaderboard **chỉ xếp hạng bài gắn loại SLM** khi nộp trên portal; bài gắn "APIs/Others" không được xếp hạng (bản đồ quyết định, mục 8d).
+> - Mọi số dev bên dưới là **proxy** tự chấm trên train, không phải scorer BTC. Chọn model bằng điểm public (cổng 453 đã không dự đoán được public cho các thay đổi train gần đây).
+> - Thời gian mỗi mẫu đo trên MIG H200 (p95 ~21s, max 26.6s với soup5), **chưa** đo trên A30.
+> - Trạng thái chi tiết: [docs/STATE.md](docs/STATE.md). Bản đồ quyết định: [docs/decision-map.md](docs/decision-map.md). Bài học từ các cuộc thi: [docs/competition-lessons.md](docs/competition-lessons.md). Việc đang làm: [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues).
 
 ## Mục lục
 
@@ -26,37 +26,41 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 | Thành phần | Model | Ghi chú |
 |---|---|---|
-| ASR | `vinai/PhoWhisper-medium` (BSD-3), fine-tune toàn bộ encoder + decoder | fp16 GPU, beam search 5 |
-| Planner | `Qwen/Qwen3-4B-Instruct-2507` (Apache-2.0) + LoRA r16 (2 epoch, lr 2e-4, job 6769), đã merge | bf16, greedy, context ≤16,384, prefix KV cache |
-| Tổng | 763,857,920 + 4,022,468,096 ≈ **4.79B** tham số | dưới giới hạn 6B; LLM dưới 5B |
+| ASR | `vinai/PhoWhisper-large` (BSD-3), fine-tune toàn bộ 6 epoch + SpecAugment + speed perturb (job 7244) | fp16 GPU, beam 5; WER dev291 8.80%, lỗi thực thể 12.71% |
+| Planner | `Qwen/Qwen3.5-4B` (Apache-2.0) + **soup 5 LoRA** (8005, 8320, 8575, 8716, 8717; think0 + augfix), merge bf16 | prompt v3, nghĩ ngắn ở bước 0 (≤ 64 token), greedy, context ≤ 16,384, value snaps (ngày, phút, văn bản, email) |
+| Tổng | 1,609,692,160 + 4,205,751,296 = **5,815,443,456** tham số (model_audit trong image) | dưới 6B; LLM dưới 5B |
 
-**Điểm public (portal BTC, 634 mẫu):**
+**Điểm public (portal BTC, 634 mẫu)**, theo thời gian. Loại = loại bài khi nộp (chỉ SLM được xếp hạng):
 
-| Bản nộp | Cấu hình | Điểm |
+| Bản nộp | Cấu hình | Loại | Điểm |
+|---|---|---|---|
+| B0 (29/10) | Qwen3 LoRA v3 + ASR 6462 beam 5 | APIs/Others | 49.22 |
+| B0 + ASR large 7244 (29/10) | chỉ đổi ASR | APIs/Others | 50.93 |
+| Final v1 (30/10) | Qwen3 + v3 + augmentation, 1545 mẫu | APIs/Others | 53.66 |
+| Final v2 (31/10) | **Qwen3.5-4B** + v3 | APIs/Others | 61.89 |
+| Final v3 think0 (01/11) | nghĩ ngắn ở bước 0 (lý do teacher) | APIs/Others | 62.14 |
+| Final v5 B (02/11) | soup 2 seed think0 + augfix | APIs/Others | 63.21 |
+| DPO r2 trên B (02/11) | DPO on-policy cross-fit | SLM | 62.25 |
+| B + ASR all (02/11) | ASR train trên đủ 1545 | SLM | 63.09 |
+| Soup 3 seed B (03/11) | + 8005 | APIs/Others | 63.69 |
+| **Soup 5 seed B (03/11)** | + seed 3, 4 | **SLM** | **63.81** (bản nộp chính) |
+| RFT 1545 (03/11) | vết thầy 27B + mẫu tự giải đã kiểm, 2 seed | ? | 63.02 |
+
+Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
+
+**Số đo chẩn đoán chính** (proxy, cùng bộ khớp theo đặc tả):
+
+| Đo | Giá trị | Ý nghĩa |
 |---|---|---|
-| B0 (29/10) | ASR fine-tune + beam 5, LoRA v3 | **49.22** |
-| 6769 (29/10) | như B0, LLM đổi sang 6769 | 48.44 |
-| A1 (29/10) | 6769 + augmentation (đổi tên tool, xáo tool, bỏ app, bước sửa lỗi), code R1–R6 + R5 | 48.55 |
-| B0 + ASR 7121 (29/10) | B0, chỉ đổi ASR sang A2 medium (dev291 +2.38) | 49.11 |
-| B0 + ASR large 7244 (29/10) | B0, chỉ đổi ASR sang A2 large (WER 8.80%, entity-error 12.71%) | 50.93 |
-| **Final v1 (30/10)** | Qwen3 + prompt v3 + augmentation, train toàn bộ dữ liệu, ASR large | **53.66** |
-| **Final v2 (31/10, job 7898→7728)** | **Qwen3.5-4B** + prompt v3 + augmentation, toàn bộ 1545, ASR large; 634 dòng, validate OK; thời gian p50/p95/max 9.6 / 19.7 / 25.6s (MIG), 0 timeout, 1 sample hết bước | **61.89** (+8.23 so final v1): cao nhất |
-
-**Kết quả trên dev** (291 ID tách từ train theo nhóm persona, không dùng để train; số proxy):
-
-| Đo | Trước | Hiện tại |
-|---|---|---|
-| WER ASR (291 clip yêu cầu cuối) | 27.84% (PhoWhisper gốc) | **10.34%** (fine-tune + beam 5) |
-| End-to-end dev291, proxy ×100 (ASR → LLM → SDK, GPU, budget 30s) | 57.86 (LoRA v3) | **63.52** (LoRA 6769) |
-| End-to-end dev-unseen (154 mẫu, 5 app chưa thấy khi train) | — | 45.82 (H1, prompt v2 + augmentation) |
-| Thời gian/mẫu end-to-end p50 / p95 / max (MIG 1g.18gb) | 6.2 / 12.0 / 23.8s (trước P30) | **5.0 / 9.4 / 11.6s** |
-
-- Public thấp hơn dev291 vì 65% mẫu public dùng tool không có trong train. Cải thiện trên dev291 (tool quen) không chuyển sang public (6769: +5.7 dev291, −0.8 public, trong mức nhiễu). Hướng tối ưu chính: tool lạ (augmentation, dữ liệu tổng hợp, model nền mạnh hơn), đo bằng dev-unseen và public.
-- Lịch sử thí nghiệm và các phương án bị loại (PhoWhisper-large, SFT với input nhiễu, gợi ý tên cho ASR, P1) nằm trong `docs/handoff/reports/` và GitHub Issues.
+| 453 mẫu fold (app chưa thấy cài nhưng không gọi): soup B-fold | 62.38 | mốc fold của công thức bản nộp |
+| 453: thầy Qwen3.8-27B (LoRA fold, bf16) | **75.05** | lấy lại 45% điểm học sinh mất; oracle max(học sinh, thầy) 79.36 |
+| dev291: transcript gold vs ASR 7244 (cùng planner) | 72.3 vs 64.8 | ASR làm mất 7.5 điểm |
+| Trần nếu viết văn bản tự do đúng kiểu gold | +3.5 đến +4.1 | luật lúc chạy chỉ lấy được < 0.4 |
+| Seed lệch trên 453 (cùng công thức) | tới 7.7 điểm | soup nhiều seed để khỏi xổ số seed |
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **03/11/2026 12:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **03/11/2026 17:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -165,28 +169,19 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 02/11 03:20)
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 03/11 17:30; giờ là ước tính)
 
-| Hướng | Việc | Job | Issue |
-|---|---|---|---|
-| v5 T1-b' hỏi lại trên tool lạ (#238) | `--ask-cf-prob 0.25`: thêm bản sao song sinh của mục mà lệnh ghi chọn trong kết quả đọc (mọi danh sách, bỏ thao tác trên nhiều mục) → đáp án hỏi lại id; chỉ bước hỏi là target; 243/801 record fold-train đủ điều kiện (30 loại tool/tham số). Fold 2 seed (công thức 8326 / 8504) → soup → decode cross-fit f291 + r453 (số lần hỏi đúng ở bước gold hỏi trên tool lạ, so 7/21) + e2e 453 (so 8621 62.38) / f291 → nếu thắng cả 453 và f291 (cổng tự động trong job): 1545 2 seed → soup → public | fold 9108, 9109 → 9111 → 9112 / 9113, decode 9115; mốc 9110 → 9121 / 9114; final 9122, 9123 → 9124 → 9125 | [#238](https://github.com/DungNguyen2203/lifemate/issues/238) |
-| v5 T4 chưng cất on-policy (GKD 1 vòng, #249) | soup5 tự giải 801 record fold-train (lấy mẫu T 0.7, 2 seed, ASR cross-fit) → episode → bản ghi kd_only (replay khớp state hash) → 27B bf16 chấm top-k (large) → công thức B + KD thuần trên chuỗi OPD, 1545, 2 seed → soup → public (so B 2 seed 63.21) | (9300/9301 lỗi thiếu `ASR_RUN`) 9331, 9332 → dump **normal, thầy NF4** 9333 (cổng NF4 9318) → 9334, 9335 → 9336 → 9337 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| v5 T4 KD logit 27B trên normal (thay 8709 large, slice large bị nhóm khác giữ) | kiểm thầy NF4 vs bf16 trên 100 mẫu 453 (9318, cổng: NF4 ≥ bf16 − 2 nằm đầu mỗi job dump) → dump top-k trên chuỗi học sinh RFT 2 seed (9319, 9320) → RFT + KD 0.5 (công thức 8700/8701) → soup → public (so RFT 8703) | 9318 → 9319, 9320 → 9321, 9322 → 9323 → 9324 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| v5 T4 chưng cất trên large (giữ song song, bf16) | absorb 9353 (= 8709: KD bf16 1545 + fold, RFT+KD 2 seed, soup) → 453 9354 / f291 9355 / public 9356; OPD dump bf16 9357 → 9358, 9359 → 9360 → public 9361 | Slurm ước slice large trống ~06/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| v5 T2 soup trộn công thức (DiWA) | soup5 + RFT 8700/8701 = 7 adapter → public (so soup5 63.81, soup7 cùng công thức 9294) | 9518 → 9519 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 biến thể công thức B (2 seed 1545 → soup → public, so B 63.21) | V1 rank 64 · V2 3 epoch · V3 che tên tool 0.4 (fold 58.88 vs 58.48) · V4 prompt v6 (lịch 14 ngày, inference v6) | V1 9521, 9522 → 9523 → 9524 · V2 9525–9528 · V3 9529–9532 · V4 9533–9536 (huỷ fold v6 8741–8745) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T5 trần N-best ASR | ASR 7244 beam 5, 3 phương án trên dev291 → lỗi thực thể 1-best vs oracle 3 (quyết có làm N-best cho planner không) | 9537 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
-| v5 T2 thêm seed | seed 5/6 công thức B (20261031, 20261101) → soup7 → public (so soup5 63.81) | 9291 → 9292 → 9293 → 9294 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T3 DPO r2 | decode cross-fit mọi bước của 1545 mẫu train (8506/8512 trên 2 nửa fold train, 8326 trên 291 + 453; transcript ASR, think0), cặp sai theo scorer, bước 0 dùng chung lý do gold → DPO/RPO (lr 2e-5, β 0.1, rpo 1.0, on-policy) trên soup B → public ASR 7244; nhận nếu ≥ B + 2. **Cặp xong:** on-policy ha 194 / hb 271 / f291 242 / r453 341 = 1048, bỏ 26 prompt > 8192 → **1022 dòng** DPO; lỗi trên 100 bước (đã sửa kiểu xml, PR #285) ha 13.2 / hb 19.4 | smoke 8840; 8841, 8842 ✔ → **8843 (đang train)** → 8844 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
-| v5 T2 soup B thêm seed | soup 3 (8005 + 8320 + 8575) → public; seed 3, 4 lệnh 8575 trên 1545 → soup 5 → public ASR 7244 / ASR all | 8714 → 8715; 8716, 8717 → 8718 → 8719 / 8720 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T5-c ASR giọng TTS | smoke VieNeu-TTS → TTS đủ (2 giọng/câu, câu có từ miền Trung lấy 1 giọng Trung) → ASR recipe 7244 + FLEURS + TTS (≤ 40%/epoch) trên split.json → dev291 WER/thực thể (so 7244) → e2e dev291 (planner 8664 merge lại từ adapter, so 8665). 8725 treo (small chỉ 4 CPU/job), 8907 lỗi tên giọng (PR #287: 25 preset, 2 giọng Trung Quang Sơn, Ngọc Trân) | smoke 8911 → TTS 8913 → ASR 8914; merge 8912 → e2e 8915 (cây `lifemate287`) | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
-| v5 T6-a v6 (nộp lại sạch) | prompt v6 + think0 augfix fold 2 seed (fla, chỉ adapter) → soup → 453 (so 8621) + f291 ASR 7244 (so 8708); chỉ số chính: số mẫu `time_value` | 8741, 8742 → 8743 → 8744, 8745 (8518–8521 huỷ: cây cũ không bật fla) | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
-| v5 T5 ASR giọng mới | ASR large recipe 7244 train trên đủ 1545 → public với planner 8005 (bản chính); thước đo mới: planner recipe 8005 trên split.json → e2e dev291 (ASR 7244 chưa nghe) + gold | 8662 → 8663; 8664 → 8665, 8666 | [#263](https://github.com/DungNguyen2203/lifemate/issues/263) |
-| v5 T4 hấp thụ thầy | 1 job large ngay sau 8656: gom vết đã kiểm → KD dump 27B mỗi seed → học sinh rationale / rationale + KD → 453 + fold 291 ASR 7244 (66 chưa nghe) | large 8709 + normal/small 8691, 8693–8697, 8700–8704, 8707–8708, 8710–8713 (afterany 8656), xem handoff | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| v5 T2-a soup final | soup 2 seed trên 1545 → public (A augfix, B think0+augfix) | 8571, 8572 → 8573 → 8574; 8575 → 8576 → 8577 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| v5 T3 RFT | think0 + augfix trên nửa a/b → smoke → lấy mẫu K=4 mỗi nửa (transcript cross-fit, nghĩ mọi bước) + greedy mỗi nửa | 8506, 8512; 8468; 8507–8510, 8513–8516; 8511, 8517 | [#239](https://github.com/DungNguyen2203/lifemate/issues/239) |
-| v5 T4 thầy 27B | Qwen3.8-27B NF4 think0 → gate 453 → vết trên 1545 mẫu train → học sinh 4B 2 seed | 8623 → 8624 → 8625; 8626–8629 → 8630 → 8631→8632, 8633→8634 (8529 OOM chuỗi 9.6k → `--max-chain-tokens 8192` + expandable_segments) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| v5 T6-a lịch 14 ngày | prompt v6, recipe think0 + augfix, 2 seed → e2e 453 | 8518 → 8519, 8520 → 8521 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
+| Hướng | Việc | Job | Có file nộp khoảng | Issue |
+|---|---|---|---|---|
+| Thêm seed | seed 5, 6 công thức B → soup 7 seed → public (so soup5 63.81) | 9291 ✔, 9292 → 9293 → 9294 | 03/11 ~20:15 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Chưng cất KD | thầy 27B NF4 (cổng NF4 81.76 vs bf16 83.76 trên 100 mẫu ✔) chấm top-k 9319, 9320 ✔ → RFT + KD 0.5, 2 seed → soup → public (so RFT 63.02) | 9321, 9322 → 9323 → 9324 | 03/11 ~22:00 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| Soup trộn công thức (DiWA) | soup5 + RFT 8700/8701 = 7 adapter → public | 9518 → 9519 | 03/11 ~22:25 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Chưng cất on-policy (GKD) | soup5 tự giải 801 record fold-train → thầy NF4 chấm → B + KD thuần, 2 seed → soup → public (so B 63.21) | 9331, 9332 → 9333 → 9334, 9335 → 9336 → 9337 | 04/11 ~09:00 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| Biến thể V1 | LoRA rank 64, 2 seed → soup → public (so B 63.21) | 9521, 9522 → 9523 → 9524 | 04/11 ~04:40 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Biến thể V2 | 3 epoch | 9525, 9526 → 9527 → 9528 | 04/11 ~12:00 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Biến thể V3 | che tên tool 40% (Hammer; fold 58.88 vs 58.48) | 9529, 9530 → 9531 → 9532 | 04/11 ~15:30 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Biến thể V4 | prompt v6 (v3 + lịch 14 ngày), inference v6 | 9533, 9534 → 9535 → 9536 | 04/11 ~18:20 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
+| Thầy bf16 trên large | hấp thụ thầy (KD bf16 1545 + fold) 9353 → 9354 / 9355 / public 9356; on-policy bf16 9357 → 9358, 9359 → 9360 → 9361 | chờ slice large (nhóm khác đang giữ) | chưa xác định | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 
 ## 1. Cài đặt và chạy thử
 
@@ -278,9 +273,14 @@ Model cuối train trên toàn bộ train bằng `SPLIT=../data/split_all.json`.
 ## 5. Container
 
 ```bash
-docker build --build-context models=<dir có asr/ và llm/> -t lifemate:<tag> .
+# wheels/: mọi gói Python trừ torch, ghim theo venv HPC đã chấm điểm (tạo trên HPC: bash src/hpc/docker_wheels.sh)
+docker build --build-context models=<dir có asr/ và llm/> --build-context wheels=<dir wheels> -t lifemate:<tag> .
 docker run --rm --gpus all --network none -v <data>:/data -v <result>:/app/result lifemate:<tag>
 ```
+
+- Image hiện có: `lifemate:soup5-6381` (soup5, public 63.81 + ASR 7244), build 03/11 trên máy local (dữ liệu Docker ở `E:\DockerData`); trọng số ở `E:\AI-Cache\lifemate-models\soup5`, wheel ở `E:\AI-Cache\lifemate-wheels`. model_audit: 5,815,443,456 tham số, sha256 trọng số khớp HPC.
+- Smoke 03/11 (`--network none`, CPU, 2 mẫu public): nạp model từ `/models`, SDK, journal và `submission.jsonl` đều chạy; ASR trùng từng chữ với HPC. Chưa đo thời gian trên GPU ≥ 16 GB (máy local chỉ có RTX 3050 4 GB).
+- Mạng UIT làm hỏng TLS tới PyPI nên build không cài gì từ PyPI: torch lấy từ index PyTorch, còn lại từ `wheels/` (`--no-index`, kiểm SHA256SUMS).
 
 - Entry point là `python -m lifemate.container`; cấu hình ở `configs/container/`.
 - Layout mount (`/data/<split>/`, `/app/result/submission.jsonl`) là **giả định** cho tới khi BTC công bố hướng dẫn. Có thể override bằng biến `LIFEMATE_*`; xem [container contract](docs/container-contract.md).
