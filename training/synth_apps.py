@@ -227,8 +227,9 @@ def make(args, writer) -> dict:
     for variant in variants:
         rewrite_descriptions(variant, lambda p: batched(writer, p, args.batch), reasons)
     out = [record_variant(r, variants[i % len(variants)], i % len(variants)) for i, r in enumerate(chosen)]
-    replies = batched(writer, [utterance_prompt(_utterance_payload(r)) for r in out], args.batch)
-    out = [rewrite_utterance(r, reply, reasons) for r, reply in zip(out, replies)]
+    if args.rewrite_utterances:
+        replies = batched(writer, [utterance_prompt(_utterance_payload(r)) for r in out], args.batch)
+        out = [rewrite_utterance(r, reply, reasons) for r, reply in zip(out, replies)]
     system = [a for a in catalog["apps"] if any(t["name"] == SYSTEM_TOOL for t in a["tools"])]
     synth_catalog = {"apps": [a for v in variants for a in v["apps"]] + system}
     kept = [r for r in out if not record_errors(r, {t["name"]: t for t in tools_for_sample(synth_catalog, r["context"])})]
@@ -260,6 +261,8 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=20261103)
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--load-4bit", action="store_true")
+    parser.add_argument("--no-rewrite-utterances", dest="rewrite_utterances", action="store_false",
+                        help="keep the original words: pilot 9566 rewrites drifted in meaning (#325)")
     args = parser.parse_args(argv)
     writer = Teacher(args.teacher, temperature=args.temperature, max_new_tokens=2048, seed=args.seed,
                      load_4bit=args.load_4bit)
