@@ -870,14 +870,14 @@ Phần 1: 128 biến / 77 phần. Phần 2: 188 biến / 92 phần. Mỗi phần
 
 ## 8b. Cơ hội: ẩn số trong cách BTC đo giờ (thêm 02/11)
 
-Không phải rủi ro: đây là các điểm đặc tả chưa nói rõ, khai thác được bằng lý thuyết và bằng các lần thử hợp lệ (hỏi BTC, đo trên phần cứng tương đương). Câu trích lấy nguyên văn từ đặc tả.
+Không phải rủi ro: đây là các điểm đặc tả chưa nói rõ, khai thác được bằng lý thuyết, tiền lệ các cuộc thi khác và đo trên phần cứng tương đương; **không hỏi BTC** (người dùng chốt 03/11). Câu trích lấy nguyên văn từ đặc tả. Tiền lệ đã tìm (#311): `docs/competition-lessons.md` mục 3.
 
-| Ẩn số | Câu trích đặc tả | Vì sao là cơ hội | Cách làm rõ |
+| Ẩn số | Câu trích đặc tả | Vì sao là cơ hội | Tiền lệ (#311) và cách làm rõ |
 |---|---|---|---|
-| 30 giây tính từ đâu tới đâu: có gồm nạp model, khởi động container, ASR lịch sử không (A1-R6a) | "each sample must be processed within 30 seconds; samples that time out or fail to execute score 0" | Nếu nạp model không tính vào từng mẫu thì ngân sách thật cho mỗi mẫu lớn hơn; có thể dùng model hoặc số bước suy luận nhiều hơn | Hỏi BTC; đo riêng thời gian nạp và thời gian từng mẫu |
-| Ai đo giờ ở vòng private | "Participating teams will run their submitted solutions on this set and submit the result files (JSONL)"; "The organizer will evaluate the submitted solutions to verify results" | Kết quả private do đội tự chạy; giờ chỉ được BTC kiểm khi xác minh lại trên A30. Cần biết BTC chạy lại toàn bộ hay lấy mẫu, đo theo từng mẫu hay trung bình | Hỏi BTC; giữ log thời gian từng mẫu của lần chạy private |
-| "Thời gian xử lý trung bình mỗi mẫu" dùng cho tie-break đo thế nào (A1-M9) | "the team with the lower average processing time per sample ranks higher" | Tie-break thứ hai: mẫu nhanh có lợi khi bằng điểm. Biết cách đo (gồm nạp model hay không) thì tối ưu đúng chỗ | Hỏi BTC |
-| Chạy lại 5 lần lấy trung bình khi kết quả khác (A1-R7) | "the organisers run the Docker image 5 times and use the average score as the official score" | Giải mã tất định thì lần chạy lại trùng kết quả nộp; biết điều kiện kích hoạt chạy lại thì biết cần tất định tới mức nào | Kiểm tất định trên cùng phần cứng; hỏi BTC ngưỡng "differs" |
+| 30 giây tính từ đâu tới đâu: có gồm nạp model, khởi động container, ASR lịch sử không (A1-R6a) | "each sample must be processed within 30 seconds; samples that time out or fail to execute score 0" | Nếu nạp model không tính vào từng mẫu thì ngân sách thật cho mỗi mẫu lớn hơn; có thể dùng model hoặc số bước suy luận nhiều hơn | Không ZAC nào nói có tính nạp model; cuộc thi khác chia hai phe (AI City, MLPerf không tính; Kaggle tính). ZAC 2025 RoadBuddy cũng ≤ 30 s/mẫu. Đo riêng thời gian nạp và cộng vào mẫu đầu |
+| Ai đo giờ ở vòng private | "Participating teams will run their submitted solutions on this set and submit the result files (JSONL)"; "The organizer will evaluate the submitted solutions to verify results" | Kết quả private do đội tự chạy; giờ chỉ được BTC kiểm khi xác minh lại trên A30. Cần biết BTC chạy lại toàn bộ hay lấy mẫu, đo theo từng mẫu hay trung bình | ZAC 2023 chạy lại mô hình trên tập đánh giá; thường chạy toàn bộ (Kaggle, AIMO). Giữ log thời gian từng mẫu của lần chạy private |
+| "Thời gian xử lý trung bình mỗi mẫu" dùng cho tie-break đo thế nào (A1-M9) | "the team with the lower average processing time per sample ranks higher" | Tie-break thứ hai: mẫu nhanh có lợi khi bằng điểm. Biết cách đo (gồm nạp model hay không) thì tối ưu đúng chỗ | Không ZAC nào công bố công thức; rõ nhất là AI City: cộng thời gian xử lý từng mẫu chia số mẫu, không tính nạp model |
+| Chạy lại 5 lần lấy trung bình khi kết quả khác (A1-R7) | "the organisers run the Docker image 5 times and use the average score as the official score" | Giải mã tất định thì lần chạy lại trùng kết quả nộp; biết điều kiện kích hoạt chạy lại thì biết cần tất định tới mức nào | Không nguồn nào công bố ngưỡng "differs". Kiểm tất định: chạy hai lần cùng máy, so call và hash từng mẫu |
 
 ## 8c. Dò ngoài khung: 21 nhóm khoảng trống (thêm 02/11)
 
@@ -1044,7 +1044,7 @@ Ngoài họ (không thuộc ô nào ở L2): thước đo (dev291 #8, fold lớn
 | **Người dùng quyết: D1b (nhiều ToolEnv trên train)** | Astra đề nghị chuyển thành câu hỏi BTC vì luật "exactly one ToolEnv per sample" không nêu ngoại lệ train; trái quy ước "mập mờ-tận dụng" đã duyệt nên chưa áp. Ảnh hưởng: replay gold lấy hash, RL dùng env làm thưởng (trục 1, 3) |
 | ~~Kiểm toàn bộ L3 theo bộ quy tắc, kiểm chữ L4, chạy lại A2, đối chiếu A1, dò ngoài khung~~ | **Xong 03/11** (mục 8, 8c) |
 | ~~Thêm 4 họ từ dò ngoài khung và làm mù độ phủ~~ | **Xong 03/11** (mục 8): 4 họ gắn vào L2/L3/L4; 81 dòng L3 từ 5 bản mù. Còn: cột "Luật BTC" và "Ngôn ngữ, giọng" của dòng mù |
-| Hỏi BTC 4 ẩn số đo giờ (mục 8b) | Cơ hội, không phải rủi ro; cần người dùng quyết định có hỏi không |
+| ~~Hỏi BTC 4 ẩn số đo giờ (mục 8b)~~ | **Đổi 03/11** (người dùng): không hỏi BTC, tìm tiền lệ. **Xong** (#311): `competition-lessons.md` mục 3; Q1–Q4 vẫn chưa xác định, có thiết kế an toàn |
 | Thử các nhóm khoảng trống ưu tiên cao (mục 8c: G01, G03, G04, G05, G08, G13, G18) | Giả thuyết; ablation trên holdout train |
 | 10 dòng L3 chưa mở được bản gốc và 15 dòng script không tìm thấy câu trích | Đã bỏ hoặc ghi trạng thái ở từng dòng; không dùng làm căn cứ |
 
