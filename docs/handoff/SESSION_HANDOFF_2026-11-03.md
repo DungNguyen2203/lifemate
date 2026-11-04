@@ -17,7 +17,7 @@
 ## 2. Điểm public đã có (đủ, theo thời gian)
 
 49.22 B0 · 50.93 +ASR large · 53.66 final v1 · 61.89 Qwen3.5 · 62.14 think0 · 61.46 think mọi bước · 60.44 v4 · 61.87 v5 A ·
-63.21 v5 B (2 seed) · 60.94 think0 + ASR all · 62.25 DPO r2 · 63.09 B + ASR all · 63.69 soup3 · **63.81 soup5** · 63.02 RFT 1545.
+63.21 v5 B (2 seed) · 60.94 think0 + ASR all · 62.25 DPO r2 · 63.09 B + ASR all · 63.69 soup3 · **63.81 soup5** · 63.02 RFT 1545 · 04/11: **64.43 OPD** · 64.31 soup7 · 64.27 soupmix7 · 63.25 RFT+KD (đều hoà, giữ soup5).
 
 ## 3. Đã kết luận (đừng làm lại)
 

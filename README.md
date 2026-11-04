@@ -60,12 +60,16 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **04/11/2026 00:45**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **04/11/2026 10:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
+| Chưng cất on-policy (GKD): soup5 tự giải 801 record fold-train, thầy 27B NF4 chấm top-k, B + KD, 2 seed (9334/9335 → 9336 → 9337) | public 634 | **64.43** (cao nhất tới nay) | +1.22 so B 2 seed 63.21, +0.62 so soup5 → **hoà** (< 2) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| Soup 7 seed công thức B (9293 → 9294) | public 634 | **64.31** | +0.50 so soup5 → hoà; đường seed 2→63.21, 3→63.69, 5→63.81, 7→64.31 (< 64.8 → dừng thêm seed) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Soup trộn công thức (soup5 + RFT 8700/8701, 9518 → 9519) | public 634 | **64.27** | +0.46 so soup5 → hoà | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| RFT + KD logit 0.5 (thầy 27B NF4), 2 seed (9321/9322 → 9323 → 9324) | public 634 | **63.25** | +0.23 so RFT 63.02, +0.04 so B → hoà; KD offline không thêm gì | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | Việc 4 pilot: app biến thể (đổi tên app/tool/tham số + thầy viết lại mô tả và lời nói), thầy 27B giải qua SDK train (9566) | 200 record ngoài fold train | sinh 200/200; thầy giải đúng **155/200 = 77.5%** (gốc 88.8%) | **trượt gate 80%**: lời nói viết lại lệch nghĩa (thư → lịch hẹn, bỏ hẹn giờ → đặt lịch) → chạy đủ 1545 với **lời nói gốc** (9666) | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
 | v5 T4 RFT 1545 (vết 27B + mẫu T3 đã kiểm, 2 seed 8700/8701 → soup 8702 → public 8703), ASR 7244 | public 634 | validate OK, 632 ok + 2 lỗi; max 29.5s; 248/634 dòng khác soup5, rỗng 33 (soup5 46) | **public 63.02** vs B (2 seed) 63.21, soup5 63.81 → hoà, giữ soup5; fold 453 +1.75 không chuyển sang public | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | v5 T4 thầy 27B (8656, LoRA fold 801, bf16, think0) vs học sinh soup B-fold (9121), cùng ASR 6462 / cấu hình | 453 | thầy **75.05** (286 mẫu trọn) vs 62.38 (232): lấy lại 45% điểm mất (ghi thừa 81%, ghi sai 45%, bỏ hỏi 33%, F1 đọc 34%), làm hỏng 4.3 điểm ở chỗ học sinh đúng; oracle max(học sinh, thầy) 79.36. RFT (chỉ thay lý do bước 0) mới lấy +1.75 | thầy hơn hẳn → dồn sức chưng cất: KD logit (8709) + on-policy (#249, PR #303) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
@@ -170,18 +174,15 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 03/11 17:30; giờ là ước tính)
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 04/11 10:30; giờ là ước tính)
 
 | Hướng | Việc | Job | Có file nộp khoảng | Issue |
 |---|---|---|---|---|
-| Thêm seed | seed 5, 6 công thức B → soup 7 seed → public (so soup5 63.81) | 9291 ✔, 9292 → 9293 → 9294 | 03/11 ~20:15 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| Chưng cất KD | thầy 27B NF4 (cổng NF4 81.76 vs bf16 83.76 trên 100 mẫu ✔) chấm top-k 9319, 9320 ✔ → RFT + KD 0.5, 2 seed → soup → public (so RFT 63.02) | 9321, 9322 → 9323 → 9324 | 03/11 ~22:00 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| Soup trộn công thức (DiWA) | soup5 + RFT 8700/8701 = 7 adapter → public | 9518 → 9519 | 03/11 ~22:25 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| Chưng cất on-policy (GKD) | soup5 tự giải 801 record fold-train → thầy NF4 chấm → B + KD thuần, 2 seed → soup → public (so B 63.21) | 9331, 9332 → 9333 → 9334, 9335 → 9336 → 9337 | 04/11 ~09:00 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| Biến thể V1 | LoRA rank 64, 2 seed → soup → public (so B 63.21) | 9521, 9522 → 9523 → 9524 | 04/11 ~04:40 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
+| Biến thể V1 | LoRA rank 64, 2 seed → soup → public (so B 63.21); soup 9523 lỗi quota → nộp lại | 9521, 9522 ✔ → 9719 → 9720 | 04/11 chiều | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Biến thể V2 | 3 epoch | 9525, 9526 → 9527 → 9528 | 04/11 ~12:00 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Biến thể V3 | che tên tool 40% (Hammer; fold 58.88 vs 58.48) | 9529, 9530 → 9531 → 9532 | 04/11 ~15:30 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Biến thể V4 | prompt v6 (v3 + lịch 14 ngày), inference v6 | 9533, 9534 → 9535 → 9536 | 04/11 ~18:20 | [#242](https://github.com/DungNguyen2203/lifemate/issues/242) |
+| Việc 4 dữ liệu app tổng hợp | đổi tên app/tool/tham số + viết lại mô tả, lời nói gốc, 1545 record, thầy 27B giải qua SDK | 9666 | dữ liệu ~04/11 22:00 | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
 | Thầy bf16 trên large | hấp thụ thầy (KD bf16 1545 + fold) 9353 → 9354 / 9355 / public 9356; on-policy bf16 9357 → 9358, 9359 → 9360 → 9361 | chờ slice large (nhóm khác đang giữ) | chưa xác định | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 
 ## 1. Cài đặt và chạy thử
