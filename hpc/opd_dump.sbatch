@@ -18,8 +18,10 @@ set -euo pipefail
 out=runs/opd_$SLURM_JOB_ID
 mkdir -p "$out"
 runs=(); for r in $RUNS; do runs+=("../$r"); done
+synth=()  # #325: SYNTH_RUNS are rollouts on the app variants of SYNTH (pass --extra-catalog <SYNTH>/catalog.json too)
+if [[ -n ${SYNTH_RUNS:-} ]]; then synth=(--synthetic "../$SYNTH" --synthetic-runs); for r in $SYNTH_RUNS; do synth+=("../$r"); done; fi
 (source src/hpc/env.sh && cd src && python training/opd_records.py --data-root ../data --runs "${runs[@]}" \
-  --out "../$out/records.jsonl")
+  ${synth[@]+"${synth[@]}"} --out "../$out/records.jsonl")
 MODE=kd-dump RUN_ID=$SLURM_JOB_ID SPLIT=${SPLIT:-../data/split_all.json} bash src/hpc/planner_train.sbatch "$@" \
   --opd-records "../$out/records.jsonl" --kd-teacher "../$TEACHER" \
   --kd-teacher-config "${TEACHER_CONFIG:-configs/llm-qwen38-27b-think0-bf16.json}"
