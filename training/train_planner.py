@@ -249,12 +249,15 @@ def _load(args):
     catalog = json.loads((folder / "train_tools_catalog.json").read_text(encoding="utf-8"))
     if set(split["train"]) & set(split["dev"]):
         raise ValueError("train and dev IDs overlap")
-    if getattr(args, "extra_records", None) and args.mode in ("train", "kd-dump"):  # synthetic data never enters eval
+    if args.mode not in ("train", "kd-dump"):  # synthetic data never enters eval
+        return records, catalog, split
+    if getattr(args, "extra_catalog", None):  # alone: OPD episodes on app variants (#249 x #325) need their apps
+        catalog = merge_catalogs(catalog, json.loads(args.extra_catalog.read_text(encoding="utf-8")))
+    if getattr(args, "extra_records", None):
         with args.extra_records.open(encoding="utf-8") as stream:
             extra = [json.loads(line) for line in stream if line.strip()]
         if {r["id"] for r in extra} & {r["id"] for r in records}:
             raise ValueError("synthetic record IDs collide with train IDs")
-        catalog = merge_catalogs(catalog, json.loads(args.extra_catalog.read_text(encoding="utf-8")))
         records += extra
         split = {**split, "train": list(split["train"]) + [r["id"] for r in extra]}
         print(json.dumps({"synthetic_records": len(extra)}))

@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from training.opd_records import episode_record, usable
+from training.opd_records import episode_record, to_variant, usable, used_original_names
 
 RECORD = {"id": "train_0001", "audio": "audio/train_0001/train_0001.wav", "audio_text": "gọi Minh",
           "context": {"current_time": "2026-11-03T09:00:00+07:00", "timezone": "Asia/Ho_Chi_Minh",
@@ -44,6 +44,44 @@ class OpdRecordTests(unittest.TestCase):  # #249 on-policy distillation
         self.assertFalse(usable(trace(), other, "ok")[0])
 
 
+VARIANT = {"app_map": {"contacts": "nova_people", "phone": "ring_up"},
+           "tool_map": {"contacts.search": "nova_people.find", "phone.call": "ring_up.dial"},
+           "param_maps": {"contacts.search": {"query": "keyword"}, "phone.call": {"contact_id": "contact_id"}}}
+V_SEARCH = {"name": "nova_people.find", "arguments": {"keyword": "Minh"}}
+V_CALL = {"name": "ring_up.dial", "arguments": {"contact_id": "c_05"}}
+
+
+class OpdVariantTests(unittest.TestCase):  # #249 x #325: student episodes on app variants (SynthEnv)
+    def test_sdk_log_in_original_names_is_relabelled_as_the_student_saw_it(self):
+        row = {"id": "train_0001", "tool_calls": [SEARCH, CALL]}  # SynthEnv: the SDK logs original names
+        renamed = {**row, "tool_calls": to_variant(row["tool_calls"], VARIANT)}
+        self.assertEqual(renamed["tool_calls"], [V_SEARCH, V_CALL])
+        self.assertEqual(usable(trace(), row, "ok")[0], True)  # sanity: original decisions
+        steps = trace(decisions=(V_SEARCH, V_CALL, None))
+        self.assertFalse(usable(steps, row, "ok")[0])  # without relabelling every variant episode is lost
+        self.assertEqual(usable(steps, renamed, "ok"), (True, "ok"))
+        variant_record = {**RECORD, "id": "train_0001#app0", "synth_of": "train_0001", "variant": 0}
+        new = episode_record(variant_record, steps, renamed, [{"ok": True}, {"ok": True}], "9850")
+        self.assertEqual(new["id"], "train_0001#app0#opd9850")
+        self.assertEqual(new["label"]["tool_calls"], [V_SEARCH, V_CALL])
+        self.assertEqual(new["rationales"], {"train_0001#app0#opd9850#0": "Tìm Minh trong danh bạ."})
+
+    def test_original_tool_or_parameter_names_in_a_decision_are_flagged(self):
+        self.assertFalse(used_original_names([V_SEARCH, V_CALL], VARIANT))
+        # SynthEnv passes an unknown name through, so the renamed log would not be what the student wrote
+        self.assertTrue(used_original_names([{"name": "nova_people.find", "arguments": {"query": "Minh"}}], VARIANT))
+        ask = {"name": "sys.ask_missing_info", "arguments": {"tool_name": "phone.call", "params": ["contact_id"]}}
+        self.assertTrue(used_original_names([ask], VARIANT))
+        ask_old_param = {"name": "sys.ask_missing_info", "arguments": {"tool_name": "nova_people.find",
+                                                                      "params": ["query"]}}
+        self.assertTrue(used_original_names([ask_old_param], VARIANT))
+        ask_ok = {"name": "sys.ask_missing_info", "arguments": {"tool_name": "nova_people.find",
+                                                               "params": ["keyword"]}}
+        self.assertFalse(used_original_names([ask_ok], VARIANT))
+        swapped = {"tool_map": {"t.a": "u.a"}, "param_maps": {"t.a": {"x": "y", "y": "z"}}}
+        self.assertFalse(used_original_names([{"name": "u.a", "arguments": {"y": 1, "z": 2}}], swapped))
+
+
 CATALOG = {"apps": [
     {"id": "contacts", "tools": [{"name": "contacts.search", "kind": "read", "description": "tìm",
                                   "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}}]},
@@ -72,6 +110,31 @@ class OpdExampleTests(unittest.TestCase):
         self.assertTrue(all(e["noisy"] for e in out))
         self.assertIn("gọi Min (asr)", json.dumps(out[0]["messages"], ensure_ascii=False))
         self.assertEqual([t["function"]["name"] for t in out[0]["tools"]][:2], ["contacts.search", "phone.call"])
+
+    def test_extra_catalog_alone_adds_the_variant_apps_but_no_records(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+
+        from training.train_planner import _load
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "train").mkdir()
+            (root / "train" / "train.jsonl").write_text(json.dumps(RECORD) + "\n", encoding="utf-8")
+            (root / "train" / "train_tools_catalog.json").write_text(json.dumps(CATALOG), encoding="utf-8")
+            (root / "split.json").write_text(json.dumps({"train": ["train_0001"], "dev": []}), encoding="utf-8")
+            extra = {"apps": [{"id": "nova_people", "tools": [{**CATALOG["apps"][0]["tools"][0],
+                                                               "name": "nova_people.find"}]}]}
+            (root / "extra.json").write_text(json.dumps(extra), encoding="utf-8")
+            args = SimpleNamespace(split_file=root / "split.json", data_root=root, mode="kd-dump",
+                                   extra_records=None, extra_catalog=root / "extra.json")
+            records, catalog, split = _load(args)
+            self.assertEqual([r["id"] for r in records], ["train_0001"])
+            self.assertEqual(split["train"], ["train_0001"])
+            self.assertIn("nova_people", [a["id"] for a in catalog["apps"]])
+            args.mode = "eval"  # synthetic data never enters eval
+            self.assertNotIn("nova_people", [a["id"] for a in _load(args)[1]["apps"]])
 
 
 if __name__ == "__main__":

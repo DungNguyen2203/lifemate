@@ -66,7 +66,7 @@ set +e
 if [[ ${ORACLE:-0} == 1 ]]; then  # diagnostic: gold transcripts instead of ASR (ceiling of ASR work), never a submission
   python training/oracle_e2e.py --data-root ../data --ids-file "$ids_file" --ids-key "${IDS_KEY:-dev}" \
     --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}"     ${TRANSCRIPTS:+--transcripts $TRANSCRIPTS} \
-    ${SYNTH:+--synthetic $PWD/../$SYNTH}  # #325: records on app variants (synth_apps.py dir), never with TRANSCRIPTS
+    ${SYNTH:+--synthetic $PWD/../$SYNTH}  # #325: records on app variants (synth_apps.py dir); TRANSCRIPTS only if it kept the words (KEEP_WORDS)
 else
 python -m lifemate infer --data-root ../data --split train --ids-file "$ids_file" --ids-key "${IDS_KEY:-dev}" \
   --asr-config "$out/asr.json" \
