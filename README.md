@@ -3,7 +3,7 @@
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
 > **Trạng thái 03/11/2026 (chiều):**
-> - **Bản nộp chính: soup 5 seed B, public 63.81** (SLM; `outputs/public/submission_v5_t2_soup5B.jsonl`). Docker của đúng bản này đã build và kiểm offline (`lifemate:soup5-6381`, mục 5).
+> - **Bản nộp chính: OPD 2 seed (chưng cất on-policy từ thầy 27B), public 64.43** (SLM; `outputs/public/submission_v5_t4_opd.jsonl`). Luật: bản public cao nhất là bản chính; Docker chỉ build lại ngày cuối. Docker hiện có là soup5 63.81 (`lifemate:soup5-6381`, mục 5).
 > - Leaderboard **chỉ xếp hạng bài gắn loại SLM** khi nộp trên portal; bài gắn "APIs/Others" không được xếp hạng (bản đồ quyết định, mục 8d).
 > - Mọi số dev bên dưới là **proxy** tự chấm trên train, không phải scorer BTC. Chọn model bằng điểm public (cổng 453 đã không dự đoán được public cho các thay đổi train gần đây).
 > - Thời gian mỗi mẫu đo trên MIG H200 (p95 ~21s, max 26.6s với soup5), **chưa** đo trên A30.
@@ -43,8 +43,12 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | DPO r2 trên B (02/11) | DPO on-policy cross-fit | SLM | 62.25 |
 | B + ASR all (02/11) | ASR train trên đủ 1545 | SLM | 63.09 |
 | Soup 3 seed B (03/11) | + 8005 | APIs/Others | 63.69 |
-| **Soup 5 seed B (03/11)** | + seed 3, 4 | **SLM** | **63.81** (bản nộp chính) |
+| Soup 5 seed B (03/11) | + seed 3, 4 | **SLM** | 63.81 (Docker hiện có) |
 | RFT 1545 (03/11) | vết thầy 27B + mẫu tự giải đã kiểm, 2 seed | ? | 63.02 |
+| RFT + KD logit (04/11) | thầy 27B NF4, 2 seed | SLM | 63.25 |
+| Soup trộn 7 (04/11) | soup5 + RFT 2 seed | SLM | 64.27 |
+| Soup 7 seed B (04/11) | + seed 5, 6 | SLM | 64.31 |
+| **OPD 2 seed (04/11)** | chưng cất on-policy thầy 27B NF4 | **SLM** | **64.43** (bản nộp chính) |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
 

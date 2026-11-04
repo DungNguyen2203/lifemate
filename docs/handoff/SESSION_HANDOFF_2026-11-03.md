@@ -6,7 +6,7 @@
 
 ## 1. Trạng thái chốt
 
-- **Bản nộp chính: soup 5 seed B, public 63.81** (SLM). File `outputs/public/submission_v5_t2_soup5B.jsonl` + `.describe.md`.
+- **Bản nộp chính (04/11): OPD 2 seed, public 64.43** (SLM). File `outputs/public/submission_v5_t4_opd.jsonl` + `.describe.md`. Docker hiện có: soup5 63.81.
   Công thức: Qwen3.5-4B + soup 5 LoRA think0 + augfix (8005, 8320, 8575, 8716, 8717; merge lại ở `runs/wise_9275/merged`),
   prompt v3, think0 (≤ 64 token ở bước 0), value snaps date/minutes/free_text/email, ASR PhoWhisper-large 7244 beam 5.
   Cấu hình inference = `runs/public_8577/llm.json` (= `configs/container/llm.json` trừ `repo`).
@@ -55,7 +55,7 @@ giao người dùng nộp (nhắc chọn **SLM**), rồi ghi điểm vào README
 
 **Bước sau khi có điểm:**
 1. Soup trộn (9519) hơn soup5 → trộn thêm adapter KD / on-policy / V1–V4 tốt vào một soup lớn (wise_ft, tree lifemate275) → public.
-2. Bản nào ≥ 65.81 (soup5 + 2) → bản chính mới → build lại Docker (mục 5).
+2. (Người dùng 04/11, thay luật cũ ≥ 65.81) Bản public nào **cao nhất** → bản chính. Docker chỉ build lại **ngày cuối** cho bản chính lúc đó.
 3. Không có bản nào hơn → chốt soup5 (hoặc soup7/soupmix nếu cao hơn và nhiều seed hơn), dồn sức Docker.
 
 ## 5. Docker
@@ -139,6 +139,6 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
   (**soup5, bản chính**); `rm` treo IO trên NFS và bị dừng trước khi tới nó, file nguyên vẹn (bản sao local `E:\AI-Cache\lifemate-models\soup5`).
   Dọn lại bằng nohup trên login node (`logs/cleanup_0411.log`), loại `wise_9275`. Tiến trình nền "killed" vẫn có thể còn chạy:
   kiểm `ps` trước khi bật vòng mới.
-- **Cần người dùng quyết:** OPD-7 nhiều khả năng ~65 trên public, tức vẫn "hoà" với soup5 theo luật 65.81. Có đổi bản chính và build lại
-  Docker hay không.
+- **Người dùng quyết (04/11):** bản public cao nhất là bản chính (OPD 64.43 ngay bây giờ); Docker build lại ngày cuối. `wise_9336/merged`
+  (OPD 2 seed) nằm trong lượt dọn: tạo lại bằng `wise_ft.sbatch` ADAPTERS 9334/9335 khi cần Docker (~1 phút).
 
