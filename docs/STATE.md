@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 03/11/2026, điểm public **soup5 B 63.81** (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`) = **bản nộp chính**; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
+> Cập nhật: 04/11/2026, điểm public **soup5 B 63.81** (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`) = **bản nộp chính** (04/11 hoà hết: OPD 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25); soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
 
 ## 1. Mục tiêu và hạn
 
@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 04/11: **4 public, đều hoà với soup5 63.81 (< 2) → giữ soup5, không build lại Docker.** Chưng cất on-policy (OPD, 2 seed) **64.43** (+1.22 so B 2 seed), soup 7 seed 64.31 (seed 2→3→5→7: 63.21/63.69/63.81/64.31, dừng thêm seed), soupmix7 64.27, RFT + KD logit 63.25 (= RFT/B: KD offline không thêm gì). Hướng còn đáng: OPD (bản bf16 9357–9361 chờ large; soup OPD nhiều seed).
 - 03/11 tối: **kiểm thước đo** (handoff 03/11 mục 7): không thước đo offline nào đoán được thay đổi < ~4 điểm public (f291 thổi phồng "nghĩ", 453 thổi phồng thay đổi dính seed, dev291 vô dụng) → offline chỉ để lọc, chọn bằng public (< 2 = hoà). Người dùng đồng ý **việc 4: dữ liệu app tổng hợp có thầy 27B gán nhãn** (thiết kế ở handoff mục 8, chưa bắt đầu).
 - 03/11 17:30: đọc bản đồ quyết định + bài học các cuộc thi → (1) **mọi bài nộp gắn loại SLM** (chỉ SLM được xếp hạng); (2) huỷ đo N-best 9537 vì N-best đã thử ở #24 (3/600 clip khác chữ); (3) G13 (chuẩn hoá Unicode/kiểu bỏ dấu): 0/369 lệch tham số khớp chính xác do dấu hay NFC → không làm. Các hướng đang chạy khớp bài học "chọn bằng phép đo ổn định": soup nhiều seed, chưng cất 27B, biến thể công thức (V1–V4).
 - 03/11 chiều: **RFT 1545 public 63.02** (= B 2 seed, < soup5 63.81) → giữ soup5. Docker `lifemate:soup5-6381` build offline (PR #314), audit 5,815,443,456 tham số. Đang chạy: RFT + KD 27B NF4 (9321–9324), soup7 (9294), chưng cất on-policy (9331–9337), bản bf16 trên large (9353, 9357).
