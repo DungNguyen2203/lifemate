@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 04/11/2026, **bản nộp chính: OPD 2 seed, public 64.43** (9334 + 9335 → 9336 → 9337, `outputs/public/submission_v5_t4_opd.jsonl`; luật mới: bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); soup7 64.31, soupmix7 64.27, RFT+KD 63.25; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
+> Cập nhật: 04/11/2026, **bản nộp chính: OPD 2 seed, public 64.43** (9334 + 9335 → 9336 → 9337, `outputs/public/submission_v5_t4_opd.jsonl`; luật mới: bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
 
 ## 1. Mục tiêu và hạn
 
@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 04/11 tối: **B 3 epoch public 62.99** (−0.22 so B 2 epoch) → thêm epoch không lợi, giữ 2 epoch. synthfull 9666: thầy giải 1086/1544 biến thể app → OPD + biến thể (9841/9842 → 9843 → 9844, `outputs/hpc/scripts/synthopd.sh`).
 - 04/11 trưa (người dùng): **bản public nào cao hơn thì làm bản chính** (bỏ ngưỡng +2 khi chọn bản chính); **Docker chỉ build lại ngày cuối**. → Bản chính: **OPD 64.43**. Final đang chạy: OPD 7 seed (9725–9729 → 9730 → 9731), OPD mở rộng 9733–9739.
 - 04/11: **4 public, đều hoà với soup5 63.81 (< 2) → giữ soup5, không build lại Docker.** Chưng cất on-policy (OPD, 2 seed) **64.43** (+1.22 so B 2 seed), soup 7 seed 64.31 (seed 2→3→5→7: 63.21/63.69/63.81/64.31, dừng thêm seed), soupmix7 64.27, RFT + KD logit 63.25 (= RFT/B: KD offline không thêm gì). Hướng còn đáng: OPD (bản bf16 9357–9361 chờ large; soup OPD nhiều seed).
 - 03/11 tối: **kiểm thước đo** (handoff 03/11 mục 7): không thước đo offline nào đoán được thay đổi < ~4 điểm public (f291 thổi phồng "nghĩ", 453 thổi phồng thay đổi dính seed, dev291 vô dụng) → offline chỉ để lọc, chọn bằng public (< 2 = hoà). Người dùng đồng ý **việc 4: dữ liệu app tổng hợp có thầy 27B gán nhãn** (thiết kế ở handoff mục 8, chưa bắt đầu).

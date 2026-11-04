@@ -17,7 +17,7 @@
 ## 2. Điểm public đã có (đủ, theo thời gian)
 
 49.22 B0 · 50.93 +ASR large · 53.66 final v1 · 61.89 Qwen3.5 · 62.14 think0 · 61.46 think mọi bước · 60.44 v4 · 61.87 v5 A ·
-63.21 v5 B (2 seed) · 60.94 think0 + ASR all · 62.25 DPO r2 · 63.09 B + ASR all · 63.69 soup3 · **63.81 soup5** · 63.02 RFT 1545 · 04/11: **64.43 OPD** · 64.31 soup7 · 64.27 soupmix7 · 63.25 RFT+KD (đều hoà, giữ soup5).
+63.21 v5 B (2 seed) · 60.94 think0 + ASR all · 62.25 DPO r2 · 63.09 B + ASR all · 63.69 soup3 · **63.81 soup5** · 63.02 RFT 1545 · 04/11: **64.43 OPD** · 64.31 soup7 · 64.27 soupmix7 · 63.25 RFT+KD (đều hoà, giữ soup5) · 62.99 B 3 epoch.
 
 ## 3. Đã kết luận (đừng làm lại)
 
@@ -153,3 +153,10 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
 - Dọn Datastore xong ~87GB (`logs/cleanup_0411b.log`). Riêng `wise_8576/merged/model.safetensors` còn kẹt `rm` (PID 244404, trạng thái D).
   `wise_9275/merged` (soup5) đặt **chỉ đọc**: `chmod u+w` trước khi muốn xoá.
 
+## 12. 04/11 tối: ep3, synthfull, OPD + biến thể app
+
+- **B 3 epoch** (9525/9526 → 9527 → 9528, `submission_v5_t2_ep3.jsonl`): public **62.99** vs B 2 epoch 63.21 → không lợi, giữ 2 epoch.
+- **synthfull 9666** (10h46): 1544 biến thể app (giữ lời nói gốc), thầy 8656 NF4 giải 1086 → `runs/synthapps_9666/kept.jsonl`.
+  Nộp **9841/9842** (công thức OPD 9334/9335 + `--extra-records kept.jsonl --extra-catalog catalog.json`, 14h) → 9843 → 9844
+  (`outputs/hpc/scripts/synthopd.sh`), A/B ghép cặp với OPD 64.43.
+- 9359 (OPD-bf16 seed 2) **hold** để job ngắn và OPD seed 4–7 chạy trước; thả khi 9729 đã chạy.
