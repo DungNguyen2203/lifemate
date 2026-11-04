@@ -48,6 +48,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | RFT + KD logit (04/11) | thầy 27B NF4, 2 seed | SLM | 63.25 |
 | Soup trộn 7 (04/11) | soup5 + RFT 2 seed | SLM | 64.27 |
 | Soup 7 seed B (04/11) | + seed 5, 6 | SLM | 64.31 |
+| B 3 epoch (04/11) | soup 2 seed, 3 epoch | SLM | 62.99 |
 | **OPD 2 seed (04/11)** | chưng cất on-policy thầy 27B NF4 | **SLM** | **64.43** (bản nộp chính) |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
@@ -64,13 +65,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **04/11/2026 10:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **04/11/2026 21:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
 | Chưng cất on-policy (GKD): soup5 tự giải 801 record fold-train, thầy 27B NF4 chấm top-k, B + KD, 2 seed (9334/9335 → 9336 → 9337) | public 634 | **64.43** (cao nhất tới nay) | +1.22 so B 2 seed 63.21, +0.62 so soup5 → **hoà** (< 2) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| B 3 epoch thay 2, 2 seed (9525/9526 → 9527 → 9528) | public 634 | **62.99** | −0.22 so B 2 epoch 63.21 → hoà, không lợi; 1 timeout (`public_0031` lặp `flights.search` theo ngày) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Soup 7 seed công thức B (9293 → 9294) | public 634 | **64.31** | +0.50 so soup5 → hoà; đường seed 2→63.21, 3→63.69, 5→63.81, 7→64.31 (< 64.8 → dừng thêm seed) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Soup trộn công thức (soup5 + RFT 8700/8701, 9518 → 9519) | public 634 | **64.27** | +0.46 so soup5 → hoà | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | RFT + KD logit 0.5 (thầy 27B NF4), 2 seed (9321/9322 → 9323 → 9324) | public 634 | **63.25** | +0.23 so RFT 63.02, +0.04 so B → hoà; KD offline không thêm gì | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
