@@ -125,3 +125,20 @@ Cổng trước khi train đủ: pilot 200 record, tỉ lệ episode qua kiểm 
 ## 9. Hạn mức
 
 Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session sau: tiết kiệm token (đọc file theo đoạn, lệnh gọn).
+
+## 10. 04/11 trưa: bản final OPD 7 seed
+
+- Public 04/11 (mục 2): OPD 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25, tất cả hoà với soup5 (< 2) nên giữ soup5.
+- **Final** (người dùng: "tăng OPD lên 7 seed, gom thử nghiệm có lợi"): chỉ OPD và soup có bằng chứng public, nên final là seed 3–7 của
+  đúng công thức 9334/9335 (`outputs/hpc/scripts/opd7.sh`, cây `lifemate305`, 10h) **9725–9729** → soup 7 **9730** → public **9731**.
+  Dump `kd_9333` không phụ thuộc seed (cả hai seed 1623 chuỗi OPD, fingerprint khớp). V3/V4 hold, `outputs/watch/release_v.sh` thả khi
+  9725–9729 đã chạy. Rank-64 không soup chung được với rank 16.
+- **Chẩn đoán** (comment #249 04/11): 34.7/37.6 điểm mất ở đợt mới (id ≥ 900). OPD hiện tại chỉ phủ 172 record đợt mới; thầy giải đúng
+  thêm 419 record ngoài fold-train (285 đợt mới) → **OPD mở rộng độ phủ** là đòn bẩy tiếp theo, rồi thầy bf16 (large), nhóm C qua #320.
+- **Sự cố 04/11:** 9523 (soup rank64) lỗi Datastore quota → nộp lại 9719/9720. Lượt dọn đầu liệt kê nhầm `wise_9275/merged`
+  (**soup5, bản chính**); `rm` treo IO trên NFS và bị dừng trước khi tới nó, file nguyên vẹn (bản sao local `E:\AI-Cache\lifemate-models\soup5`).
+  Dọn lại bằng nohup trên login node (`logs/cleanup_0411.log`), loại `wise_9275`. Tiến trình nền "killed" vẫn có thể còn chạy:
+  kiểm `ps` trước khi bật vòng mới.
+- **Cần người dùng quyết:** OPD-7 nhiều khả năng ~65 trên public, tức vẫn "hoà" với soup5 theo luật 65.81. Có đổi bản chính và build lại
+  Docker hay không.
+
