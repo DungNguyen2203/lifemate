@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 04/11 22:00 (người dùng: "học trò phải hấp thụ toàn bộ thầy"): **OPD vòng 2** = rollout OPD-7 trên 1220 record thầy giải đúng + 1086 biến thể app (`opd_records.py --synthetic-runs`, PR #337) → dump 8656 NF4 → B + KD, 2 seed (9885–9893, `outputs/hpc/scripts/opdmax.sh`, cây `lifemate337`). Thầy 1545 bf16 (9884, PR #338) chờ large cho vòng 3. Huỷ OPD-ext 9733–9739 và 9757–9764.
 - 04/11 tối: **B 3 epoch public 62.99** (−0.22 so B 2 epoch) → thêm epoch không lợi, giữ 2 epoch. synthfull 9666: thầy giải 1086/1544 biến thể app → OPD + biến thể (9841/9842 → 9843 → 9844, `outputs/hpc/scripts/synthopd.sh`).
 - 04/11 trưa (người dùng): **bản public nào cao hơn thì làm bản chính** (bỏ ngưỡng +2 khi chọn bản chính); **Docker chỉ build lại ngày cuối**. → Bản chính: **OPD 64.43**. Final đang chạy: OPD 7 seed (9725–9729 → 9730 → 9731), OPD mở rộng 9733–9739.
 - 04/11: **4 public, đều hoà với soup5 63.81 (< 2) → giữ soup5, không build lại Docker.** Chưng cất on-policy (OPD, 2 seed) **64.43** (+1.22 so B 2 seed), soup 7 seed 64.31 (seed 2→3→5→7: 63.21/63.69/63.81/64.31, dừng thêm seed), soupmix7 64.27, RFT + KD logit 63.25 (= RFT/B: KD offline không thêm gì). Hướng còn đáng: OPD (bản bf16 9357–9361 chờ large; soup OPD nhiều seed).

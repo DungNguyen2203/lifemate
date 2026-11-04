@@ -180,17 +180,17 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 04/11 11:00; giờ là ước tính)
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 04/11 22:00; giờ là ước tính)
 
 | Hướng | Việc | Job | Có file nộp khoảng | Issue |
 |---|---|---|---|---|
-| **Thầy 27B trên đủ 1545 + OPD vòng 2** | thầy NF4 QLoRA trên normal (probe → train → kiểm 100 id, cổng ≥ 9318 − 5) → rollout soup OPD-7 trên 1545 → dump → 2 seed → soup → public | 9757 → 9758, 9759 → 9760 → 9761, 9762 → 9763 → 9764 | ~07/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| OPD mở rộng độ phủ | rollout soup5 trên 419 record ngoài fold-train thầy giải đúng (285 đợt mới) → dump → 2 seed → public | 9733, 9734 → 9735 → 9736, 9737 → 9738 → 9739 | ~06/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| **Bản final: OPD 7 seed** | seed 3–7 y công thức OPD 9334/9335 (public 2 seed 64.43) → soup 7 → public | 9725–9729 → 9730 → 9731 | ~05/11 chiều | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| Biến thể V1 | LoRA rank 64, 2 seed → soup → public (so B 63.21); soup 9523 lỗi quota → nộp lại | 9521, 9522 ✔ → 9719 → 9720 | 04/11 chiều | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| Biến thể V2 | 3 epoch | 9525, 9526 → 9527 → 9528 | 04/11 ~12:00 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
-| Việc 4 dữ liệu app tổng hợp | đổi tên app/tool/tham số + viết lại mô tả, lời nói gốc, 1545 record, thầy 27B giải qua SDK | 9666 | dữ liệu ~04/11 22:00 | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
-| Thầy bf16 trên large | hấp thụ thầy (KD bf16 1545 + fold) 9353 → 9354 / 9355 / public 9356; on-policy bf16 9357 → 9358, 9359 → 9360 → 9361 | chờ slice large (nhóm khác đang giữ) | chưa xác định | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| **OPD vòng 2: hấp thụ thầy tối đa** | học sinh OPD-7 tự giải 1220 record thầy giải đúng + **1086 biến thể app** (app/tool lạ) → thầy 8656 (NF4) chấm top-k → B + KD thuần, 2 seed → soup → public | 9885, 9886, 9887, 9888 → 9889 → 9890, 9891 → 9892 → 9893 | ~06/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| **Bản final: OPD 7 seed** | seed 3–7 y công thức OPD 9334/9335 (public 2 seed 64.43) → soup 7 → public | 9725, 9726 ✔ · 9727–9729 → 9730 → 9731 | ~05/11 chiều | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| Thầy 27B trên đủ 1545 (vòng 3) | bf16 trên large (công thức 8656) + kiểm 100 id; large đang kín, ước chạy ~07/11 | 9884 | thầy ~08/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| OPD + biến thể app (CE) | công thức OPD 64.43 + 1086 biến thể làm CE, 2 seed (hold để vòng 2 chạy trước) | 9841, 9842 → 9843 → 9844 | ~07/11 | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
+| OPD bf16 | logit thầy bf16 thay NF4; seed 2 hold | 9358 ✔ · 9359 → 9360 → 9361 | chưa xác định | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+
+Huỷ 04/11 21:47: OPD mở rộng 9733–9739 và thầy NF4 9757–9764 (vòng 2 bao trùm cả hai). rank64 public 9720 đã xong, chờ điểm.
 
 ## 1. Cài đặt và chạy thử
 
