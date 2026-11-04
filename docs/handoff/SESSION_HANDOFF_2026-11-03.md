@@ -142,3 +142,14 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
 - **Người dùng quyết (04/11):** bản public cao nhất là bản chính (OPD 64.43 ngay bây giờ); Docker build lại ngày cuối. `wise_9336/merged`
   (OPD 2 seed) nằm trong lượt dọn: tạo lại bằng `wise_ft.sbatch` ADAPTERS 9334/9335 khi cần Docker (~1 phút).
 
+## 11. 04/11 11:00: thầy 27B trên đủ 1545 (NF4, normal) + OPD vòng 2
+
+- Đính chính: 8656 chỉ **train 5.8h** trên large (681 bước). Job 21h là cả pipeline. Ước "33h" là sai.
+- bf16 27B không vừa normal (~54GB > 32GB). **9757** train NF4 QLoRA trên normal (60h limit, `adapter_epoch1` phòng hết giờ),
+  ước 22–34h, **chưa từng đo**. Vào giờ đầu: xem probe (giờ/bước, VRAM), `dropped_long_chains`; ước > 55h thì huỷ, chạy 1 epoch.
+- OPD vòng 2: 9758/9759 (rollout soup OPD-7 trên 1545) → 9760 (dump, cổng `gate_teacher_nf4.sh runs/e2e_9757_check runs/e2e_9318 5`)
+  → 9761/9762 (14h) → 9763 → 9764. Script `outputs/hpc/scripts/teacher_all.sh`; OPD mở rộng `opdext.sh` (9733–9739).
+- Huỷ 9353–9356 (KD offline bf16, không lợi trên public) và V3/V4 9529–9536 (nộp lại được bằng `variants.sh`).
+- Dọn Datastore xong ~87GB (`logs/cleanup_0411b.log`). Riêng `wise_8576/merged/model.safetensors` còn kẹt `rm` (PID 244404, trạng thái D).
+  `wise_9275/merged` (soup5) đặt **chỉ đọc**: `chmod u+w` trước khi muốn xoá.
+
