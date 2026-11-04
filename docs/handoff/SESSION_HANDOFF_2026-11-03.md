@@ -160,3 +160,17 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
   Nộp **9841/9842** (công thức OPD 9334/9335 + `--extra-records kept.jsonl --extra-catalog catalog.json`, 14h) → 9843 → 9844
   (`outputs/hpc/scripts/synthopd.sh`), A/B ghép cặp với OPD 64.43.
 - 9359 (OPD-bf16 seed 2) **hold** để job ngắn và OPD seed 4–7 chạy trước; thả khi 9729 đã chạy.
+
+## 13. 04/11 22:00: OPD vòng 2 "hấp thụ toàn bộ thầy"
+
+- Lý do OPD vòng 1 chỉ lấy ~1/10 khoảng cách thầy–trò: tín hiệu mới chỉ ở bước học sinh đi sai, thầy chỉ chấm trên record nó đã học
+  (801 fold-train, 172 record đợt mới), học sinh 4B/LoRA r16, 1 vòng rollout từ soup5.
+- **Vòng 2** (`outputs/hpc/scripts/opdmax.sh`, cây `lifemate337` = main e20b48f + teacher_all.sbatch): rollout wise_9730 (OPD-7) trên
+  `runs/opd2_ids.json` (1220 = fold-train 801 ∪ opdext_ids 419) **9885/9886** + trên 1086 biến thể app thầy giải (`runs/opdsynth_ids.json`,
+  `SYNTH=runs/synthapps_9666`, TRANSCRIPTS crossfit vì 9666 giữ lời nói gốc) **9887/9888** → dump 8656 NF4 trên normal **9889** (cổng
+  9318 vs 8656_gate) → B + `--extra-catalog` + KD **9890/9891** (20h) → **9892** → public **9893**.
+- PR #337: `opd_records.py --synthetic/--synthetic-runs` (journal theo id gốc, SynthEnv ghi tên gốc → đổi về tên biến thể, replay lời gọi
+  gốc). Kiểm trên journal 9666: giữ 1535/1539, 0 lệch replay, prompt không còn tên tool gốc. `--extra-catalog` dùng được một mình.
+- Thầy 1545 bf16 trên large: **9884** (`hpc/teacher_all.sbatch`, PR #338), large kín tới ~07/11 theo `--test-only` → vòng 3.
+- Hold: 9841/9842 (synthopd) và 9359 (OPD bf16 s2) để vòng 2 lên trước; thả khi 9890/9891 đã chạy.
+- rank64 public 9720 xong: `outputs/public/submission_v5_t2_rank64.jsonl` (sha d8b82a57…), chờ điểm.
