@@ -174,3 +174,7 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
 - Thầy 1545 bf16 trên large: **9884** (`hpc/teacher_all.sbatch`, PR #338), large kín tới ~07/11 theo `--test-only` → vòng 3.
 - Hold: 9841/9842 (synthopd) và 9359 (OPD bf16 s2) để vòng 2 lên trước; thả khi 9890/9891 đã chạy.
 - rank64 public 9720 xong: `outputs/public/submission_v5_t2_rank64.jsonl` (sha d8b82a57…), chờ điểm.
+- **Cặp job normal/large** (người dùng 04/11 22:10, PR #340, `outputs/hpc/scripts/opdtwin.sh`): job nặng nộp cả hai; bản large khi bắt đầu
+  huỷ bản normal theo tên, bản normal xong thì huỷ bản large còn chờ. Thầy 1545: bf16 **9904** / NF4 **9905** → `runs/planner_teacherall1545_train`
+  (`teacher_config.txt` ghi config). Dump vòng 2: bf16 **9906** / NF4 **9907** → `runs/{opd,kd}_opd2` → train **9908/9909**
+  (`afterok:9907?afterok:9906`) → **9910** → public **9911**. 9884, 9889–9893 đã huỷ.
