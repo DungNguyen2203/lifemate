@@ -12,16 +12,21 @@
 #SBATCH --ntasks=1
 #SBATCH --output=/datastore/%u/lifemate/logs/opd_%j.out
 #SBATCH --error=/datastore/%u/lifemate/logs/opd_%j.err
+# Twins (normal NF4 + large bf16, as teacher_all.sbatch): TAG names the output dirs both write (runs/{opd,kd}_$TAG);
+# TWIN_START_CANCEL / TWIN_DONE_CANCEL as there.
 set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" && -n "${RUNS:-}" && -d "${TEACHER:-}" ]] \
   || { echo 'BLOCKED: run inside Slurm with RUNS (e2e trace runs) and TEACHER (adapter dir)' >&2; exit 2; }
-out=runs/opd_$SLURM_JOB_ID
+[[ -z ${TWIN_START_CANCEL:-} ]] || scancel -u "$USER" -n "$TWIN_START_CANCEL" || true
+tag=${TAG:-$SLURM_JOB_ID}
+out=runs/opd_$tag
 mkdir -p "$out"
 runs=(); for r in $RUNS; do runs+=("../$r"); done
 synth=()  # #325: SYNTH_RUNS are rollouts on the app variants of SYNTH (pass --extra-catalog <SYNTH>/catalog.json too)
 if [[ -n ${SYNTH_RUNS:-} ]]; then synth=(--synthetic "../$SYNTH" --synthetic-runs); for r in $SYNTH_RUNS; do synth+=("../$r"); done; fi
 (source src/hpc/env.sh && cd src && python training/opd_records.py --data-root ../data --runs "${runs[@]}" \
   ${synth[@]+"${synth[@]}"} --out "../$out/records.jsonl")
-MODE=kd-dump RUN_ID=$SLURM_JOB_ID SPLIT=${SPLIT:-../data/split_all.json} bash src/hpc/planner_train.sbatch "$@" \
+MODE=kd-dump RUN_ID=$tag SPLIT=${SPLIT:-../data/split_all.json} bash src/hpc/planner_train.sbatch "$@" \
   --opd-records "../$out/records.jsonl" --kd-teacher "../$TEACHER" \
   --kd-teacher-config "${TEACHER_CONFIG:-configs/llm-qwen38-27b-think0-bf16.json}"
+[[ -z ${TWIN_DONE_CANCEL:-} ]] || scancel -u "$USER" -t PENDING -n "$TWIN_DONE_CANCEL" || true
