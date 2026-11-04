@@ -184,9 +184,9 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 
 | Hướng | Việc | Job | Có file nộp khoảng | Issue |
 |---|---|---|---|---|
-| **OPD vòng 2: hấp thụ thầy tối đa** | học sinh OPD-7 tự giải 1220 record thầy giải đúng + **1086 biến thể app** (app/tool lạ) → thầy 8656 (NF4) chấm top-k → B + KD thuần, 2 seed → soup → public | 9885, 9886, 9887, 9888 → 9889 → 9890, 9891 → 9892 → 9893 | ~06/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| **OPD vòng 2: hấp thụ thầy tối đa** | học sinh OPD-7 tự giải 1220 record thầy giải đúng + **1086 biến thể app** (app/tool lạ) → thầy 8656 (NF4) chấm top-k → B + KD thuần, 2 seed → soup → public | 9885, 9886, 9887, 9888 → dump NF4 9907 / bf16 9906 (bản nào chạy trước) → 9908, 9909 → 9910 → 9911 | ~06/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | **Bản final: OPD 7 seed** | seed 3–7 y công thức OPD 9334/9335 (public 2 seed 64.43) → soup 7 → public | 9725, 9726 ✔ · 9727–9729 → 9730 → 9731 | ~05/11 chiều | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| Thầy 27B trên đủ 1545 (vòng 3) | bf16 trên large (công thức 8656) + kiểm 100 id; large đang kín, ước chạy ~07/11 | 9884 | thầy ~08/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| Thầy 27B trên đủ 1545 (vòng 3) | cặp job: NF4 trên normal 9905 + bf16 trên large 9904; large lên thì tự huỷ bản normal | 9904 / 9905 | thầy ~08/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | OPD + biến thể app (CE) | công thức OPD 64.43 + 1086 biến thể làm CE, 2 seed (hold để vòng 2 chạy trước) | 9841, 9842 → 9843 → 9844 | ~07/11 | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
 | OPD bf16 | logit thầy bf16 thay NF4; seed 2 hold | 9358 ✔ · 9359 → 9360 → 9361 | chưa xác định | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 
