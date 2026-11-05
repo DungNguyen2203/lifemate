@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 04/11/2026, **bản nộp chính: OPD 2 seed, public 64.43** (9334 + 9335 → 9336 → 9337, `outputs/public/submission_v5_t4_opd.jsonl`; luật mới: bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99, LoRA rank 64 62.35; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
+> Cập nhật: 05/11/2026, **bản nộp chính: OPD 7 seed, public 66.33** (9334 + 9335 + 9725–9729 → 9730 → 9731, `outputs/public/submission_v5_t4_opd7.jsonl`, trọng số `runs/wise_9730/merged` (chỉ đọc); luật mới: bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); OPD 2 seed 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99, LoRA rank 64 62.35; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
 
 ## 1. Mục tiêu và hạn
 
@@ -77,6 +77,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 ## 5. Quyết định gần đây
 
 - 04/11 22:00 (người dùng: "học trò phải hấp thụ toàn bộ thầy"): **OPD vòng 2** = rollout OPD-7 trên 1220 record thầy giải đúng + 1086 biến thể app (`opd_records.py --synthetic-runs`, PR #337) → dump 8656 NF4 → B + KD, 2 seed (9885–9893, `outputs/hpc/scripts/opdmax.sh`, cây `lifemate337`). Thầy 1545 bf16 (9884, PR #338) chờ large cho vòng 3. Huỷ OPD-ext 9733–9739 và 9757–9764.
+- 05/11 trưa: **OPD 7 seed public 66.33** (+1.90 so OPD 2 seed) → bản nộp chính mới; seed và OPD cộng dồn. Vòng 2/3 thắng 64.43 ở 2 seed thì làm 7 seed.
 - 05/11: **LoRA rank 64 public 62.35** (−0.86 so B 2 seed) → giữ rank 32. Chỉ 2 thứ từng tăng điểm public: thêm seed vào soup và OPD; bản cuối = OPD 7 seed (9731). Vòng 2/3 chỉ gom vào nếu điểm public cao hơn (khi đó thêm seed 3–7 dùng lại dump `opd2`).
 - 04/11 tối: **B 3 epoch public 62.99** (−0.22 so B 2 epoch) → thêm epoch không lợi, giữ 2 epoch. synthfull 9666: thầy giải 1086/1544 biến thể app → OPD + biến thể (9841/9842 → 9843 → 9844, `outputs/hpc/scripts/synthopd.sh`).
 - 04/11 trưa (người dùng): **bản public nào cao hơn thì làm bản chính** (bỏ ngưỡng +2 khi chọn bản chính); **Docker chỉ build lại ngày cuối**. → Bản chính: **OPD 64.43**. Final đang chạy: OPD 7 seed (9725–9729 → 9730 → 9731), OPD mở rộng 9733–9739.
