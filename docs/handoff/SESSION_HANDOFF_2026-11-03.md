@@ -178,7 +178,7 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
 ## 14. 05/11: bản cuối = gom cải tiến đã tăng điểm
 
 - Tăng điểm public: thêm seed vào soup (2→7: 63.21→64.31), OPD (64.43). Hoà/thua (loại): rank64, 3 epoch, RFT, KD offline, DPO, ASR all, soup trộn công thức.
-- Bản cuối hiện tại: OPD 7 seed (9729 → 9730 → 9731). Vòng 2 (9911, cùng seed 9334/9335 nên so thẳng với 64.43) hoặc vòng 3 thắng thì thêm seed 3–7 của công thức đó (dump `runs/opd_opd2` + `runs/kd_opd2` không phụ thuộc seed, đừng xoá) → soup 7 → public.
+- Bản cuối hiện tại: OPD 7 seed (9729 → 9730 → 9731) → `outputs/public/submission_v5_t4_opd7.jsonl` (sha 2d56c576…, 627 ok + 7 giới hạn bước, max 28.6s), chờ điểm. Vòng 2 (9911, cùng seed 9334/9335 nên so thẳng với 64.43) hoặc vòng 3 thắng thì thêm seed 3–7 của công thức đó (dump `runs/opd_opd2` + `runs/kd_opd2` không phụ thuộc seed, đừng xoá) → soup 7 → public.
 - **Cặp job normal/large** (người dùng 04/11 22:10, PR #340, `outputs/hpc/scripts/opdtwin.sh`): job nặng nộp cả hai; bản large khi bắt đầu
   huỷ bản normal theo tên, bản normal xong thì huỷ bản large còn chờ. Thầy 1545: bf16 **9904** / NF4 **9905** → `runs/planner_teacherall1545_train`
   (`teacher_config.txt` ghi config). Dump vòng 2: bf16 **9906** / NF4 **9907** → `runs/{opd,kd}_opd2` → train **9908/9909**
