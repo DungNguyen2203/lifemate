@@ -1,170 +1,102 @@
-# 03 — Evidence Planner v1
+# 03 — Thiết kế ưu tiên: OPD giữ nguyên, queue OFF là một ablation
 
-**Trạng thái: thiết kế đề xuất, chưa triển khai.** Chọn hướng3, nhưng giới hạn phiên bản đầu vào xử lý dependency, evidence binding và goal coverage. Không xây general-purpose agent framework. Hợp đồng bên ngoài vẫn `next_call(Request, tools, observations) -> ToolCall | None`; thêm cấu trúc nội bộ không cần sửa `contracts.py`.
+Bản sửa theo [08](08-feedback.md), thay thiết kế Evidence Planner trên đường final. **Chưa triển khai thay đổi nào trong file này.** Interface bên ngoài vẫn `Planner.next_call(Request, tools, observations) -> ToolCall | None`; SDK, `contracts.py`, evaluator và format submission không đổi.
 
-## 1. Hợp đồng từng bước
+Trong bộ tài liệu này, “call-only” nghĩa là protocol hiện hành không có structured `<plan>`; vẫn giữ think bước0 budget64 của baseline, không đồng nghĩa tắt reasoning hiện có.
 
-| Bước | Input được phép | Output | Chủ thể |
-|---|---|---|---|
-| Nhận yêu cầu | Transcript ASR hiện tại/history, context, history calls/results, schemas app được cài | `Request` như baseline | Code hiện có |
-| Lập danh mục evidence | Request + **observations thật** có executed flag | EvidenceStore có source/path/type/domain, không có gold | Python |
-| Diễn giải ý định | Request, catalog, evidence, ledger mục tiêu | Một `PlanPatch` ngắn + action candidate hoặc finish | Cùng Qwen3.5-4B |
-| Resolve | Candidate dùng reference/expression, evidence store | `ToolCall` args cụ thể; hoặc lỗi nội bộ có lý do | Python thuần, không SDK call |
-| Kiểm | Schema, nguồn ID, phép tính, dependency, duplicate status | Dispatch / một feedback sửa / partial failure | Python + decision model ở lần sửa nếu còn budget |
-| Execute | Một ToolCall đã resolve | SDK result/log; append Observation | `agent.run_sample` + SDK duy nhất |
-| Update | Observation mới, kế hoạch đang có | Xác nhận tiến độ, invalidation facts cần thiết | Python; model chọn bước tiếp |
-| End | Mọi goal có kết cục có căn cứ, hoặc ask/OOS/timeout | None khi finish hợp lệ; lỗi/partial khi chưa xong | Planner + worker hiện có |
+## 1. Cấu hình A/B và điều gì được giữ cố định
 
-Không nhận sample label, gold transcript, reference hash, future tool result, embedding lookup theo sample ID, hay trường từ `*_environment/`. Sample ID chỉ dùng phân biệt session/log, không là feature quyết định.
-
-## 2. State nhỏ, phân biệt dự kiến với đã xảy ra
-
-```text
-PlanState(version=1)
-  goals: Goal[id, user_span, intent, dependencies, predicate?, status]
-  bindings: slot -> EvidenceRef | LiteralRef | DerivedExpr
-  proposed_next: candidate hoặc finish_reason
-  observation_cursor: số observation đã xử lý
-
-Goal.status: pending | ready | satisfied | skipped_false | blocked_missing
-EvidenceRef: source, turn_or_step, json_pointer, expected_type, domain?
-LiteralRef: source=current_user|history_user, start, end, normalized_type?
-DerivedExpr: op, operands[refs], unit?, timezone?
-ExecutionJournal: tool, args, executed, ok, done, result_ref  (chỉ từ runtime)
-```
-
-`PlanPatch` chỉ đề xuất goal/intent/binding. Model **không có quyền tự ghi satisfied, tạo observation hay sửa ExecutionJournal**. `satisfied` chỉ được xác nhận sau hành động thành công gắn với goal; read goal sau result hợp lệ; false branch chỉ khi predicate có bằng chứng false. `done:false` không xác nhận hoàn tất dù `ok:true`. `executed:false` có thể là local feedback/cache; phải đọc lý do và nguồn, không biến nó thành SDK result mới.
-
-Phạm vi phiên bản đầu: số goal tối đa8, tối đa16 binding tham chiếu cần dùng, không nhét toàn bộ result vào state; giữ full result thật ngoài ledger. Trần này là **guard chống output phình**, không cắt âm thầm yêu cầu nhiều ý: vượt trần ghi `plan_capacity` và đánh dấu thử nghiệm thất bại/partial. Nếu P0 cho thấy nhiều gold hợp lệ vượt trần, đổi trước pilot theo số đo. Không chạy adaptive inference bằng nhãn/số thứ tự mẫu.
-
-## 3. Giao thức sinh và training parity
-
-Một generation sinh:
-
-```text
-<plan>{"v":1,"goal":"g1","bind":{"target":{"obs":0,"path":"/items/1/id"}},"pending":["g2"]}</plan>
-<tool_call>{"name":"catalog_tool_name","arguments":{"target_id":{"$ref":"target"}}}</tool_call>
-```
-
-Đây là **giao thức nội bộ đề xuất**, không phải format gửi SDK. `plan_codec` parse và loại `<plan>`, `plan_values` resolve `$ref`; chỉ ToolCall chứa JSON giá trị thật mới qua boundary runtime. Tool metadata chính thức không bị thay bằng tool ảo `planner.plan` hay `calculator`. Tránh để decoder native hiểu object `$ref` là tham số thực.
-
-Trong ablation **advisory**, vẫn bắt buộc parse, resolve ref tồn tại và kiểm schema để tạo được ToolCall thật; không bao giờ “advisory” đối với future ref hoặc dữ liệu bịa. E2 chỉ bật thêm kiểm dependency/predicate/commit so với cấu hình tối thiểu đó. E3 so toàn kiến trúc với call-only mới đo hiệu quả chung của protocol/binding; không tuyên bố E2 tách được riêng lợi ích resolver.
-
-Lần đầu có goal summary; bước sau chỉ delta, không in lại toàn bộ kế hoạch. **Giữ tổng max_new_tokens448** trong pilot: mục tiêu `<plan>` ≤160 token bước0 và ≤96 token bước sau, phần còn lại cho tool call. Đây là budget thiết kế cần tokenize đo, chưa phải throughput. Không đồng thời sinh free-form CoT dài và plan. So với think0 baseline, token overhead và số lần sinh phải báo riêng. Nếu schema/args cần hơn budget, tính là failure có thể quan sát, không cắt JSON rồi cố dispatch.
-
-Tạo prompt experimental `evidence_v1`, không sửa bytes của v3. Training dùng đúng serializer/tokenizer/prompt version inference. Tham số LoRA lấy từ manifest baseline P0, chưa tự chọn rank32/16 giữa tài liệu mâu thuẫn. Loss ban đầu CE trên assistant plan+action hợp lệ, mask user/observation. Tách loss plan/action để kiểm plan chiếm gradient. KD trên student states chỉ thêm sau khi CE slice thắng; không mặc định dùng logits call-only cho protocol mới có token prefix khác.
-
-**Đối chứng quan trọng:** teacher/data giống nhau, một model học plan+call, một model học call-only; cùng tổng updates và số mẫu thật. Nếu chỉ model nhận nhiều dữ liệu hơn thắng, chưa chứng minh kiến trúc có giá trị.
-
-## 4. Provenance, số học và sự mơ hồ
-
-### ID và entity
-
-EvidenceStore lưu ID cùng record/domain/json-pointer, kể cả ID từ history có thật. Resolver xác minh path tồn tại, type đúng và nguồn có trước bước hiện tại. Nguồn user cung cấp trực tiếp được giữ riêng; không bắt mọi ID phải có read nếu schema và ngữ cảnh cho phép user/history cung cấp. `x-ref`/description hỗ trợ xác định domain; khi schema thiếu hoặc mơ hồ, đánh dấu unknown, không tự đoán hardcoded “mọi field program là ID”.
-
-Model vẫn phải chọn record đúng theo nghĩa. Có evidence chỉ chứng minh giá trị tồn tại, **không chứng minh người dùng muốn chọn nó**. Vì vậy evidence-valid rate chỉ là metric phụ. Mẫu nhiều record dùng positive/negative description pairs; không dùng luật N>1⇒ask, không lấy record đầu làm default.
-
-### Phép tính
-
-Allowlist phiên bản đầu: `add`, `subtract`, `min`, `max`, `compare`, `and`, `or`, `not`, datetime+/-duration; Decimal cho tiền, timezone-aware datetime từ `context.current_time`. Mỗi operand là ref/literal có nguồn. Không `eval`, không code do model sinh, không gọi tool để “thử”. Parsing “nửa triệu”, “trước 15phút” phải trả cả span và đơn vị; trường hợp không hỗ trợ trả unknown, không biến thành0.
-
-Một biểu thức đúng số học nhưng lấy sai operand vẫn sai: cần ablation **oracle expression diagnosis**, sau đó đo end-to-end. Không thay lời gọi tool mà người dùng yêu cầu trực tiếp bằng phép tính nội bộ; không tạo giả tool log cho phép tính. Các lựa chọn arg optional/free-text giữ semantics và chỉ thêm field được yêu cầu/required; giữ snaps baseline ở đối chứng và đo interaction riêng trước khi bỏ chúng.
-
-### Hỏi thiếu / lookup / không hành động
-
-Model chọn giữa read, write, ask và finish từ schema + mô tả tình huống. Lookup chỉ khi có khả năng lấy dữ liệu cần thiết từ nguồn được cài và chưa có nguồn hợp lệ. Không dùng “lookup trước mọi ask” như luật cứng. Hỏi đúng tool đích và tên field; ask thành công là kết thúc sample theo contract, không giả lập câu trả lời user.
-
-Goal phụ độc lập đủ thông tin có thể xử lý trước ask nếu ý định/thứ tự cho phép; phải học từ train và kiểm trọn ledger, không tối đa số action. Với hủy lệnh, cảm ơn, app không cài, điều kiện false, không cố gọi tool để tăng coverage.
-
-## 5. Những check nào được chặn cứng
-
-| Check | Hành vi ban đầu | Rủi ro và cách kiểm |
+| Thành phần | A — đối chứng | B — ứng viên duy nhất |
 |---|---|---|
-| JSON/schema/path/type không hợp lệ | Không dispatch, tối đa1 lần sửa có budget | Parse/range failure có counter; thiếu source không được bịa |
-| Ref trỏ future/nonexistent observation | Không dispatch | Đây là vi phạm chứng cứ xác định được |
-| Predicate explicit đã tính false | Không dispatch write phụ thuộc predicate | Predicate phải có nguồn user và operands hợp lệ; parse semantic sai vẫn có thể false-veto |
-| Duplicate write cùng goal đã done | Feedback; hard-block chỉ trường hợp đã chứng minh cùng mục đích | Người dùng có thể yêu cầu2write giống nhau; không chỉ so JSON |
-| “Có vẻ thiếu goal”, ambiguity, diễn giải amount/date | **Advisory** trước khi có validation | Cần dữ liệu và false-veto audit; tránh lặp thất bại grounded guard của đội khác |
-| Finish còn pending | Một lần yêu cầu giải thích/hoàn tất nếu còn budget | Nếu không giải được, trả partial error có lý do, không gọi None rồi báo completed |
+| Weights | OPD7 soup9730, cùng hash | Chính xác cùng weights |
+| ASR | PhoWhisper-large7244; beam cuối5/history1 | Như A |
+| Prompt/template/output | v3, think bước0 budget64; XML tool-call hiện có | Như A, không có `<plan>` |
+| Decode | bf16, greedy, max_new_tokens448, retries1 | Như A |
+| Snaps/rails/cache/budget | Config public9731 đã kiểm, timeout hiện hành | Như A |
+| Nhiều tool call trong một generation | Queue tuần tự khi điều kiện hiện hành cho phép | Trả call đầu; bỏ các call chưa thực thi, sinh lại sau observation |
+| Train/KD | Không chạy lại | Không chạy lại |
 
-Không nới guard nhiều lần vô hạn. Trong pilot ghi cả accepted, proposed-but-blocked và reason; chỉ actual calls của SDK vào submission. Đo các case gold-valid bị block trên **train prefixes**, và kiểm false-veto thật trong closed-loop eval; train prefix pass không đủ kết luận an toàn.
+Đọc code main27aa9b5: [planner.py](https://github.com/DungNguyen2203/lifemate/blob/27aa9b5/src/lifemate/planner.py#L58) dùng queue khi call trước `executed=true`, `ok=true`, `done` không false và key khớp sample/số observation/tên tool. Nó chưa kiểm call sau có phụ thuộc giá trị observation mới hay không. **Đây là cơ chế có khả năng gây lỗi, chưa phải bằng chứng queue đang làm giảm điểm.**
 
-## 6. Vòng lặp (pseudocode, không phải lệnh có sẵn)
+`output_contract.queue` trong config public là **chuỗi mô tả**, không phải công tắc thực thi. Không thể sửa chuỗi đó rồi tuyên bố đã tắt queue. Cần cờ riêng dự kiến `planner_queue_enabled: bool = true`, đi qua `planner_options` tới constructor; xác nhận caller bằng source khi triển khai. Không bật mặc định OFF.
+
+## 2. Ngữ nghĩa bắt buộc của queue OFF
+
+1. Giữ toàn bộ decode và `_checked` của cả generation **trước** khi chọn call đầu, như A. Nếu tail chứa tool không hợp lệ, retry vẫn xảy ra như hiện tại. Chỉ kiểm call đầu sẽ trộn thêm một thay đổi vào thí nghiệm.
+2. Nếu generation hợp lệ có N call: trả call0, xóa N−1 call còn lại khỏi queue thực thi. Những call bị bỏ chưa chạy, không được xuất hiện trong history/observations/SDK log.
+3. Lần `next_call` sau dựng messages từ request và observation thật mới nhất rồi generate. Không thêm kế hoạch giả, không replay history, không reset/clone ToolEnv.
+4. Không có call vẫn là finish theo decoder hiện tại; ask thành công vẫn kết thúc mẫu qua agent loop. Không thêm guard về ý định hay goal coverage.
+5. Retry, lưu rationale bước0, sample-boundary cache reset, read-cache và handling `done:false` giữ nguyên. Không dịch chuyển deadline hay bỏ soft reserve để làm B có vẻ nhanh.
+6. Rollback chọn flag ON **từ đầu run**, không đổi chính sách sau một write hay theo sample ID.
+
+Pseudocode chỉ diễn tả delta, không là implementation có sẵn:
 
 ```python
-# Model/planner bên worker; agent và SDK vẫn ở parent.
-# begin_sample được gọi một lần; không reset SDK khi lỗi.
-def next_call(request, tools, observations):
-    assert_same_sample_or_start_fresh_planner_state(request.sample_id)
-    store.ingest_permitted_request(request)             # no labels
-    journal.ingest_new_actual_observations(observations)
-    store.update_from_observations(observations)        # done/ok/executed riêng
-    state.reconcile(journal)                           # model không tự xác nhận write
-
-    if deadline_cannot_fit_next_generation():
-        raise PlannerBudgetError("pending", state.pending_ids())
-
-    for attempt in range(2):                           # 1 generation + tối đa1 repair
-        output = model.generate(
-            serialize(request, tools, observations, state, store, feedback),
-            max_new_tokens=448)
-        patch, proposal = decode_envelope(output)
-        validate_patch_sources_and_capacity(patch)
-        state.apply_proposal(patch)
-
-        if proposal.is_finish:
-            if justified_finish(state, journal, proposal.reason):
-                return None
-            feedback = "pending goals require a supported disposition"
-        else:
-            call = resolve_refs_and_allowlisted_exprs(proposal, store)
-            verdict = check_schema_provenance_dependencies(call, state, tools)
-            if verdict.dispatch:
-                record_proposal(call, state.goal_id)   # no fake observation
-                return call                          # exactly one call
-            feedback = verdict.reason
-        if attempt == 1 or not enough_time_for_repair():
-            raise PlannerDecisionError(feedback)       # parent retains SDK log/hash
-
-# Existing parent loop: validate -> env.call -> Observation -> next_call.
-# SDK calls are sequential; successful ask stops; timeout leaves genuine partial.
+calls = checked_decode_with_existing_retry(raw_generation)
+if not calls:
+    return None
+if planner_queue_enabled:                  # default true, current behavior
+    self._queue = calls
+    return self._emit(request, observations)
+self._queue = []                            # discard unexecuted tail
+return calls[0]                             # next invocation generates again
 ```
 
-Không còn queue mù qua bước có dependency: phiên bản đầu trả một call/generation. Nếu chi phí tail quá cao, fallback về baseline cho **toàn run sau khi đánh giá**, không tự chuyển checkpoint giữa sample đã có write. Tối ưu batch các read độc lập chỉ là thí nghiệm về sau, không thuộc critical path.
+Actual implementation phải giữ các cập nhật rationale/key/counters quanh đoạn này. Không copy pseudocode bỏ qua logic hiện hữu.
 
-**Budget bridge cần triển khai, chưa có sẵn:** `ModelWorker.call` hiện biết deadline ở parent, nhưng `_serve` chưa truyền remaining time vào planner. P2.2 thêm metadata private cho RPC, từ đó cài callback budget trước `next_call`; trừ cả thời gian transport/generation trong worker. Không sửa `Request.context` hoặc `contracts.py`, không tính lại30s từ lúc planner bắt đầu vì ASR đã dùng một phần thời gian. Parent hard timeout vẫn là nguồn quyết định cuối cùng. Các hàm budget trong pseudocode chỉ tồn tại sau task này; trước đó chỉ có parent timeout/soft reserve hiện hữu.
+## 3. Quan sát đủ để phân biệt lợi ích và chi phí
 
-## 7. Ví dụ giả lập nhiều bước
+Recorder hiện ghi decisions/timing nhưng không đủ raw multi-call chunks để kết luận mọi call đến từ queue. Trace cũ thiếu trường phải ghi **unknown**, không suy queue-hit từ “llm_time rất nhỏ”.
 
-Đây là **fixture minh họa**, tên tool/schema/result do tài liệu đặt, không tuyên bố là catalog BTC hay dữ liệu thật.
+Chỉ thêm metadata chẩn đoán: generation index, số call decode, call được emit từ generation hay queue, số tail bị bỏ, observation count, số generation/retry trên mẫu. Nếu token counters backend có sẵn thì dùng; thiếu thì ghi unavailable, không gọi model thêm để đếm. Metadata không sửa model input hay SDK log. Nếu cần qua worker RPC, dùng side-channel nội bộ nhỏ, không đổi `Request`/`Observation` contract.
 
-User: “Tìm cuốn *Dế Mèn* ở thư viện. Nếu còn bản mượn thì giữ cho tôi và nhắc 15 phút trước giờ thư viện đóng cửa hôm nay. Nếu hết thì thôi, đừng giữ và đừng nhắc.” Context có ngày/timezone. Tool giả lập: `library.search(title)`, `library.reserve(book_id)`, `library.hours(date)`, `reminder.create(time,text)`.
+Các assertions bắt buộc:
 
-| Bước | Evidence có sẵn | Quyết định | Ledger sau kết quả |
-|---|---|---|---|
-| 0 | User span tên sách + điều kiện còn bản | Goal g1 search; g2 reserve phụ thuộc available>0; g3 reminder phụ thuộc g2 thành công và hours | Chưa mark goal nào hoàn tất |
-| 1 | Search trả book `b7`, available2 | Bind id từ `/items/0/id`; predicate2>0 true; gọi reserve(b7) | Search satisfied; reserve pending đến khi result về |
-| 2 | Reserve trả ok:true,done:true | Mark g2 satisfied; gọi hours(today) vì giờ đóng chưa có nguồn | Chưa đoán giờ18:00 |
-| 3 | Hours trả closes_at17:30+07 | Tính17:30−15min=17:15, lưu refs nguồn; gọi reminder17:15 | Sau resultdone:true mới mark g3 |
-| 4 | Journal đủ goal | finish | SDK chỉ ghi4 call thực (search,reserve,hours,reminder) |
+- Metadata ON/OFF không làm đổi decisions/log/hash của A trong fixture tất định.
+- B nhìn observation mới ở lần generate thứ2; tail cũ không bị execute.
+- A vẫn reuse queue khi đúng điều kiện; cache-hit/reject/`done:false`/đổi sample vẫn invalidation đúng.
+- Cả generation có tail không hợp lệ vẫn qua retry như A.
+- Dừng vì deadline/step-limit giữ partial log/hash thật; counters không biến partial thành completed.
 
-Fixture đối xứng bắt buộc: available0 ⇒ dừng sau search;2 record đều phù hợp ⇒ hỏi đúng field nếu không phân biệt; reserve `done:false` ⇒ không tự nhắc rằng đã giữ; giờ đóng đã có history hợp lệ ⇒ không read lại chỉ để “cho chắc”; user sửa “thôi đừng nhắc” ⇒ cập nhật goal bằng span mới. Cùng một fixture run không thử nhánh còn lại bằng reset môi trường.
+## 4. Biên file và tích hợp dự kiến
 
-## 8. Module và biên thay đổi
+| Lát | File hiện có / file dự kiến | Trách nhiệm |
+|---|---|---|
+| Cờ và hành vi | `src/lifemate/planner.py`, `src/lifemate/models.py`, `tests/test_planner.py`, `tests/test_cli_infer.py` | Flag default ON, truyền option, unit tests bằng fake LLM |
+| Metadata | `src/lifemate/planner.py`, `src/lifemate/worker.py`, `src/lifemate/inference.py`, tests tương ứng | Tối đa5 file/task; chia nhỏ nếu caller thực tế rộng hơn |
+| Config thử nghiệm | `configs/experiments/opd7_queue_off.json` dự kiến | Sinh từ exact baseline, diff chỉ flag; giữ repo/hash đúng artifact |
+| Audit/compare | `training/audit_post_opd.py`, `training/compare_queue.py` dự kiến | CPU local; không phải CLI đã có ở main |
+| Eval hiện hữu | `training/compare_runs.py`, runner e2e hiện hành | Dùng lại, không sửa thước đo để vượt gate |
 
-| File dự kiến | Vai trò / có mới không |
-|---|---|
-| `src/lifemate/evidence.py` | Mới: evidence refs, paths, typed store từ allowed input |
-| `src/lifemate/plan_values.py` | Mới: resolver, phép tính giới hạn; không SDK access |
-| `src/lifemate/plan_codec.py` | Mới: parse envelope/patch, giới hạn kích thước |
-| `src/lifemate/evidence_planner.py` | Mới: triển khai Planner, state transition, một call/bước |
-| `src/lifemate/context_builder.py` | Thêm version experimental; giữ v3 nguyên |
-| Module factory đang tạo OfflinePlanner | Thêm feature flag mặc địnhoff; xác định caller bằng rg trước sửa |
-| `src/lifemate/worker.py` | Metadata remaining-budget private, giữ parent hard deadline; tests fake clock và worker restart |
-| `training/plan_records.py` | Mới: prefix-only annotation builder và lọc provenance |
-| `training/train_planner.py`, `training/opd_records.py` | Tái sử dụng sau parity audit; không sửa semantics KD âm thầm |
-| `training/audit_plan.py`, `training/compare_plan.py` | Mới: CPU diagnosis/ablation aggregates, tách khỏi evaluator |
-| `tests/test_evidence*.py`, `tests/test_plan*.py` | TDD từng lát, false-veto/partial/no replay/no reset |
-| `configs/experiments/evidence_v1.json` | Mới: experiment-only, không đổi config chọn chính |
+Các tên mới là đề xuất; task phải kiểm inventory trước khi tạo để tránh ghi đè công việc khác. Không sửa config container mặc định cho tới khi có quyết định chọn ứng viên.
 
-`contracts.py`, `evaluation.py`, SDK adapter, submission format giữ nguyên trong scope thiết kế này. Nếu integration buộc đổi một trong các hợp đồng đó, mở rộng decision/issue trước. Từng task trong [05](05-phases.md) chỉ chạm2–5 file; không giao cả bảng này cho một task lớn.
+## 5. Vì sao không giữ hard semantic veto
+
+“Predicate đã tính false” có thể đúng về số học nhưng predicate/operand lại diễn giải sai ý người dùng. Vì vậy không được hard-block write chỉ vì plan tự sinh nói false. Duplicate goal, ambiguity, thiếu mục tiêu cũng là các phán đoán semantic có thể sai.
+
+Đợt final không thêm những check này. Nghiên cứu sau chỉ cho chúng ghi chẩn đoán/shadow, chưa tác động dispatch; phải đo cả lỗi sửa được và hành động đúng bị chặn. Schema/SDK checks hiện hữu vẫn giữ. Với protocol có ref trong tương lai, path không tồn tại/type sai là lỗi format cần trả lỗi rõ; không lén chuyển thành “không hành động” rồi tính là guard thành công.
+
+## 6. Evidence Planner sau cuộc thi: hai hướng cần so sánh
+
+### R-A — Plan chỉ ở train, inference vẫn call-only: ưu tiên khảo sát trước
+
+Dùng annotation goal/evidence/predicate làm **target của một tác vụ phụ riêng**; tác vụ call-only OPD giữ nguyên bytes prompt, tokenizer, chuỗi token và loss KD. Không nối rationale vào đầu call-only target rồi gọi đó là giữ prefix. Task marker phụ chỉ xuất hiện trong batch phụ; inference dùng prompt call-only như baseline.
+
+[Distilling step-by-step, §3.2](https://aclanthology.org/2023.findings-acl.507.pdf) nghiên cứu rationale như tác vụ phụ và không yêu cầu rationale ở test time. Đây là căn cứ cho giả thuyết, không xác nhận nó cải thiện tool calling tiếng Việt hay tương thích ngay với trainer LifeMate. Gradient tác vụ phụ vẫn có thể làm hỏng OPD: cần kiểm forgetting bằng đối chứng OPD-only cùng ngân sách và call-only runtime thực.
+
+### R-B — Evidence tường minh ở inference: rủi ro cao hơn
+
+State có goal/dependency, ref tới request/history/observation đã có, journal chỉ ghi actual execution; model đề xuất một call sau mỗi observation. Không có gold/future result/hidden state. Expression resolver dùng phép toán allowlist, không `eval`; model vẫn phải chọn đúng entity và ý định.
+
+Nếu thêm `<plan>`, phải tạo rollout/dump teacher **trên đúng prefix mới**, kiểm đủ token IDs/target masks, rồi train bằng OPD tương thích ngay từ pilot có ý nghĩa. CE-only có thể dùng kiểm codec, **không dùng để kết luận ngang/hơn baseline OPD**. Các trần160/96 token của bản cũ bị bỏ khỏi cấu hình đề xuất: chưa có đo nào biện minh. Chỉ chọn token cap sau timing probe và kiểm đủ JSON/args.
+
+Không viết ngay sáu module evidence/codec/resolver/worker/training mới. Chỉ thiết kế một lát lỗi được audit chứng minh trước; nếu R-A giải được thì không trả chi phí inference của R-B.
+
+## 7. Điều kiện mở lại — cần đồng thời, chưa đủ để tự triển khai
+
+- Audit post-OPD xác định headroom ≥3 điểm **trên một sampling frame được báo rõ**, có evidence trước lỗi, không đếm chồng; thiếu representativeness thì không ngoại suy public.
+- R-B có protocol pilot hợp lệ đo end-to-end tail max≤28s trên cấu hình định chạy, sau đó vẫn cần qualification hardware BTC. Sinh ép160 token chỉ là cost probe, không chứng minh planner hoạt động. R-A không sinh plan lúc inference nhưng vẫn phải đo runtime/độ dài call mới.
+- Có cách bảo toàn OPD từ đầu: R-A giữ prefix tác vụ chính hoặc R-B dump KD mới; chứng minh bằng token/mask hashes, không chỉ số lượng token.
+- Có nhân lực/tài nguyên độc lập, không làm chậm OPD/release; decision mới được duyệt.
+
+**Tới10/11 chưa đủ: đóng nhánh nghiên cứu cho kỳ thi.** Đủ trước10/11 cũng chỉ cho phép review lại, không tự đưa hướng3 vào final. [04](04-evaluation.md) quy định đối chứng; [05](05-phases.md) không cấp GPU cho R-A/R-B trong đợt này.

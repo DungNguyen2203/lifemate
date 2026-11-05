@@ -1,112 +1,104 @@
-# 04 — Kiểm chứng giả thuyết và chọn ứng viên
+# 04 — Đánh giá sau OPD, thời gian trước chất lượng
 
-Mọi ngưỡng trong tài liệu này là **gate đầu tư nghiên cứu đề xuất**, cần decision khi áp dụng; không tự thay luật chọn bản nộp trong STATE. Không có điểm mới được tạo ở phiên lập kế hoạch.
+Bản này thay toàn bộ gate G0/G1/G2 cũ. **Không còn “Δ453≥+2 ⇒ full-data Evidence Planner”.** Phân biệt ba câu hỏi: lỗi nào còn tồn tại sau OPD; queue OFF có đáng làm một candidate; candidate đóng băng có đủ bằng chứng thay bản chính không. Trả lời câu trước không tự trả lời câu sau.
 
-## 1. Lineage trước metric
+## 1. Manifest đủ dùng, không thành phase riêng
 
-**OPD7 public train full1545 không còn clean dev trong1545.** Đo lại nó trên 453/291 chỉ là chẩn đoán in-sample, không chứng minh tổng quát hóa. Không fine-tune planner mới từ full1545 OPD7 rồi gọi453 là held-out. Cả teacher, ASR, augmentation và KD dump đều phải có manifest train IDs.
+Bổ sung vào [#249](https://github.com/DungNguyen2203/lifemate/issues/249) khi bắt đầu audit, tham chiếu [01](01-audit-baseline.md) và [08](08-feedback.md):
 
-| Tập | Vai trò được phép | Cách báo |
+- Code SHA, weights/soup constituents + hash, base revision, tokenizer/config hash; r16/alpha32; ASR7244 và mask dữ liệu ASR đã thấy nếu tính generalization.
+- Config đúng public9731: v3/greedy/448/retry1/think0=64/snaps bốn loại; các flags/cache/steps/budget khác lấy từ artifact, không defaults.
+- Submission OPD7 SHA đầy đủ đã được operator báo; 634 dòng,627ok/7step-limit,max28,6s. Phân biệt operator đã kiểm với người audit đã tính lại; không coi634 dòng là634 mẫu hoàn tất.
+- Trace nguồn của từng episode: rollout checkpoint, round, base sample ID, original/synthetic app, prompt/config, teacher provenance. Dump10287 gồm4555episode,2139 trên biến thể theo feedback; không đồng nhất4555 với4555 mẫu độc lập.
+
+Không yêu cầu retrain clean-fold hay rebuild manifest mọi job từ đầu để bắt đầu CPU audit. Thiếu trường nào cản kết luận nào thì ghi đúng trường đó; thiếu exact weights/config thì chưa chạy A/B.
+
+## 2. CPU audit trên trace sau OPD
+
+### 2.1 Sampling frame và chống chọn mẫu thuận lợi
+
+1. Inventory trace OPD7 và OPD2 đã có, không đọc `*_environment/`. OPD2 rollout dùng OPD7 trên1220 record teacher-solved +1086 biến thể theo STATE: đây là tập có chọn lọc. OPD2 checkpoint đang train chưa có trace đánh giá thì không gọi dữ liệu rollout là “kết quả student vòng2”.
+2. Tách **original-train** và synthetic; collapse nhiều episode về base ID trước khi lấy mẫu. Công bố số unique IDs có trace đầy đủ, thiếu trace, teacher-solved/unsolved và có/không raw queue metadata.
+3. Khóa một mẫu tối đa120 base IDs lấy ngẫu nhiên từ original-train có trace, seed20261105, **trước khi xem loại lỗi/score**. Lưu IDs/hash/sampling procedure cục bộ. Nếu frame <120 thì dùng toàn bộ và báo n.
+4. Thêm tối đa40 ca mục tiêu để tìm cơ chế (điều kiện, nhiều kết quả, write thừa, tính toán); báo riêng, không trộn chúng vào mean/headroom ngẫu nhiên. Biến thể cùng base ID không tạo “n” độc lập.
+5. Model full1545 đã thấy train: mọi score ở đây là **diagnostic trên train**, không clean holdout. Ngay cả bootstrap đẹp cũng không thành bằng chứng generalization/public.
+
+### 2.2 Bảng annotation mỗi mẫu
+
+| Nhóm trường | Bắt buộc |
+|---|---|
+| Provenance | base ID, trace/run/checkpoint/config hash, original/synthetic, sampling stratum |
+| Kết quả | proxy score đã có, actual SDK calls/hash, completed/step-limit/timeout/rejected riêng |
+| Lỗi đầu tiên | step, loại lỗi chính; downstream errors phụ, không tính loss nhiều lần |
+| Evidence tại prefix | user/history/observation index + JSON path/span; chỉ nguồn đã có trước quyết định |
+| Có thể sửa không | supported / unsupported / uncertain, lý do và dữ kiện thiếu |
+| Queue | confirmed hit / confirmed no-hit / unknown; chỉ kết luận hit nếu trace có nguồn đáng tin |
+| Counterfactual giới hạn | call/branch đúng có thể xác định từ prefix hay phải đọc thêm; không execute nhánh thử trong cùng env |
+
+Gold train chỉ để chấm và annotation ngoại tuyến sau khi predictions đã đóng băng. Không đưa gold/ref hash/expected call vào inference hay teacher input dưới nhãn “evidence”. Một sample nhiều lỗi chỉ có **một loss budget**. Nếu ASR làm mất thông tin cần thiết, không tính lỗi đó là evidence-planner sửa được mà không có nguồn khác.
+
+### 2.3 Headroom, không bịa gain
+
+Với N mẫu ngẫu nhiên có score (s_i), loss (l_i=1-s_i). Đặt (r_i=1) khi reviewer chỉ ra đầy đủ evidence trước lỗi và một sửa đổi khả thi, nếu không (r_i=0). Báo:
+
+`H_supported = 100 × sum(l_i × r_i) / N`
+
+Đây là **trần loss có cơ sở để nghiên cứu trên frame đó**, không gain đã đạt. Báo thêm loss uncertain riêng; ca thiếu score không âm thầm gán0 hay bỏ khỏi denominator: ghi số missing và khoảng nhạy cảm từ best/worst-case. Reviewer thứ hai kiểm tối thiểu20 ca bằng evidence, ghi disagreements trước khi chốt r_i. Không tự tạo subagent để thay review người vận hành.
+
+Nếu H_supported<3 hoặc phần lớn lỗi cần thông tin chưa có: không mở evidence architecture. Nếu ≥3 nhưng frame biased: đủ để ưu tiên nghiên cứu, chưa chứng minh ≥3 public. Trước pilot rộng phải có frame bao phủ phù hợp hơn. Báo queue-attributable loss riêng, tránh lấy mọi lỗi điều kiện làm lỗi queue.
+
+## 3. Một phép thử queue OFF được đăng ký trước
+
+### 3.1 Khóa điều kiện
+
+A=queue ON, B=OFF, cùng OPD7/config/ASR/code ngoài flag. Chỉ thử **một** B; không quét token cap/snaps/prompt cùng lúc. Code default ON phải pass focused tests và full suite khi triển khai. Hash config/diff/source được lưu trước khi chạy.
+
+Mỗi arm/sample/run có ToolEnv riêng đúng SDK. Không reset/clone để lựa call tốt; không nhặt prediction tốt hơn giữa A và B để làm submission. Độc lập giữa run không cho phép replay history actions hay đọc state trực tiếp.
+
+### 3.2 Timing-first trong một allocation có điều kiện
+
+- Khóa32 stress IDs từ train bằng đặc tính đã biết trước B: audio/history dài, nhiều tool schema, baseline nhiều bước và ca có queue xác nhận. Không chọn theo lỗi B. Nêu overlap với120 ngẫu nhiên; stress không dùng làm ước lượng mean chất lượng.
+- Chạy A và B cùng allocation/profile/backend, warm-up theo contract; cân bằng thứ tự A/B giữa ID nếu runner cho phép an toàn. Nếu chỉ chạy theo block, ghi rõ thứ tự và nhiễu thời gian; không so B mới với max28,6 lịch sử khác tải.
+- Đo end-to-end từ phần input mà harness tính, gồm ASR/tool/transport; ghi p50/p95/p99/max, timeout, step-limit, generation/retry count. Token time riêng chỉ để giải thích.
+- **Dừng B** nếu xuất hiện timeout mới, lỗi schema/SDK/contract mới, hoặc mẫu vượt30s. Nếu A cũng vượt thì allocation chưa đủ chứng minh tính khả dụng: sửa/kiểm lại điều kiện bằng quyền riêng, không tăng deadline.
+- Guard thăm dò: max B<30s và p95 B không cao hơn p95 A quá0,5s. Đây là ngưỡng bảo thủ để bỏ ứng viên rủi ro, không kiểm định thống kê/A30 qualification. n=32 không đủ ước lượng p99 chắc chắn; max và toàn bộ tail rows phải được xem.
+- Chưa qua stress thì không chạy phần chất lượng lớn hơn. Không thêm train để cứu ứng viên queue.
+
+### 3.3 Paired diagnostic nếu còn ngân sách
+
+Sau stress mới chạy A/B trên cùng tối đa120 original-train IDs đã khóa. Dùng lại kết quả stress cho IDs trùng **chỉ nếu điều kiện/run manifest đúng và cả hai arm đầy đủ**, không chọn kết quả tốt nhất từ nhiều lần. Prediction freeze trước scoring; dùng evaluator hiện hành.
+
+Báo mean Δ, wins/losses/ties, CI90/bootstrap và P(Δ>0) bằng `training/compare_runs.py`. Nếu có nhiều variants/base, aggregate ở base ID rồi bootstrap theo base. Báo sửa/hỏng theo loại lỗi, nhất là empty/ask/condition-false, và loss phát sinh do generation/tail tăng.
+
+**Đủ để cân nhắc candidate**, chưa đổi bản chính, khi đồng thời:
+
+1. Không phát sinh vi phạm contract/timeout; stress và diagnostic qua guard timing; report đủ các lỗi B làm hỏng.
+2. Δ>0 và P(Δ>0)≥0,8 trên mẫu ngẫu nhiên diagnostic; cơ chế queue có ít nhất một ca sửa được xác minh. CI bao0 hoặc gain tập trung vài mẫu: ghi yếu/inconclusive, không quảng cáo thắng.
+3. Có thể hoàn tất đánh giá/release đúng lịch mà không chiếm chỗ OPD; owner duyệt candidate freeze.
+
+Ngưỡng này là **đề xuất sàng lọc nghiên cứu**, không thay STATE §4 và không dự báo public. Nếu Δ≤0, guard fail hoặc hết2 slice-giờ: default ON, đóng thí nghiệm với kết quả âm/thiếu bằng chứng. Không tăng ngân sách để săn significance.
+
+### 3.4 453 và public dùng thế nào
+
+453 chỉ là regression screen tùy chọn nếu **còn trong tổng2 slice-giờ**, không là phase bổ sung bắt buộc. Với OPD7 full1545,453 đã nằm trong dữ liệu train; không gọi holdout. Không tái train801 chỉ để dựng gate cũ trong lịch final.
+
+Chỉ sau khi candidate đã freeze trên train mới cân nhắc một lần xác nhận aggregate public theo quyền/quota/STATE hiện hành. Không xem nhãn public, không phân tích per-case để sửa rules, không biến public thành vòng tối ưu flag/prompt. Nếu chưa được phép nộp, chuẩn bị artifact và để owner thực hiện; thiếu điểm xác nhận thì chưa promote. Public tăng vẫn không chứng minh private; công bố giới hạn.
+
+## 4. OPD vòng2/3 vẫn là đường chính
+
+| So sánh | Mục đích | Quy tắc |
 |---|---|---|
-| Fold train 801, app_holdout10 | Annotation, pilot, train planner/teacher của đối chứng | Không báo train score là validation |
-| Rest453, SHA prefix61874492 | Gate chính **sàng lọc**, model train 801 | Đã được nghiên cứu nhiều lần; không gọi pristine test |
-| App-heldout291, SHA prefix03ac855e | App lạ, kiểm regression | Không gộp với persona dev 291 khi chưa de-duplicate |
-| Persona dev 291, SHA prefixe0c40d1b | Giọng/persona theo manifest ASR | 150ID có trong foldtrain801; chỉ141 ngoài foldtrain dùng kiểm planner-generalization |
-| Giao66 | Cả planner và ASR6462 chưa học ở thí nghiệm cũ | **Tính lại giao cho từng checkpoint**, không tái dùng nhãn clean66 cho mọi model |
-| Full1545 | Train bản final sau recipe freeze | Từ thời điểm này không chọn recipe bằng train/dev ấy |
-| Public634 | Inference + xác nhận ứng viên đã freeze theo quyền đang có | Không nhãn hóa, không phân tích lỗi bằng state ẩn, không train/tune sample-level |
+| R2/R3 2-seed vs R1 OPD2-seed64,43 | Có đáng mở rộng recipe | Cùng2 seed/ASR/config; lấy kết quả đã có ở #249, không so2seed mới chỉ với7seed rồi kết luận recipe thua |
+| 7-seed recipe thắng vs incumbent66,33 | Chọn bản chính | Chỉ nhận theo quyết định public hiện hành; aggregate xác nhận, không sửa theo từng public sample |
+| Queue OFF trên OPD7 | Tách effect inference | Giữ weights cố định; không gộp với R2/R3 ngay |
+| Queue OFF trên recipe mới | Interaction | Chỉ nếu OFF đã đủ bằng chứng và còn ngân sách/lịch; cần paired check lại, không giả gain cộng dồn |
 
-Giữ split hiện có để không tiêu tốn thêm vòng thiết kế. Không đề xuất split mới trong critical path. P0 ghi mức đã tiếp xúc gold của từng tập; đây là hạn chế thực nghiệm không thể “rửa sạch” bằng đổi tên folder. Nếu muốn holdout mới/cross-fit lớn, cần decision riêng và thời gian đủ.
+Không hiểu `kd_weight:0.0` trong log header là “OPD không dùng KD”: code `train_planner.py` ép weight1 khi `opd_records` và teacher có mặt. `chain_fingerprint` hiện chỉ tổng số chain/token/target; bằng nhau **không chứng minh** prefix giống byte/token. Những giới hạn này phải được lưu trong provenance, không sửa trainer trong task docs.
 
-`check_eval_ids.py` hiện kiểm train logs/soup membership nhưng không bao hết teacher/synthetic ancestry. Task P0.1 phải bổ sung **manifest kiểm bằng báo cáo**, P2 builder từ chối teacher/full-data dump có liên hệ tới dev target. Một model teacher học heldout rồi annotate train cũng làm yếu chứng cứ generalization; dùng teacher train 801 cho thí nghiệm khoa học, full teacher chỉ dùng giai đoạn final sau freeze và ghi khác biệt.
+## 5. Khi nghiên cứu hướng3 về sau
 
-## 2. Baseline đối chứng
+Pilot chất lượng đầu tiên phải gồm OPD-only và ứng viên giữ OPD; cùng base/ASR/data/seed budget, báo riêng tổng tokens/updates và compute. Nếu thêm tác vụ phụ thì có control dùng compute thêm cho OPD-only để tách effect tài nguyên. CE-only dùng kiểm codec, không là đối chứng deploy.
 
-- **B-public:** exact OPD7/9731, chỉ bảo đảm artifact/release và chẩn đoán; không là baseline clean dev.
-- **B-fold:** Qwen3.5 cùng base, recipe B+OPD đã khóa, **chỉ801** trong toàn lineage, teacher chỉ801, cùng ASR và serializer. Tái dùng artifact hợp lệ nếu #249 có đủ chứng cứ; thiếu thì phải train, không gắn nhãn clean cho artifact không rõ.
-- **C-fold:** giống B-fold ở data, updates, seed, ASR, budget; khác duy nhất intervention cần đo. Hai seed cố định20261105/20261106 cho xác nhận; nếu tái dùng seed cũ thì ghi cặp và dùng đúng seed đó cho C.
-- **B-data:** call-only được train trên cùng examples/teacher như C có plan. Đây là đối chứng để phân biệt lợi ích dữ liệu với architecture.
+Giữ phân chia lineage cho app/audio chưa thấy trong nghiên cứu mới; teacher selection, synth descendants và ASR-seen mask phải thuộc train tương ứng. Không gọi kết quả full1545 là clean bằng cách đổi tên split. Chỉ xây lại clean study khi có tài nguyên riêng sau final.
 
-Không dùng B62,38 hoặc teacher75,05 từ lịch sử làm đối chứng trực tiếp khi đổi ASR/recipe/hardware. Báo các con số đó ở cột historical reference thôi.
-
-## 3. Phép thử rẻ nhất có thể bác bỏ hướng chính
-
-### G0 — CPU evidence sufficiency, trước GPU
-
-Đọc trace train 801 đã có, cùng code/checkpoint với nguồn công bố; không chạy SDK và không sửa predictions. Lấy120 mẫu bằng quy tắc hash ID seed 20261105 đã công bố trước xem lỗi; báo thống kê phân bố. Bổ sung tối đa40 failure mục tiêu có điều kiện/đa ý để phát triển, **không trộn** vào ước lượng prevalence. 20 mẫu đúng từ 120 để kiểm tránh phá hành vi tốt.
-
-Đối với từng failure, reviewer ghi: điểm mất; input/observation nào thực sự có trước bước lỗi; source nào có thể bind; có cần nghe lại/oracle/future state hay không; sửa lỗi có cứu cả mẫu hay còn lỗi khác. Gold chỉ để chấm chẩn đoán sau predictions. Artifact chỉ lưu local/Datastore ignored; báo tổng hợp trong issue.
-
-**Go** khi ≥90% annotation mục tiêu có evidence hợp lệ, và optimistic recoverable loss từ 120 ngẫu nhiên ≥3 điểm (tính100×tổng phần mất có thể sửa/120). Đây là **ước lượng trần lạc quan**, không expected gain. Có ≥10case mục tiêu khác nhau và mẫu âm/đúng để kiểm false-veto. **Stop** nếu cần hidden/future evidence, coverage quá ít, hoặc lỗi chính đã được OPD giải hết. Khi ít trace hợp lệ, trạng thái là “thiếu evidence”, không kết luận kiến trúc thua.
-
-### G1 — Lát dọc có model, timebox48h sau bắt đầu P0
-
-Thử60 train diagnostic (tối đa40 failure mục tiêu +20success), mộtenv/mẫu/run. Trước tiên chạy resolver/ledger trên **recorded prefix** không dispatch để xác định false-veto; sau đó pilot CE ngắn (tối đa200 optimizer steps, một seed, normal allocation) rồi **closed-loop** cùng60. So C với B-data cùng số updates/examples; không dùng teacher-forced accuracy thay closed-loop.
-
-**Go** nếu C cứu thêm ≥6/40 failure, phá ≤1/20 success, không có forged evidence/call/hash, plan parse≥99% proposals, false-veto ở audit≤1%, và đủ dự toán context/latency. Đây là gate feasibility trên train, không chứng cứ final gain. Nếu không qua trong48h compute khả dụng hoặc trước hết 07/11, giữ hướng2 cho final; nghiên cứu dài hạn có thể tiếp tục sau thi.
-
-## 4. Ma trận ablation tối thiểu
-
-Thứ tự tuần tự; không chạy mọi tổ hợp. Chỉ mở dòng sau nếu gate trước qua.
-
-| ID | So sánh | Tách điều gì | Tập / seed | Gate |
-|---|---|---|---|---|
-| E0 | B-fold exact reconstruction | Đúng config và lineage | 453+291;2 seed nếu phải retrain | Manifest đầy đủ,0overlap trái phép; số cũ chỉ tham khảo |
-| E1 | B-data vs plan-token model, **checks advisory** | Học plan có ích hơn cùng dữ liệu call-only? | Train pilot60;1 seed | G1 |
-| E2 | Plan model với parse/resolve/schema bắt buộc vs cùng model thêm dependency/predicate/commit checks | Giá trị riêng của các check bổ sung; resolver có ở cả hai arm | 453+291; cùng checkpoint/seed | Δ453>0;0forged sources; không tăng false-veto ngoài gate |
-| E3 | E2 vs call-only B-data | Gain tổng của architecture | 453+291;2pairedseeds | G2 bên dưới |
-| E4 | E3 CE vs CE+OPD evidence prefixes | On-policy giúp state mới không? | Cùng data budget;2 seed chỉ nếu E3qua | Không chọn qua training loss; Δpaired và tail |
-| E5 | E4 vs E4+#320/#325 component đã thắng | Interaction augmentation, tránh cộng gain trùng | 453+291; ít nhất 1pairedseed, xác nhận2 nếu gain nhỏ | Không tụt ở cả tổng và lát khó |
-| E6 | ASR vs gold transcript, cùng planner | Headroom speech còn bao nhiêu | Chỉ eval train-heldout, tách ASR-unseen | Diagnosis, không submission |
-| E7 | ASR candidate thật vs7244 | Có đáng đổi ASR? | Chỉ khi E6 gain≥3 trên mask sạch và ứng viên có provenance | E2E gain, entity-error,tail; nếu không đủ giờ thì bỏ |
-
-“Gold transcript” chỉ là run chẩn đoán có nhãn rõ, không đầu vào hệ dự thi. Không dùng result E6 làm predicted final score. Các oracle intervention/recorded-prefix không chạy nhánh thay thế của SDK. Closed-loop A/B là các run riêng đầy đủ, không lựa chọn đáp án tốt nhất từng mẫu để tạo submission.
-
-### G2 — Xác nhận trước full-data
-
-Ba điều kiện cùng đạt:
-
-1. Trung bình hai seed Δ453≥+2 điểm so matched B-data, **cả hai seed Δ>0**; paired bootstrap mẫu P(Δ>0)≥0,90 cho mỗi cặp; app-heldout291 không tụt quá1đ trung bình. Đây là screening bar, không khoảng tin cậy bao được mọi training randomness.
-2. Lát conditional/multi-intent/ambiguity có xu hướng đúng cơ chế; false-veto≤1% trên mẫu được audit,0future/gold leakage,0fabricated log/hash. Empty/OOS và nhóm originally-correct không có regression lớn bị che bởi macroaverage. Mỗi lát n<20 chỉ báo count, không kết luận thống kê mạnh.
-3. Tất cả model/context/time gates hợp lệ; MIG không tăng tail quá2s so matched baseline; chưa có A30 thì chỉ “research candidate”, không “final qualified”.
-
-Nếu một seed thắng một seed thua, tối đa chạy **seed 3 theo kế hoạch định trước**, không tiếp tục đến khi p đẹp. Nếu meanΔ<2, ưu tiên hướng2 trừ khi sửa được vi phạm runtime quan trọng mà không giảm chất lượng. Nếu p đẹp nhưng lineage sai, **loại kết quả**, không nới tiêu chuẩn.
-
-## 5. Scorecard mỗi run
-
-Lưu `manifest.json`, `eval.json`, `predictions.jsonl`, `journal.jsonl`, `timing.json`, `errors_taxonomy.json`, `lineage.json`, `source_audit.json`, `comparison.json` dưới run directory ignored. Chỉ summary/command/hash đi vào issue/repo.
-
-| Nhóm | Chỉ số bắt buộc |
-|---|---|
-| Chất lượng chính | Mean proxy×100, hash accuracy, exact ask+args, matched-call precision/recall; CI90, wins/losses/ties |
-| Lát khó | App-heldout, persona/ASR-unseen, ≥3goldcalls (eval-only), multi-intent, conditional, ambiguous, empty/OOS, long audio/history |
-| Cơ chế | Evidence path valid, future-ref count, unresolved goal, false-veto, correct→wrong, read thừa/thiếu, wrongwrite |
-| Tốc độ | ASR/prefill/decode/tool riêng; p50/p95/p99/max per-sample; generation count, tokens, step-limit/timeout riêng |
-| Hợp lệ | SDK actual-call equality, rejected-call retention, hash provenance, no environment reads, offline, totalparams/context |
-| Tái lập | SourceSHA, configSHA, modelSHA, tokenizer, dataset/split hash, runseed, GPU/MIG, libraries, jobID |
-
-Nếu `journal` thiếu evidence để phân loại, ghi unknown, không đoán từ gold. Lỗi nhiều nguyên nhân được gắn tags nhưng chỉ một bucket chính để tổng điểm không cộng trùng. Báo overlap ASR/planner bằng paired intervention, không cộng cả WER-loss và args-loss.
-
-## 6. Mốc chất lượng đến90
-
-| Quan sát sau freeze | Kết luận được phép |
-|---|---|
-| Pilot thắng, G2 chưa có | Có khả năng triển khai, chưa chứng minh hơn baseline |
-| G2 thắng, full-data/public chưa xác nhận | Có research candidate; offline không dự báo chắc mức tăng public |
-| Public cao hơn 66,33 với artifact hợp lệ | Theo luật hiện tại, ứng viên public tốt hơn; private vẫn chưa biết |
-| Public khoảng70, residual còn20–30đ ở hard slices | Giữ mục tiêu90 nhưng không tuyên bố có đường đã kiểm chứng |
-| Cả app lạ, giọng mới và tổng chất lượng tiến gần90, residual≤10 ở kiểm chứng độc lập | Có thêm bằng chứng mục tiêu90 khả thi; vẫn không bảo đảm final |
-
-Không đặt các đích “OPD+3, ledger+8, ASR+6, synth+7 =90”. Đo cấu hình kết hợp; khi cùng cứu một sample, lợi ích chỉ tính một lần. Không dựng xác suất đạt90 khi chưa có mô hình dự báo được hiệu chuẩn.
-
-## 7. Lệnh kiểm chứng
-
-Lệnh hiện có (chạy trong môi trường dự án; HPC chỉ trong Slurm allocation, không login node):
-
-```text
-python -X utf8 -m unittest discover -s tests -t .
-python -X utf8 training/check_eval_ids.py --llm-run <fold_run> --ids data/app_holdout10_rest453/split.json --src <checkout>
-python -X utf8 training/compare_runs.py --a <baseline>/eval.json --b <candidate>/eval.json --samples 10000 --seed 20261029
-```
-
-Các lệnh có `<...>` là **template**, phải thay bằng đường đã kiểm. `check_eval_ids` không thay thế audit ASR/teacher/synth ancestry. CLI mới `training/audit_plan.py` và `training/compare_plan.py` phải được triển khai/test ở P0/P3 trước khi có lệnh chạy; không tuyên bố chúng đã tồn tại. Lệnh submit cụ thể được ghi trong issue phase sau live preflight, không đoán endpoint/account/jobID ở tài liệu này.
+Chưa có kiểm chứng nào của phiên chỉnh docs này chứng minh gain queue, evidence hoặc90. [09](09-feedback-response.md) giải thích các kết luận định lượng không nhận nguyên văn từ feedback.
