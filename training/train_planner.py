@@ -582,8 +582,8 @@ def main(argv=None) -> int:
     parser.add_argument("--probe", type=int, help="T4: train one step on each of the N longest chains, log VRAM/time, save nothing")
     parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
     args = parser.parse_args(argv)
-    if bool(args.extra_records) != bool(args.extra_catalog):
-        parser.error("--extra-records and --extra-catalog go together")
+    if args.extra_records and not args.extra_catalog:  # the catalog alone is fine: OPD on app variants (#325)
+        parser.error("--extra-records needs --extra-catalog")
     if args.mode in ("train", "kd-dump") and _thinking(json.loads(args.config.read_text(encoding="utf-8"))) != bool(args.rationales):
         parser.error("--rationales goes with a config whose chat_template_kwargs has enable_thinking (#148)")
     if args.think_max_step is not None:
