@@ -183,3 +183,4 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
   huỷ bản normal theo tên, bản normal xong thì huỷ bản large còn chờ. Thầy 1545: bf16 **9904** / NF4 **9905** → `runs/planner_teacherall1545_train`
   (`teacher_config.txt` ghi config). Dump vòng 2: bf16 **9906** / NF4 **9907** → `runs/{opd,kd}_opd2` → train **9908/9909**
   (`afterok:9907?afterok:9906`) → **9910** → public **9911**. 9884, 9889–9893 đã huỷ.
+- **05/11 14:38:** dump NF4 9907 chết ở kiểm tra CLI (`--extra-catalog` đi một mình; #337 sửa `_load` nhưng sót parser) → PR #346 sửa, chép vào cây 337. Cổng NF4 đã qua (81.76 vs bf16 83.76, 94/100 cùng điểm), opd_records giữ 4555 episode (2139 biến thể). Nộp lại **10287** (`outputs/hpc/scripts/opd2_redump.sh`, cùng tên để 9906 vẫn huỷ được), 9908/9909 → `afterok:10287?afterok:9906`.
