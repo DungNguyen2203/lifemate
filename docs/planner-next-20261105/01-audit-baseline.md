@@ -1,21 +1,21 @@
 # 01 — Baseline, đường đi dữ liệu và chẩn đoán
 
-Nhãn: **[đã ghi nhận]** = số trong repo/issue, chưa tái chạy; **[đọc code]** = hành vi ở commit d436180; **[suy luận]** = phân tích từ bằng chứng; **[chưa đo]** = phải kiểm trong phase. Đường nguồn dưới đây trỏ về snapshot cố định; dữ liệu đo thuộc job lịch sử tương ứng.
+Nhãn: **[đã ghi nhận]** = số trong repo/issue/operator, chưa tái chạy; **[đọc code]** = hành vi ở snapshot được dẫn; **[đã kiểm artifact]** = đọc đúng config/log, không đồng nghĩa tái lập score; **[chưa đo]** = chưa có kết quả. Bản sửa05/11 tối kiểm lại main27aa9b5 và server read-only; source anchors flow lịch sử vẫn pin d436180.
 
 ## 1. Baseline dùng làm mốc
 
 | Thành phần | Cấu hình / bằng chứng | Phần chưa xác minh |
 |---|---|---|
 | Public được chọn | **66,33**, OPD 7-seed; train 9334/9335/9725–9729 → soup9730 → public 9731; `runs/wise_9730/merged` | Portal có JS, chưa tự xác nhận bảng điểm bằng tài khoản |
-| Submission | `outputs/public/submission_v5_t4_opd7.jsonl`; SHA ghi trong issue bắt đầu `2d56c576`; 627 ok + 7 step-limit; max28,6s MIG small | Chưa có bản đầy đủ local để tính SHA256, kiểm đủ 634 ID hoặc histogram latency |
+| Submission | Operator đã kiểm `outputs/public/submission_v5_t4_opd7.jsonl`: SHA256 `2d56c576a30e987405d795b4720ee1fe5758f8561be823a31f8f668a23386498`,634 dòng,627ok +7step-limit,max28,6s | Người sửa plan chưa tự tính lại toàn SHA/unique-ID/histogram từ file; không phủ nhận artifact operator đã cung cấp |
 | ASR | PhoWhisper-large, job 7244, 6 epoch SpecAug + speed perturb; cuối beam5, history beam1 | Manifest audio train thực tế của đúng checkpoint cần đối chiếu |
-| LLM | Qwen3.5-4B text-only; merge soup thành một model bf16; greedy; promptv3, think bước0 budget64; max_new_tokens448 | Cần trích config **đúng public 9731**, không dùng defaults file cũ |
-| Augmentation nền | noisy0.7, rename0.3, shuffle tool, dropapp0.3, recovery0.15; OPD trên trạng thái student | Phải khóa lại flags, KD inputs, seeds và adapter config thực tế |
-| Value snaps | date/minutes/free_text/email theo cấu hình main đã chọn | Cần bật/tắt đúng artifact9731 trong đối chứng |
+| LLM | **Đã đọc config public9731**: soup9730, Qwen3.5-4B bf16,greedy,context16384,v3,think bước0 budget64,max_new_tokens448,retries1,prefix cache off | `weights_note` còn nhắc8005: dùng repo/weights thật, không dùng mô tả note làm lineage |
+| Adapter/augmentation | **Đã đọc adapter config9334/9729 và B8320: r16,alpha32**. Recipe nền noisy0.7,rename0.3,shuffle,dropapp0.3,recovery0.15; OPD trên trạng thái student | Không đọc2 adapter rồi tuyên bố đã hash đủ7 constituent; đối chiếu manifest toàn soup khi release |
+| Value snaps | date/minutes/free_text/email; config9731 và script operator trong08 thống nhất | A/B giữ nguyên cả bốn, không trộn ablation snaps với queue |
 | Tham số | Audit7774: LLM4.205.751.296 + ASR1.609.692.160 = **5.815.443.456** | Audit lại artifact cuối; không suy từ tên “4B” |
 | Dữ liệu | Kit v3.2.0, 1545 train, 634public; inference audio/context/history/catalog | Public không có nhãn; không suy nhãn từ môi trường |
 
-Nguồn: [STATE](../STATE.md), [#249](https://github.com/DungNguyen2203/lifemate/issues/249), [PR344](https://github.com/DungNguyen2203/lifemate/pull/344). Model gốc pin Qwen `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, PhoWhisper `b9136a44b5f2ca664bd0b8f74baecf1715f6eeeb` theo config tracked; revision model gốc không thay thế hash weights fine-tune.
+Nguồn: [STATE](../STATE.md), [#249](https://github.com/DungNguyen2203/lifemate/issues/249), [PR344](https://github.com/DungNguyen2203/lifemate/pull/344), [08-feedback](08-feedback.md), [PR351 sửa rank](https://github.com/DungNguyen2203/lifemate/pull/351). Model gốc pin Qwen `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, PhoWhisper `b9136a44b5f2ca664bd0b8f74baecf1715f6eeeb`; revision gốc không thay hash fine-tune. Phần manifest còn thiếu bổ sung vào#249, không dựng phase blocking riêng.
 
 ## 2. Flow thực tế và điểm can thiệp
 
@@ -84,21 +84,21 @@ Nguồn ASR/oracle: [#235](https://github.com/DungNguyen2203/lifemate/issues/235
 | Mâu thuẫn | Cách xử lý |
 |---|---|
 | STATE header05/11 chọn66,33 nhưng §2/§3 còn các “cao nhất” cũ | Header + quyết định theo ngày + #249/PR344 là mốc nghiên cứu; P0 lấy artifact thực. Không sửa STATE bằng suy đoán |
-| STATE “giữ rank32”, handoff có rank16 và code train default16 | **Chưa kết luận rank thật của OPD7.** Đọc adapter_config/log9334/9335; không lấy default code làm bằng chứng |
+| STATE cũ “giữ rank32” | **Đã giải quyết**: r16/alpha32; adapter configs kiểm trực tiếp, STATE sửa ởPR351. Không nhầm alpha với rank |
 | Config container còn weights_note8005 / image soup5 | Không coi config tracked là exact public 9731; cuối cùng phải sinh manifest từ artifact chọn |
-| Gate453 từng dự báo public nhưng sau đó không dự báo đáng tin chênh nhỏ | Quyết định03–04/11 dùng offline loại tụt lớn, public xác nhận; gate nghiên cứu mới chỉ cấp quyền tiếp tục đầu tư, không tự thay luật chọn bản nộp |
+| Gate453 từng dự báo public nhưng sau đó đảo chiều | Bỏ gate +2 để mở full-data architecture; OPD7 đã train1545 nên453 chỉ diagnostic/regression, không clean holdout. Theo04 và quyết định STATE mới nhất |
 | Fold dev 291 và persona dev 291 cùng tên “291” | Ghi split SHA, tập ID, ASR mask; hai tập khác nhau |
 | Kế hoạch v4/v5 cũ có lịch Docker sớm | Theo chỉ thị mới nhất: **chỉ build Docker ngày16/11**; chuẩn bị source/manifest trước |
-| Dataset path AGENTS quan sát E: | Phiên này E: root cũ không tồn tại; root local có thật `D:\GitHub\lifemate\train+public_test`; chỉ xem README/VERSION và top-level, không vào `*_environment/` |
+| Dataset root khác máy | **Operator:** `E:\LifeMate\dataset\train+public_test` theo08. **Máy viết plan:** từng thấy root dưới checkout D:. Không thay root operator bằng root người viết; xác minh đúng host trước dùng, không vào `*_environment/` |
 | Oracle@7~81,7 được gọi “trần” trong plan cũ | Là oracle của tập7 run cụ thể, không trần tất cả kiến trúc; không khả dụng khi inference |
 
 ## 5. Kết nối với công việc nhóm
 
-Snapshot có 22 issue mở trước #345. Không coi mô tả job trong comment là queue live.
+Bảng dưới giữ liên hệ công việc từ snapshot nghiên cứu ban đầu (22 issue trước#345); không coi tất cả còn mở hay job còn chạy. Đã kiểm live lại05/11 tối, kết luận tác động kế hoạch ở06; issue là nơi theo dõi tiến độ hiện hành.
 
 | Issue | Ý nghĩa với kế hoạch |
 |---|---|
-| [#249 OPD](https://github.com/DungNguyen2203/lifemate/issues/249) | Đường dự phòng/đối chứng; latest comments có 9904–9911 thay các job bị hủy. Không submit OPD trùng |
+| [#249 OPD](https://github.com/DungNguyen2203/lifemate/issues/249) | **Đường chính** vòng2/3+soup; dump10287 đã xong, train9908/9909 và teacher9905 còn chạy lúc kiểm; soup/public phụ thuộc. Chưa có public round2 được xác nhận, không submit pipeline trùng |
 | [PR346](https://github.com/DungNguyen2203/lifemate/pull/346), [PR347](https://github.com/DungNguyen2203/lifemate/pull/347) — refresh cuối phiên | Main mới6670564 sửa kiểm CLI `--extra-catalog` dùng độc lập; dump9907 được thay bằng10287. Chưa có kết quả public vòng2 mới trong nguồn refresh; không coi chuỗi job cũ là trạng thái live |
 | [#325 synth apps](https://github.com/DungNguyen2203/lifemate/issues/325) | Có1086 teacher-solved; pilot rewrite utterance155/200 không đạt80%. Ưu tiên dùng nguồn đã kiểm thay sinh lại |
 | [#320 ambiguity](https://github.com/DungNguyen2203/lifemate/issues/320), [PR322](https://github.com/DungNguyen2203/lifemate/pull/322) | Có B/D/E augmentation đang làm; chưa merge tại mốc audit. Đọc issue/PR description, không lấy code chưa merge của đồng đội làm baseline |
@@ -110,3 +110,14 @@ Snapshot có 22 issue mở trước #345. Không coi mô tả job trong comment 
 | #209 decision synth, #1 workflow | Không tự đóng việc người khác; theo quy trình decision và task |
 
 Khi quyết định được duyệt, comment phạm vi giao nhau vào #249/#320/#325/#208/#211 và cập nhật STATE trong PR có thay đổi sự thật. Research này không nhận sở hữu, hủy hoặc thay dependency job của người khác.
+
+## 6. Phát hiện mới ảnh hưởng trực tiếp thiết kế
+
+- [planner.py:58](https://github.com/DungNguyen2203/lifemate/blob/27aa9b5/src/lifemate/planner.py#L58): queue dùng điều kiện thành công của call trước, không đọc semantics của kết quả trước khi emit tail. Nhưng `output_contract.queue` chỉ là mô tả; phải có flag code và test mới có ablation thật. Chi tiết03.
+- [inference.py:37](https://github.com/DungNguyen2203/lifemate/blob/27aa9b5/src/lifemate/inference.py#L37): recorder chưa có đủ raw chunks/queue-hit để phân loại mọi trace cũ; audit phải chấp nhận unknown.
+- [train_planner.py:351](https://github.com/DungNguyen2203/lifemate/blob/27aa9b5/training/train_planner.py#L351): `chain_fingerprint` là tổng counts, không hash token IDs/masks. Thêm `<plan>` đổi điều kiện teacher; không tái dùng KD cũ dựa vào counts bằng nhau.
+- Cùng trainer, loss OPD dùng weight1 khi có `opd_records` và teacher, dù header cấu hình in `kd_weight:0.0`. Log header không đủ kết luận KD tắt; phải truy nhánh code thực.
+- Rollout round2 lấy student OPD7 trên teacher-solved originals +synthetic. Nhiều episode không phải nhiều ID độc lập; audit phải báo sampling frame và không gọi train trace là clean generalization. Cách làm ở04/P0.
+- 66,33−63,21=3,12 là OPD **và** tăng seed; cùng2seed OPD tăng1,22, từOPD2seed lên7seed tăng1,90. Các chênh quan sát này không chứng minh hiệu ứng cộng được ở round khác.
+
+Không có score mới nào được tạo trong phiên phản biện. Live log chứng minh công việc đang tiến triển, chưa chứng minh recipe mới thắng.

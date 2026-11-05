@@ -1,6 +1,6 @@
 # 07 — Sổ nguồn và phạm vi xác minh
 
-## Phạm vi phiên nghiên cứu
+## Phạm vi phiên nghiên cứu gốc #345 (lịch sử)
 
 - Main đã fast-forward trước nghiên cứu; mốc `d4361801c69b1b7ad02b6f1122e120972953d9df`. Branch nghiên cứu `docs/345-planner-next-research`.
 - Rà soát inventory toàn bộ Markdown được Git theo dõi trong docs ở mốc này: đọc nội dung bằng script để lập chỉ mục headings/trạng thái/kết quả; đọc sâu phần hiện hành và phần lịch sử liên quan. **Không tuyên bố từng dòng của toàn bộ lịch sử đã được review chuyên môn.** Bảng dưới phân biệt độ sâu; trạng thái lịch sử không dùng thay STATE/issue mới nhất.
@@ -130,22 +130,22 @@ Tổng **92** Markdown tracked trước khi thêm folder nghiên cứu này. Fil
 | Docker hiện tại không là A30 qualification | [#211](https://github.com/DungNguyen2203/lifemate/issues/211), [PR314](https://github.com/DungNguyen2203/lifemate/pull/314) |
 | Survey nguồn cũ cần kiểm lại | [PR309](https://github.com/DungNguyen2203/lifemate/pull/309), competition-lessons |
 
-## Các phần còn cần bằng chứng khi thực thi
+## Các phần còn cần bằng chứng sau lần sửa #352
 
-1. Exact OPD7 weights/config/SHA đầy đủ, LoRA rank, manifests ASR/teacher/synth; raw trace local chưa có. Không biết phân rã lỗi OPD7 clean hiện tại.
-2. Queue/quota/VRAM/backend live; số liệu HPC hiện tại chưa kiểm. Không có job research mới.
-3. Khả năng plan-token supervision học được dưới budget448; chưa đo overhead hay false-veto của thiết kế mới.
+1. Rank16/alpha32 và config public9731 đã kiểm; full SHA submission do operator cung cấp. Còn thiếu tự kiểm toàn constituent hashes/trace coverage và phân rã lỗi post-OPD, không gọi dữ liệu full1545 là clean.
+2. Đã đọc scheduler/log/config server read-only tối05/11. Queue sẽ thay đổi; trước launch cần evidence mới về slot/quota/profile/backend. Không có job research mới từ phiên sửa plan.
+3. Queue OFF chưa triển khai/đo; plan-token overhead và false-veto của evidence chưa đo và đã hoãn khỏi final.
 4. Gain kiến trúc sau đối chứng cùng teacher/data/seed; chưa có gain được đo.
 5. Exact Docker contract BTC và A30 tail end-to-end cho artifact cuối; H200/CPU Docker smoke không thay thế.
 6. License của repo/data ngoài chưa rõ: không copy/import trước khi được xác minh. Chỉ giữ model hiện có và implementation tự viết trong phạm vi được duyệt.
 
 ## Checklist bàn giao research
 
-- [x] Ba hướng so sánh cùng tiêu chí; chọn hướng3 và fallback2.
+- [x] Ba hướng so sánh cùng tiêu chí; bản sửa chọn hướng2, hướng3 hoãn theo điều kiện.
 - [x] Phân biệt public/proxy/oracle/target90; không hứa90 hoặc cộng gain giả định.
 - [x] Flow source có file/dòng; taxonomy gắn điều kiện đo.
 - [x] Paper có baseline/metric/giới hạn; repo pin commit và license status.
-- [x] Thiết kế có I/O, provenance, missinginfo, observation loop, stop/time, ví dụ và module.
+- [x] Thiết kế queue có ngữ nghĩa, config flag, metadata, scope; evidence là research chưa triển khai.
 - [x] Phase/task S/M có dependencies, acceptance, verification, resources, artifacts, rollback.
 - [x] Một ToolEnv, không history replay/hidden state; gold ngoài inference; public không tune.
 - [x] Runtime30s/params/context/offline và deadline16/11 có gate riêng.
@@ -153,9 +153,27 @@ Tổng **92** Markdown tracked trước khi thêm folder nghiên cứu này. Fil
 
 Kiểm tra Markdown/link/scope và kết quả suite của phiên research được ghi trong PR/#345; đó là kiểm tra tài liệu và regression hiện hữu, không xác nhận planner mới đã được triển khai hay đạt điểm cao hơn.
 
-### Kiểm tra thực tế cuối phiên
+### Kiểm tra thực tế cuối phiên gốc #345 — không phải kết quả kiểm bản sửa
 
 - 8 file Markdown;20 task P0.1–P5.4; các link tương đối trong8 file đều resolve tới file có thật.
 - Full suite tại source snapshot d436180, local Python3.13: **471 tests,3 errors,20 skipped**. Ba lỗi đều `ModuleNotFoundError: torch`: import `tests.test_generate_synth`, `tests.test_probe_fla`, và NF4 config trong `tests.test_llm_backend`. Không sửa test/code hoặc cài ML stack chỉ để làm báo cáo xanh; suite **chưa pass** ở môi trường này. Traceback worker `weights missing` là fixture negative test, không phải model thật của nghiên cứu bị hỏng.
 - Refresh GitHub cuối phiên: main `66705642c8a233c63003c5fad5028ae6f012eaf3` (07:46UTC), PR346 sửa parser OPD extra-catalog, PR347 ghi dump10287 thay9907. Chỉ đọc mô tả PR đã merge; không thay snapshot source anchors hoặc gọi Graphify cũ là graph của main mới. Chưa có thay đổi baseline66,33 trong refresh này.
 - [Decision348](https://github.com/DungNguyen2203/lifemate/issues/348) đã mở để review scope/gates; không có triển khai được duyệt từ việc tạo issue.
+
+## Kiểm lại theo feedback08, issue352
+
+- Main27aa9b5 sauPR351; feedback08 đã được track và sửa rank trong STATE. Bản feedback local trùng byte với bản origin, được bảo toàn; không sửa08.
+- Đọc feedback đầy đủ, đối chiếu STATE/issue#249 và source main: planner queue/whole-turn validation, recorder, models options, teacher KD alignment/loss. Không xem code chưa merge để suy công việc đồng đội.
+- Đã kiểm server read-only khoảng20:49–20:52ICT ngày05/11: scheduler/state, adapter config, public config, header/tail log cần thiết. Chỉ đưa kết luận phù hợp plan vào06/09; không đưa account/endpoint/raw infrastructure vào repo. Không chạy compute/test/install trên login, không submit/cancel/đổi dependency.
+- Config/rank kiểm được không đồng nghĩa tự tái lập public66,33; full submission SHA và counts được dẫn rõ từ operator. Chưa làm post-OPD annotation hoặc chạy queue A/B.
+- Đọc thêm paper Distilling step-by-step §3.2 và kiểm lại GKD; dùng để giới hạn phương án nghiên cứu, không để hứa gain. Repo ngoài giữ pin cũ, không tuyên bố đã refresh toàn bộ survey.
+- Áp dụng receiving-code-review, planning-and-task-breakdown, documentation và routing UIT; không goal/subagent, không sửa STATE/pipeline/weights.
+- Các file README/01–07 được sửa,09 mới;08 nguyên trạng. Chi tiết nhận/không nhận từng ý nằm ở09. Verification docs của bản sửa được ghi ở PR/#352 sau khi chạy thực tế; kiểm lịch sử bên trên không thay cho verification mới.
+
+### Verification bản sửa
+
+- Kiểm10 Markdown files: **115 link tương đối hợp lệ**, code fences cân bằng,15 task đúng thứ tựP0.1–P5.2 và6 checkpointC0–C5. `git diff --check -- docs/planner-next-20261105` pass.
+- SHA256 feedback08 không đổi: `7177c21a5e0c3a7e87a640a62a96b9ae89f9e93ed54013d1990d7a0fe49ff6b0`.
+- `python -X utf8 -m unittest tests.test_planner tests.test_cli_infer tests.test_inference_one tests.test_compare_runs`: **37 tests, OK**. Đây là kiểm hành vi hiện có phục vụ các nhận định source; không chứng minh queueOFF đã được viết hay thắng.
+- Không chạy lại full suite cho docs-only diff; lỗi dependency của lần full-suite lịch sử đã ghi phía trên, không đổi thành tuyên bố full suite xanh.
+- Refresh trạng thái server21:19ICT05/11 xác nhận kết luận vận hành trong06 vẫn giữ; không có score round2 mới được xác minh. Không có thao tác thay đổi job.

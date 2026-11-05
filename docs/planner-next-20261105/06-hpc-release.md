@@ -1,69 +1,64 @@
-# 06 — Tài nguyên, lịch và chọn bản nộp
+# 06 — Tài nguyên và lịch: bảo vệ OPD, cắt nhánh nghiên cứu sớm
 
-Đã đọc đầy đủ skill `run-uit-hpc` và policy nội bộ trước khi lập phần này. **Không SSH, không kiểm GPU/queue live, không cài đặt, không submit job trong phiên research.** Hồ sơ dưới đây là đề xuất có điều kiện; không phải chứng nhận slot/quota sẵn dùng. Không đưa policy gốc/credentials vào repository.
+## 1. Dữ kiện vận hành được dùng
 
-## 1. Quy trình trước mỗi job
+Đã kiểm scheduler, trạng thái job và đọc log/config liên quan **read-only ngày05/11 tối ICT**, sau khi đọc đầy đủ skill UIT và policy local. Không submit, cancel, hold/release, đổi dependency hay chạy training/test trên login. Báo cáo công khai này chỉ giữ kết luận phục vụ kế hoạch; thông tin tài khoản, endpoint, đường dẫn hạ tầng và raw queue không đưa vào Git.
 
-1. Đọc issue mở liên quan và AUTHORIZATION hiện hành. Kiểm queue thực tế + quyền + quota/disk; cả nhóm tối đa3 job running. Job tên `<github-user>_<issue>_<work>`, ghi jobID thật vào issue ngay sau submit.
-2. Chọn intersection nhỏ nhất giữa policy, account allocation và nhu cầu đo. Tất cả code/data/venv/cache lớn ở Datastore được cấp; shared read-only. Cài/build/test/train chỉ trong allocation Slurm. Không sudo, không đổi MIG/partition, không hủy job người khác.
-3. CPU/VRAM/cuda/backend warm-up và measured memory trong allocation trước run dài. Lỗi/OOM thì lưu evidence, giảm batch/context hợp lệ hoặc xin profile phù hợp; không sửa checker limit hay giả full-GPU.
-4. Lập run manifest/dependencies, dự toán disk, chỉ một phase active của nhánh nghiên cứu này. Dùng một slot ban đầu; chỉ mượn slot thứ2 sau phối hợp rõ với issue đang chạy. Không giả định cả3slot trống.
+Các job đã được công bố trong [08](08-feedback.md)/[#249](https://github.com/DungNguyen2203/lifemate/issues/249): dump10287; train9908/9909; soup9910; public9911; teacher9905. **Tại lần kiểm, ba slot chạy đều đã có việc; dump hoàn tất, train round2 và teacher còn đang chạy, chưa có kết quả public round2.** Điều này phù hợp hướng2, chưa cung cấp dữ liệu quality để chọn round2 làm bản chính. ETA trong feedback là ước tính; không dùng để chứng nhận hoàn tất.
 
-Nguồn quyền: [AUTHORIZATION](../handoff/AUTHORIZATION.md), [AGENTS](../../AGENTS.md). Các profile historical được phép dùng làm **mức khởi đầu để kiểm lại**, không suy live availability:
+Các nhánh synth/teacher khác và công việc #320 phải đọc kết quả/owner trên issue trước khi tạo run tương tự. Pending không đồng nghĩa được quyền hủy; job completed không đồng nghĩa ứng viên thắng. Kiểm lại queue ngay trước bất kỳ yêu cầu allocation nào vì snapshot này sẽ cũ.
 
-| Công việc | Profile khởi đầu | Cap đề xuất cho job | Điều kiện |
+## 2. Thứ tự ưu tiên và ngân sách mới
+
+| Ưu tiên | Việc | Ngân sách trong plan này | Điều kiện |
 |---|---|---|---|
-| Eval4B + ASR bf16 | small,1g.18 GB,4 CPU,40 GBRAM | 1–2h cho pilot/fullfold; đo rồi sửa estimate | Artifact baseline đã vừa trước đây; planner mới còn phải thử |
-| Student LoRA/OPD | normal,2g.35 GB,8 CPU,64 GBRAM | Pilot2h; fullfold6h/run khởi đầu | Dùng rank/sequence từ manifest; hiệu chỉnh sau 200 steps |
-| Teacher27B bf16 annotation | large,3g.71 GB,16 CPU,112 GBRAM | Pilot2h, mở rộng tối đa8h/lượt sau gate | Reuse teacher/dump hợp lệ; không retrain teacher từ đầu nếu không cần |
-| Teacher NF4 | normal chỉ sau quality+VRAM gate | Pilot≤2h | Không coi logits NF4 tương đương bf16; context phải đo thật |
-| CPU audit/tests | Local venv hoặc SlurmCPU | 0,5–2h | Local không model load; server không chạy tests trên login |
+| 1 | Hoàn tất OPD2 hiện hữu, nhận kết quả cùng2 seed | Theo task #249 đã được duyệt | Không tạo duplicate pipeline |
+| 2 | Mở rộng7 seed recipe thắng / OPD3 được duyệt | Do owner #249 cân theo kết quả và quota | Không suy lịch train chỉ từ ETA |
+| 3 | Artifact final, timing/qualification, đóng gói | Theo #211 và contract release | Giữ đủ thời gian cho bản bảo đảm |
+| 4 | Audit post-OPD trên CPU local | 0 GPU, tối đa một phiên audit ban đầu | Artifact được phép đọc, không môi trường/nhãn test |
+| 5 | Queue OFF stress + diagnostic | **Tối đa2 slice-giờ tổng**, một job nhỏ dự kiến | Slot trống thực, không trì hoãn ưu tiên1–3, scope được duyệt |
+| Hoãn | Evidence IR/codec, KD protocol mới, clean-fold retrain | **0 GPU trước final trong plan hiện tại** | Chỉ mở lại qua decision riêng theo03/04 |
 
-Đây là các mức bảo thủ theo quyền đã ghi, không danh mục partition đầy đủ. Lịch sử teacher8656 train thực khoảng5,8h/681 steps, còn pipeline tổng lâu hơn; không tái dùng ước tính33h cũ làm số đo. VRAM/latency H200 MIG không quy đổi tuyến tính sang A30.
+Bỏ toàn bộ ngân sách80–100 slice-giờ của đề xuất cũ. “Một job small” là thiết kế tiết kiệm, **không bảo đảm** đủ cho mọi mẫu/lần chạy. 32stress×2 +120diagnostic×2 có trần thời gian tính mẫu khoảng2,53h nếu mỗi lượt đều30s, chưa tính load/warm-up/scoring. Vì vậy cap2h là **điểm dừng**, không là cam kết hoàn tất304 lượt: đo tốc độ stress rồi dự tính số mẫu còn chạy được; không nới budget âm thầm. Thiếu số mẫu đã đăng ký ⇒ inconclusive, không chọn subset hoàn tất thuận lợi để promote.
 
-## 2. Ngân sách dừng lỗ
+Nếu muốn full453×2, chỉ chạy khi dự báo bằng throughput thực còn đủ budget; thông thường phải bỏ phần tùy chọn này. Không nối job thứ2 vượt cap chỉ để xong bảng. OPD kết quả mới xuất hiện giữa lúc chờ slot thì ưu tiên đọc kết quả và điều phối với owner trước.
 
-Đơn vị “GPU-slice-hour” là1 job chạy1MIGslice trong1giờ; không cộng như full-H200 hour. Queue wait không tính compute nhưng tính deadline. Số dưới đây là **ước tính để giới hạn**, không số đã đo.
+## 3. Giao thức cấp tài nguyên khi thực thi
 
-| Gói | Ngân sách ban đầu | Mở rộng khi nào |
-|---|---:|---|
-| P0 CPU audit | 0GPU;4–6h người/agent | Thiếu artifact thì lấy đúng manifest qua quyền sẵn có; không dựng số |
-| P1–P2 pilot | ≤8 slice-h: annotation2, train 2×2, eval2 | Chỉ G0qua; quá48h chưa có kết quả usable thì fallback |
-| P3 hai seed và ablation | ≤40 slice-h | Chỉ G1qua; ưu tiên pairedfold, tối đa1 seed bổ sung |
-| P4 OPD evidence + integration | ≤24 slice-h | Chỉ G2qua; thiếu thời gian thì bỏ, không bắt buộc mọi phase train |
-| Full-data finalist | 2 seed trước, ước12–24 slice-h | Tăng đến7 seed chỉ khi 2 seed thắng và còn thời gian để release |
-| Final eval/timing | 4–8 slice-h + máyA30 nếu có | Có weights/config đóng băng |
+- Trước mỗi thao tác HPC: đọc lại đầy đủ `.agents/skills/run-uit-hpc/SKILL.md` và policy liên quan; thiếu file thì `BLOCKED_POLICY_UNAVAILABLE`.
+- Đọc các issue mở, ghi owner/job name theo quy tắc nhóm, kiểm số job đang chạy và dependency/pending liên quan; tối đa3 job chung. Không launch job chỉ vì scheduler có thể queue nó.
+- Chọn profile nhỏ nhất **đã chứng minh đủ** từ logs/manifest thực; kiểm quota/storage/VRAM/backend trong allocation. H200 MIG không là bằng chứng A30.
+- CPU audit chạy local; nếu cần CPU-only Slurm thì đi đúng gate riêng trong policy. Không chạy script tính toán, cài đặt, build hay test trên login.
+- Bulk artifacts/code/venv/cache ở Datastore; không ghi shared read-only, không xóa checkpoint/dump của nhóm. Công bố summary đã lọc trong issue, giữ raw hạ tầng local/private.
+- Plan không chứa lệnh `sbatch` dựng sẵn từ profile đoán. Task P2.1 lập launch manifest và lệnh đúng entrypoint hiện hành sau khi có allocation evidence và quyền tương ứng.
 
-Không mặc định chi hết ngân sách. Nếu jobs #249/#325 chiếm tài nguyên thì nghiên cứu nhánh này không chen bằng hủy job. Giá trị của thông tin pilot cao hơn thêm5 seed cho một recipe chưa thắng. Disk gate phải đủ peak checkpoint+merged+teacher dump, không chỉ file cuối; không xóa baseline best/dump OPD dùng chung để nhường chỗ.
+## 4. Lịch dựa vào sự kiện, với hạn cứng ICT
 
-## 3. Lịch tuần tự đến hạn (ICT)
-
-| Ngày | Milestone | Điều kiện cắt nhánh |
+| Khoảng | Việc theo thứ tự | Nếu điều kiện không đạt |
 |---|---|---|
-| 05/11 | Review research/decision; P0manifest và evidence audit | Không đủ provenance: chỉ diagnosis, chưa train |
-| 06–07/11 | P1 lát dọc + P2 pilot G1 | Hết07/11 chưa qua: hướng2 là final path |
-| 08–10/11 | P3 ablation +2 seed G2 | Hết10/11 chưa thắng matchedcontrols: dừng architecture cho đợt thi |
-| 11–12/11 | P4 OPD evidence nếu cần; chốt recipe, full-data2 seed | Không chồng đổi ASR nếu chưa có ablation riêng |
-| 13/11 | So public ứng viên đóng băng theo quyền; chọn recipe | Thua thì rollback; không sửa per-public-case |
-| 14–15/11 | Hoàn tất seeds cần thiết, weights/manifest/source freeze, timing chuẩn bị | **15/11 trưa** ngừng thay kiến trúc; giữ thời gian sửa packaging |
-| **16/11** | **Build Docker lần cuối**, offline check, audit, nộp trước 23:59 | Mục tiêu nội bộ hoàn tất18:00; lỗi chỉ sửa packaging có kiểm chứng |
-| 20/11 11:00 | Nhận private theo timeline BTC | Không train/tune private |
-| 23/11 23:59 | Nộp output private theo contract thực tế | Chạy artifact frozen, giữ logs và hash |
+| 05–06/11 | P0 audit post-OPD, bổ sung manifest; nhận kết quả #249 khi có | Thiếu trace thì ghi coverage/unknown, không dùng taxonomy cũ thay kết quả mới |
+| 06–09/11 | P1 code queue flag/metadata chỉ sau scope duyệt; P2 stress/diagnostic khi có slot | Không slot hoặc tail fail: bỏ B, không lấy GPU của OPD |
+| **10/11 12:00** | Chốt queue candidate hoặc đóng nhánh cho final; rà điều kiện mở lại hướng3 | Không đủ bằng chứng ⇒ giữ ON; hướng3 tiếp tục hoãn |
+| Khi OPD2/3 có kết quả | P3 so cùng số seed, quyết định mở rộng recipe theo #249 | Không thắng thì giữ recipe cũ; không tự chạy5 seed theo lịch dự đoán |
+| **13/11** | Hạn nội bộ có candidate đã freeze để xác nhận public theo quyền | Chưa sẵn sàng thì final dùng incumbent, không thêm kiến trúc |
+| **15/11 12:00** | Source/config/weights freeze; chốt manifests, fallback và tình trạng timing | Thiếu qualification báo release owner; không ghi pass giả |
+| **16/11** | Chỉ ngày này build Docker theo chỉ thị hiện hành; mục tiêu nội bộ sẵn sàng18:00, nộp trước hạn BTC | Sửa packaging có kiểm chứng; fallback whole-run nếu candidate không đạt |
+| Sau final | P5 lưu negative results/headroom, quyết định nghiên cứu tới90 | Không train/tune private; nghiên cứu tương lai không làm thay artifact frozen |
 
-Deadline theo [trang cuộc thi](https://challenge.zalo.ai/?toggle_off_permission=follow_oa) và STATE; release owner kiểm lại portal trước upload. Chỉ build16/11 theo quyết định mới nhất của người dùng. Trước16/11 được chuẩn bị source, checksum, wheels/manifests và kiểm native runtime; không lén build image “để thử”. Nếu A30 hoặc contract BTC chưa có, ghi blocker và báo sớm, không gọi H200 pass là A30 pass.
+Timeline thi từng được đối chiếu [trang cuộc thi](https://challenge.zalo.ai/?toggle_off_permission=follow_oa); release owner phải kiểm thông báo/portal hiện hành trước upload. Không coi hạn nội bộ ở bảng là thông báo mới của BTC. Lịch private theo contract BTC thực tế, không tự suy từ lịch cũ.
 
-## 4. Checklist chọn finalist
+## 5. Gate release không bị hạ để giữ ứng viên mới
 
-- Chất lượng: cùng dataset/code/ASR/budget cho đối chứng;2 seed có gain nhất quán; các lát khó không có regression bị che; kết quả kết hợp đo thật. Public cao hơn bản tốt nhất hiện tại mới thay bản chính theo STATE; không hạ ngưỡng66,33 vì offline đẹp.
-- Artifact: checkpoint thực, model/tokenizer/config hashes, sourceSHA, dependencyversions; count safetensors total<6B và LLM<5B; không tính quantization là giảm số tham số; không còn teacher/retriever chứa gold trong inference.
-- Context: tokenizer thật đo prompt+reserved generation≤16384 cho mọi bước; không cắt history/schema quan trọng âm thầm. Tối đa448output trong thiết kế ban đầu; đổi cần chạy lại timing/ablation.
-- Runtime: trên **A30 theo contractBTC**, từng mẫu≤30s gồm phần được BTC tính; báo p95/p99/max và timeout/partial. Mục tiêu nội bộ max≤28s để có lề; nếu chỉ có H200 thì trạng thái `A30_NOT_VERIFIED`. Baseline max28,6 trênMIG cũng chưa đáp ứng lề nội bộ25s cũ; không nói đã đạt.
-- SDK: mộtenv/mẫu/run, log đầy đủ cả rejected calls; hash từSDK; history không replay; failure partial không ghi completed. Rerun là run độc lập được phép cho kiểm chứng, không oracle lựa chọn từngsample.
-- Offline Docker16/11: network-disabled, artifact path có đủweights; mount test đúng hợp đồngBTC, count/ID/schema outputs đầy đủ; model reload/worker restart timing theo harness; tuyệt đối không dùng CPU budget3600s làm30spass.
-- Release: đóng manifest và SHA256 image/submission, kiểm command tái lập; chuẩn bị fallback weights OPD7. Nếu upload tối đa2 lần/last-counted vẫn áp dụng, ghi mỗi lần và chỉ gửi bản đã kiểm.
+- Chất lượng: incumbent66,33 hoặc bản đã thắng theo STATE; config/weights/prompt/ASR/queue mode nhất quán với bản xác nhận. Queue chưa chứng minh thì ON.
+- Tham số thực: LLM<5B, tổng<6B; merged soup là một model; kiểm safetensors artifact cuối, không suy từ “4B” hoặc quantization.
+- Context token thật≤16.384, inference offline; không gold, teacher weights, dữ liệu test dùng train hoặc retriever gold trong inference.
+- SDK: một env/sample/run, log tất cả executed/rejected calls theo SDK, hash thật, không replay history; complete/partial tách riêng.
+- Runtime:≤30s/mẫu theo **hardware/harness BTC thực**. Báo p95/p99/max/timeout/partial. Max28,6s trên MIG không chứng nhận A30; chưa có A30 ghi `A30_NOT_VERIFIED`. Mục tiêu28s cho protocol mới là lề nghiên cứu, không tự áp làm baseline “đã fail thi”.
+- Docker chỉ build16/11; kiểm network-disabled, mounted inputs/outputs, command, restart/load timing đúng contract. CPU smoke có budget dài không được gắn nhãn30spass.
+- Hash/source/dependency/model license/outputs đủ, mô tả bản nộp gắn loại SLM theo yêu cầu hiện hành. Quyền/quota upload theo portal đã kiểm, không tự thử nhiều lần.
 
-## 5. Rollback
+## 6. Rollback và kết quả âm
 
-Rollback là chọn lại **source+config+weights đã freeze từ đầu run**, không chuyển sang model khác sau một write trong sample. Giữ OPD7 và submission66,33 read-only. Không soup weights khác rank/base/protocol khi chưa kiểm tương thích. Evidence model và call-only model là hai recipe khác; không trộn chỉ vì cùngQwen.
+Giữ source+config+weights+submission OPD7 đã biết, tránh ghi đè. Chọn lại cả run từ đầu nếu B/round mới không đủ bằng chứng; không đổi weights/queue theo sample ID hoặc sau khi đã write. Không soup khác rank/base/protocol tùy tiện.
 
-Nếu kiến trúc mới thua, giữ các công cụ audit/manifest hữu ích nhưng flagoff, không để prompt experimental vào configcontainer chính. Ghi kết quả âm vào issue và đóng task hoàn tất; decision bị từ chối/dừng ghi lý do. Nếu chưa xong, ghi rõ đang dở và để issue mở. Chỉ cập nhật STATE khi có quyết định/measurement thực sự mới, quaPR.
+Đóng task thí nghiệm thất bại sau khi ghi delta, tail, artifact và lý do; dở thì để mở. Chỉ cập nhật STATE khi có measurement/decision được duyệt, không đưa giả thuyết của plan thành sự thật.

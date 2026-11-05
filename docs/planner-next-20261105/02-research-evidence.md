@@ -2,6 +2,8 @@
 
 Đọc ngày05/11/2026. Không paper/repo nào dưới đây chứng minh một hệ LifeMate đạt90. Kết quả khác benchmark chỉ hỗ trợ **cơ chế**, không quy đổi thành điểm thi. Không import code, weights hay dataset bên ngoài trong phiên nghiên cứu.
 
+**Sau feedback:** những ý tưởng evidence bên dưới là tài liệu cho nghiên cứu hoãn, không là lý do triển khai trước16/11. Bằng chứng public nội bộ OPD/soup được ưu tiên hơn sự phù hợp khái niệm của paper. Bổ sung Distilling step-by-step để kiểm tra phương án plan chỉ ở train; chưa chọn nó cho final.
+
 ## 1. Paper và đối chứng
 
 ### ReWOO — tách kế hoạch và bằng chứng, nhưng không lập kế hoạch kín từ đầu
@@ -32,7 +34,11 @@
 
 [ICLR2024 paper gốc](https://proceedings.iclr.cc/paper_files/paper/2024/file/5be69a584901a26c521c2b51e40a4c20-Paper-Conference.pdf): teacher hướng dẫn trên chuỗi student sinh giúp giảm lệch phân phối; thử T5 các cỡ trên XSum/WMT và reasoning, đối chiếu SFT/KD trên chuỗi có sẵn. Metric ROUGE/BLEU/reasoning khác state-hash score, không chuyển trực tiếp thành điểm.
 
-LifeMate đã thực hiện OPD và có bằng chứng public nội bộ mạnh hơn việc suy từ paper. Đề xuất mở rộng **sang state có evidence plan**, dùng teacher nhìn đúng prefix student được phép thấy. Không đưa gold/future result vào input teacher rồi gọi đó là on-policy. Thu actual observations ngay trong rollout để giảm nhu cầu tái chạy. Không import implementation/data của paper; code training hiện có tái sử dụng sau audit lineage.
+LifeMate đã thực hiện OPD và có bằng chứng public nội bộ mạnh hơn việc suy từ paper. **Giữ OPD call-only làm đường chính**. Nếu nghiên cứu state có evidence plan sau này, teacher phải nhìn đúng prefix mới và chỉ thông tin student được phép thấy; không dùng gold/future result làm input. Logits teacher có điều kiện theo token prefix, không chuyển sang protocol mới chỉ bằng đổi nhãn file. Thu actual observations trong rollout; không import code/data paper trong đợt này.
+
+### Distilling step-by-step — tác vụ phụ ở train, không buộc rationale ở inference
+
+[Paper gốc Findings ACL2023, §3.2, Eq3–4](https://aclanthology.org/2023.findings-acl.507.pdf) dùng hai tác vụ label/rationale với task prefixes riêng; rationale không cần ở test time. Thử trên T5 với NLI, commonsense QA và arithmetic, không phải agent gọi tool nhiều bước. Đây là căn cứ cho **R-A** trong03: plan/evidence làm target phụ, trong khi tác vụ call-only OPD giữ nguyên prefix. Không thể suy rằng thêm `<plan>` trước call cũng bảo toàn KD; đó là thiết kế khác. Chưa có chứng cứ tác vụ phụ không gây forgetting OPD trên LifeMate. Cần matched OPD-only control, audit token/mask parity và timing của call-only output thực. Chỉ tham khảo phương pháp, không tải/copy artifact; không mở job mới vì paper này.
 
 ### τ-bench — đúng trạng thái và ổn định giữa nhiều lượt thử
 
@@ -60,7 +66,7 @@ Pin [`71158113fdbbdbc59c39e5832b1ccdae7fbf3086`](https://github.com/MrPickle200/
 
 Pin [`80b7a438cf2781a9904f45df2bd520341f1701cf`](https://github.com/whoisLePhuc/lifemate-agent/tree/80b7a438cf2781a9904f45df2bd520341f1701cf),05/11. [Grounded policy report](https://github.com/whoisLePhuc/lifemate-agent/blob/80b7a438cf2781a9904f45df2bd520341f1701cf/Docs/GROUNDED_POLICY.md): trên 16 train diagnostic, grounded giảm lỗi nghiệp vụ12→2, parse7→0, nhưng mean local score31,875→28,125 và hash11→9. Audit gold prefixes1236 train cho 149/2836 hành động bị guard chặn; tác giả không bật mặc định.
 
-Đây là đối chứng nhỏ, không clean dev, nhưng trực tiếp bác bỏ suy luận “ít call lỗi hơn = điểm cao hơn”. Các check amount/ID/date/ambiguity có coverage hạn chế. Thiết kế LifeMate phải đo **false veto**, không chỉ schema validity. Chưa tìm thấy license trong inventory đọc được: không copy policy. Chọn typed evidence + học semantic selection; check mơ hồ chỉ feedback, chưa hard block.
+Đây là đối chứng nhỏ, không clean dev, nhưng trực tiếp bác bỏ suy luận “ít call lỗi hơn = điểm cao hơn”. Các check amount/ID/date/ambiguity có coverage hạn chế. Phải đo **false veto**, không chỉ schema validity. Chưa tìm thấy license trong inventory đọc được: không copy policy. Typed evidence chỉ còn là giả thuyết nghiên cứu; đợt final không thêm hard semantic guard.
 
 Đối chiếu [policy.py tại cùng commit](https://github.com/whoisLePhuc/lifemate-agent/blob/80b7a438cf2781a9904f45df2bd520341f1701cf/src/lifemate/agent/policy.py): `money_values`, `time_anchors`, `GroundedPolicy` sử dụng parser hữu hạn và evidence theo domain. Report nêu trên là kết quả tác giả công bố; việc đọc code xác nhận cơ chế, không xác nhận tôi đã tái chạy kết quả.
 
@@ -74,9 +80,11 @@ Pin [`bb78d5274a3d56fd86aeb3efd1a509b8e9f138db`](https://github.com/minggu151623
 
 | Hướng | Quyết định | Lý do và thử nghiệm có thể đổi quyết định |
 |---|---|---|
-| Evidence slots + replan sau observation | **P0–P3** | Phù hợp lỗi conditional/multi-step; phải thắng plan-only control cùng teacher/data |
-| Distill plan từ prefix student | **P2–P4** | GKD/OPD hỗ trợ cơ chế; thất bại nếu nhãn có future leakage hoặc không hơn call-only |
-| Chuẩn hóa số/ngày có typed provenance | **Lát dọc P1**, nhỏ | Số học xác định được; ambiguity vẫn do model; ngừng nếu false-veto cao |
+| OPD vòng2/3 + soup | **Đường chính** | Public LifeMate đã có lợi ích; dùng pipeline #249, không thay prefix |
+| Replan sau observation bằng queue OFF | **P1–P2, có điều kiện** | Cùng OPD7, không train/protocol mới; phải đo chi phí generation/tail và ca hỏng |
+| Evidence slots / plan auxiliary | **Hoãn nghiên cứu** | Audit post-OPD trước, bảo toàn OPD từ pilot đầu; không dùng CE control yếu để chọn deploy |
+| Distill plan từ prefix student mới | **Hoãn, 0 GPU final** | KD cần prefix mới; không tái dùng logits call-only sai điều kiện |
+| Chuẩn hóa số/ngày có typed provenance mới | **Hoãn** | Semantic parse có thể sai dù số học đúng; không thêm hard-veto cho final |
 | Schema rename/description pairs | **Dùng lại #320/#325**, chỉ kết hợp sau đo riêng | Đã có công việc đang chạy; không tạo dữ liệu tương tự lần nữa |
 | Full DAG executor song song | **Loại** | Không cần cho 1ToolEnv; tăng rủi ro ledger/state và write ordering |
 | ReWOO open-loop | **Loại** | Đúng nhánh phụ thuộc observation; kế hoạch trước dễ đoán kết quả |
