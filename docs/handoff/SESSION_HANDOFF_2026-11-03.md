@@ -17,7 +17,7 @@
 ## 2. Điểm public đã có (đủ, theo thời gian)
 
 49.22 B0 · 50.93 +ASR large · 53.66 final v1 · 61.89 Qwen3.5 · 62.14 think0 · 61.46 think mọi bước · 60.44 v4 · 61.87 v5 A ·
-63.21 v5 B (2 seed) · 60.94 think0 + ASR all · 62.25 DPO r2 · 63.09 B + ASR all · 63.69 soup3 · **63.81 soup5** · 63.02 RFT 1545 · 04/11: **64.43 OPD** · 64.31 soup7 · 64.27 soupmix7 · 63.25 RFT+KD (đều hoà, giữ soup5) · 62.99 B 3 epoch.
+63.21 v5 B (2 seed) · 60.94 think0 + ASR all · 62.25 DPO r2 · 63.09 B + ASR all · 63.69 soup3 · **63.81 soup5** · 63.02 RFT 1545 · 04/11: **64.43 OPD** · 64.31 soup7 · 64.27 soupmix7 · 63.25 RFT+KD (đều hoà, giữ soup5) · 62.99 B 3 epoch · 05/11: 62.35 rank64.
 
 ## 3. Đã kết luận (đừng làm lại)
 
@@ -173,7 +173,12 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
   gốc). Kiểm trên journal 9666: giữ 1535/1539, 0 lệch replay, prompt không còn tên tool gốc. `--extra-catalog` dùng được một mình.
 - Thầy 1545 bf16 trên large: **9884** (`hpc/teacher_all.sbatch`, PR #338), large kín tới ~07/11 theo `--test-only` → vòng 3.
 - Hold: 9841/9842 (synthopd) và 9359 (OPD bf16 s2) để vòng 2 lên trước; thả khi 9890/9891 đã chạy.
-- rank64 public 9720 xong: `outputs/public/submission_v5_t2_rank64.jsonl` (sha d8b82a57…), chờ điểm.
+- rank64 (`submission_v5_t2_rank64.jsonl`): public **62.35** (05/11) → giữ rank 32.
+
+## 14. 05/11: bản cuối = gom cải tiến đã tăng điểm
+
+- Tăng điểm public: thêm seed vào soup (2→7: 63.21→64.31), OPD (64.43). Hoà/thua (loại): rank64, 3 epoch, RFT, KD offline, DPO, ASR all, soup trộn công thức.
+- Bản cuối hiện tại: OPD 7 seed (9729 → 9730 → 9731). Vòng 2 (9911, cùng seed 9334/9335 nên so thẳng với 64.43) hoặc vòng 3 thắng thì thêm seed 3–7 của công thức đó (dump `runs/opd_opd2` + `runs/kd_opd2` không phụ thuộc seed, đừng xoá) → soup 7 → public.
 - **Cặp job normal/large** (người dùng 04/11 22:10, PR #340, `outputs/hpc/scripts/opdtwin.sh`): job nặng nộp cả hai; bản large khi bắt đầu
   huỷ bản normal theo tên, bản normal xong thì huỷ bản large còn chờ. Thầy 1545: bf16 **9904** / NF4 **9905** → `runs/planner_teacherall1545_train`
   (`teacher_config.txt` ghi config). Dump vòng 2: bf16 **9906** / NF4 **9907** → `runs/{opd,kd}_opd2` → train **9908/9909**
