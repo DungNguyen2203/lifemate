@@ -173,7 +173,7 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
   gốc). Kiểm trên journal 9666: giữ 1535/1539, 0 lệch replay, prompt không còn tên tool gốc. `--extra-catalog` dùng được một mình.
 - Thầy 1545 bf16 trên large: **9884** (`hpc/teacher_all.sbatch`, PR #338), large kín tới ~07/11 theo `--test-only` → vòng 3.
 - Hold: 9841/9842 (synthopd) và 9359 (OPD bf16 s2) để vòng 2 lên trước; thả khi 9890/9891 đã chạy.
-- rank64 (`submission_v5_t2_rank64.jsonl`): public **62.35** (05/11) → giữ rank 32.
+- rank64 (`submission_v5_t2_rank64.jsonl`): public **62.35** (05/11) → giữ rank 16.
 
 ## 14. 05/11: bản cuối = gom cải tiến đã tăng điểm
 
