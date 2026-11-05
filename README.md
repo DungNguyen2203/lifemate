@@ -3,7 +3,7 @@
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
 > **Trạng thái 03/11/2026 (chiều):**
-> - **Bản nộp chính: OPD 2 seed (chưng cất on-policy từ thầy 27B), public 64.43** (SLM; `outputs/public/submission_v5_t4_opd.jsonl`). Luật: bản public cao nhất là bản chính; Docker chỉ build lại ngày cuối. Docker hiện có là soup5 63.81 (`lifemate:soup5-6381`, mục 5).
+> - **Bản nộp chính: OPD 7 seed (chưng cất on-policy từ thầy 27B, soup 7 seed), public 66.33** (SLM; `outputs/public/submission_v5_t4_opd7.jsonl`). Luật: bản public cao nhất là bản chính; Docker chỉ build lại ngày cuối. Docker hiện có là soup5 63.81 (`lifemate:soup5-6381`, mục 5).
 > - Leaderboard **chỉ xếp hạng bài gắn loại SLM** khi nộp trên portal; bài gắn "APIs/Others" không được xếp hạng (bản đồ quyết định, mục 8d).
 > - Mọi số dev bên dưới là **proxy** tự chấm trên train, không phải scorer BTC. Chọn model bằng điểm public (cổng 453 đã không dự đoán được public cho các thay đổi train gần đây).
 > - Thời gian mỗi mẫu đo trên MIG H200 (p95 ~21s, max 26.6s với soup5), **chưa** đo trên A30.
@@ -49,7 +49,9 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Soup trộn 7 (04/11) | soup5 + RFT 2 seed | SLM | 64.27 |
 | Soup 7 seed B (04/11) | + seed 5, 6 | SLM | 64.31 |
 | B 3 epoch (04/11) | soup 2 seed, 3 epoch | SLM | 62.99 |
-| **OPD 2 seed (04/11)** | chưng cất on-policy thầy 27B NF4 | **SLM** | **64.43** (bản nộp chính) |
+| OPD 2 seed (04/11) | chưng cất on-policy thầy 27B NF4 | SLM | 64.43 |
+| v5_t2_rank64 (05/11) | LoRA rank 64 | SLM | 62.35 |
+| **OPD 7 seed (05/11)** | OPD + soup 7 seed | **SLM** | **66.33** (bản nộp chính) |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
 
@@ -65,14 +67,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **05/11/2026 12:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **05/11/2026 13:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
-| Chưng cất on-policy (GKD): soup5 tự giải 801 record fold-train, thầy 27B NF4 chấm top-k, B + KD, 2 seed (9334/9335 → 9336 → 9337) | public 634 | **64.43** (cao nhất tới nay) | +1.22 so B 2 seed 63.21, +0.62 so soup5 → **hoà** (< 2) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| **Bản cuối: OPD 7 seed** (9334/9335 + 9725–9729 → soup 9730 → public 9731), ASR 7244 | public 634 | validate OK, 627 ok + 7 lỗi (giới hạn bước); p50/p95/max 11.0 / 21.1 / 28.6s (0 > 30s); 231/634 dòng khác soup5, rỗng 38 (soup5 46); `submission_v5_t4_opd7.jsonl` | **chờ điểm** (so OPD 2 seed 64.43) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| Chưng cất on-policy (GKD): soup5 tự giải 801 record fold-train, thầy 27B NF4 chấm top-k, B + KD, 2 seed (9334/9335 → 9336 → 9337) | public 634 | **64.43** | +1.22 so B 2 seed 63.21, +0.62 so soup5 → **hoà** (< 2) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| **Bản cuối: OPD 7 seed** (9334/9335 + 9725–9729 → soup 9730 → public 9731), ASR 7244 | public 634 | validate OK, 627 ok + 7 lỗi (giới hạn bước); p50/p95/max 11.0 / 21.1 / 28.6s (0 > 30s); 231/634 dòng khác soup5, rỗng 38 (soup5 46); `submission_v5_t4_opd7.jsonl` | **66.33** (cao nhất tới nay) | +1.90 so OPD 2 seed 64.43, +2.52 so soup5 → **bản nộp chính mới**: seed và OPD cộng dồn | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | LoRA rank 64 thay 32, 2 seed (9521/9522 → 9719 → 9720) | public 634 | **62.35** | −0.86 so B 2 seed 63.21 → hoà, không lợi; giữ rank 32 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | B 3 epoch thay 2, 2 seed (9525/9526 → 9527 → 9528) | public 634 | **62.99** | −0.22 so B 2 epoch 63.21 → hoà, không lợi; 1 timeout (`public_0031` lặp `flights.search` theo ngày) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Soup 7 seed công thức B (9293 → 9294) | public 634 | **64.31** | +0.50 so soup5 → hoà; đường seed 2→63.21, 3→63.69, 5→63.81, 7→64.31 (< 64.8 → dừng thêm seed) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
