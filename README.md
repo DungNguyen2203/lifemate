@@ -65,13 +65,14 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **04/11/2026 21:40**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **05/11/2026 08:30**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
 | Thí nghiệm | Đo trên | Kết quả | So với mốc | Issue |
 |---|---|---|---|---|
 | Chưng cất on-policy (GKD): soup5 tự giải 801 record fold-train, thầy 27B NF4 chấm top-k, B + KD, 2 seed (9334/9335 → 9336 → 9337) | public 634 | **64.43** (cao nhất tới nay) | +1.22 so B 2 seed 63.21, +0.62 so soup5 → **hoà** (< 2) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| LoRA rank 64 thay 32, 2 seed (9521/9522 → 9719 → 9720) | public 634 | **62.35** | −0.86 so B 2 seed 63.21 → hoà, không lợi; giữ rank 32 | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | B 3 epoch thay 2, 2 seed (9525/9526 → 9527 → 9528) | public 634 | **62.99** | −0.22 so B 2 epoch 63.21 → hoà, không lợi; 1 timeout (`public_0031` lặp `flights.search` theo ngày) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Soup 7 seed công thức B (9293 → 9294) | public 634 | **64.31** | +0.50 so soup5 → hoà; đường seed 2→63.21, 3→63.69, 5→63.81, 7→64.31 (< 64.8 → dừng thêm seed) | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
 | Soup trộn công thức (soup5 + RFT 8700/8701, 9518 → 9519) | public 634 | **64.27** | +0.46 so soup5 → hoà | [#237](https://github.com/DungNguyen2203/lifemate/issues/237) |
@@ -185,12 +186,12 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 | Hướng | Việc | Job | Có file nộp khoảng | Issue |
 |---|---|---|---|---|
 | **OPD vòng 2: hấp thụ thầy tối đa** | học sinh OPD-7 tự giải 1220 record thầy giải đúng + **1086 biến thể app** (app/tool lạ) → thầy 8656 (NF4) chấm top-k → B + KD thuần, 2 seed → soup → public | 9885, 9886, 9887, 9888 → dump NF4 9907 / bf16 9906 (bản nào chạy trước) → 9908, 9909 → 9910 → 9911 | ~06/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| **Bản final: OPD 7 seed** | seed 3–7 y công thức OPD 9334/9335 (public 2 seed 64.43) → soup 7 → public | 9725, 9726 ✔ · 9727–9729 → 9730 → 9731 | ~05/11 chiều | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| **Bản final: OPD 7 seed** | seed 3–7 y công thức OPD 9334/9335 (public 2 seed 64.43) → soup 7 → public | 9725, 9726 ✔ · 9727–9729 → 9730 → 9731 | ~05/11 chiều — **bản cuối gom mọi cải tiến đã tăng điểm public** (công thức B + OPD + soup 7 seed) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | Thầy 27B trên đủ 1545 (vòng 3) | cặp job: NF4 trên normal 9905 + bf16 trên large 9904; large lên thì tự huỷ bản normal | 9904 / 9905 | thầy ~08/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | OPD + biến thể app (CE) | công thức OPD 64.43 + 1086 biến thể làm CE, 2 seed (hold để vòng 2 chạy trước) | 9841, 9842 → 9843 → 9844 | ~07/11 | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
 | OPD bf16 | logit thầy bf16 thay NF4; seed 2 hold | 9358 ✔ · 9359 → 9360 → 9361 | chưa xác định | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 
-Huỷ 04/11 21:47: OPD mở rộng 9733–9739 và thầy NF4 9757–9764 (vòng 2 bao trùm cả hai). rank64 public 9720 đã xong, chờ điểm.
+Huỷ 04/11 21:47: OPD mở rộng 9733–9739 và thầy NF4 9757–9764 (vòng 2 bao trùm cả hai).
 
 ## 1. Cài đặt và chạy thử
 
