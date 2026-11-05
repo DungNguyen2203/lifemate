@@ -136,6 +136,19 @@ class OpdExampleTests(unittest.TestCase):
             args.mode = "eval"  # synthetic data never enters eval
             self.assertNotIn("nova_people", [a["id"] for a in _load(args)[1]["apps"]])
 
+    def test_cli_takes_extra_catalog_alone_but_not_extra_records_alone(self):  # 9907 died on the old check
+        from unittest import mock
+
+        from training import train_planner
+
+        base = ["kd-dump", "--data-root", "d", "--split-file", "s", "--out", "o", "--kd-teacher", "t",
+                "--config", "configs/llm-qwen35-4b-think0.json", "--rationales", "r.json"]
+        with mock.patch.object(train_planner, "train") as train:
+            train_planner.main(base + ["--extra-catalog", "c.json"])
+        train.assert_called_once()
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            train_planner.main(base + ["--extra-records", "x.jsonl"])
+
 
 if __name__ == "__main__":
     unittest.main()
