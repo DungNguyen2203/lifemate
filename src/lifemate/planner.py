@@ -33,9 +33,12 @@ class OfflinePlanner:
     otherwise it is dropped and the model is asked again with the real results.
     A contract violation is retried `max_retries` times with the error as feedback (P30), then
     raises with the raw text for the journal. No silent decode repair.
+    `queue_turns=False` (#359, queue OFF A/B) keeps only the first call of a turn, so every later call is
+    generated after the model has seen the earlier results.
     """
 
-    def __init__(self, llm, *, prompt_version: str = "v1", max_retries: int = 0, think_max_step: int | None = None):
+    def __init__(self, llm, *, prompt_version: str = "v1", max_retries: int = 0, think_max_step: int | None = None,
+                 queue_turns: bool = True):
         if not isinstance(max_retries, int) or max_retries < 0:
             raise ValueError("max_retries must be a non-negative integer")
         if think_max_step is not None and (not isinstance(think_max_step, int) or think_max_step < 0):
@@ -47,6 +50,7 @@ class OfflinePlanner:
         self._rationales: dict[tuple, str] = {}
         self.llm = llm
         self.prompt_version, self.max_retries = prompt_version, max_retries
+        self.queue_turns = queue_turns
         self.generations = 0
         self.retries = 0
         self._queue: list[ToolCall] = []
@@ -93,7 +97,7 @@ class OfflinePlanner:
         rationale = split_thinking(text)[0]
         if self.think_max_step is not None and rationale:
             self._rationales[(request.sample_id, step)] = rationale
-        self._queue = calls
+        self._queue = calls if self.queue_turns else calls[:1]
         return self._emit(request, observations) if calls else None
 
     def rationales(self, sample_id: str) -> dict[int, str]:

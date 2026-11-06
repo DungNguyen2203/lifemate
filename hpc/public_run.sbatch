@@ -39,6 +39,8 @@ if os.environ.get("SNAPS"):  # R1 (31/10 audit): e.g. SNAPS=date,minutes,free_te
     l["value_snaps"] = os.environ["SNAPS"].split(",")
 if os.environ.get("ASK_BIAS"):  # v2.1 #5: logit bias on starting an ask (tune on fold half 1, gate on half 2)
     l["ask_bias"] = float(os.environ["ASK_BIAS"])
+if os.environ.get("QUEUE") == "0":  # #359: queue OFF A/B (one call per generation)
+    l["queue_turns"] = False
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY
 cd src

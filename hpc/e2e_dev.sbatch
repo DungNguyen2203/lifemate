@@ -48,6 +48,8 @@ if os.environ.get("SNAPS"):  # R1 (31/10 audit): e.g. SNAPS=date,minutes,free_te
     l["value_snaps"] = os.environ["SNAPS"].split(",")
 if os.environ.get("ASK_BIAS"):  # v2.1 #5: logit bias on starting an ask (tune on fold half 1, gate on half 2)
     l["ask_bias"] = float(os.environ["ASK_BIAS"])
+if os.environ.get("QUEUE") == "0":  # #359: queue OFF A/B (one call per generation)
+    l["queue_turns"] = False
 if os.environ.get("SAMPLE_SEED"):  # v5 T0-a: dev-only sampled run for pass@k (needs LIFEMATE_DEV_SAMPLING=1 below)
     l["dev_sampling"] = {"temperature": float(os.environ.get("SAMPLE_TEMP", "0.7")), "seed": int(os.environ["SAMPLE_SEED"])}
 if os.environ.get("THINK_STEPS"):  # v5 T3: think at steps <= N with THINK_BUDGET tokens (rationales land in the journal)
