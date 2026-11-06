@@ -50,5 +50,6 @@ Trước16/11: tối đa hóa cơ hội tăng điểm bằng OPD/soup đã có b
 | [07 — Sổ nguồn](07-source-audit.md) | Phạm vi nghiên cứu gốc và lần kiểm lại |
 | [08 — Feedback gốc](08-feedback.md) | Giữ nguyên nội dung người dùng |
 | [09 — Xử lý feedback](09-feedback-response.md) | Mỗi ý sửa/không sửa, căn cứ, file chịu tác động |
+| [10 — Audit CPU sau OPD](10-asr-postopd-audit.md) | Trần ASR +7.50 trên dev291, lỗi học sinh vòng 2, đối chiếu điều kiện mở lại hướng 3 |
 
 Bắt đầu ở P0: đọc kết quả #249 mới nhất, bổ sung phần thiếu của manifest ngay trong issue, rồi audit post-OPD. Không dựng phase manifest riêng, không mở hàng loạt task chưa bắt đầu. **GitHub Issues là nơi theo dõi thực thi**;05 là đặc tả backlog theo skill planning-and-task-breakdown, chưa phải danh sách công việc đã được phê duyệt/chạy. Không sửa STATE hay quyết định đã chốt chỉ vì plan được commit.
