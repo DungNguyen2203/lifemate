@@ -139,6 +139,14 @@ class TurnQueueTests(unittest.TestCase):
         self.assertEqual(len(llm.seen), 2)
         self.assertEqual(planner.generations, 2)
 
+    def test_queue_off_generates_again_after_each_result(self):  # #359
+        llm = ScriptedLLM(self.TWO, call("lamp.set", {"id": "k2"}), "Xong.")
+        planner = OfflinePlanner(llm, queue_turns=False)
+        first = planner.next_call(request(), TOOLS, [])
+        obs = [Observation(first, {"ok": True, "lamps": [{"id": "k2"}]}, True)]
+        self.assertEqual(planner.next_call(request(), TOOLS, obs), ToolCall("lamp.set", {"id": "k2"}))
+        self.assertEqual(len(llm.seen), 2)  # the queued lamp.set k1 was not replayed
+
     def test_queue_dropped_after_rejected_or_not_done_result(self):
         for result, executed in (({"ok": False, "error": "x"}, False), ({"ok": True, "done": False}, True)):
             llm = ScriptedLLM(self.TWO, "Không làm được.")

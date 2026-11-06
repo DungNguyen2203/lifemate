@@ -31,7 +31,8 @@ def planner_options(config: dict) -> dict:
     """P30 planner knobs from the LLM config; defaults keep LoRA v1-v3 behaviour (prompt v1)."""
     return {"prompt_version": config.get("prompt_version", "v1"),
             "max_retries": config.get("planner_retries", 1),
-            "think_max_step": config.get("think_max_step")}  # #177: think only at steps <= N (None: every step)
+            "think_max_step": config.get("think_max_step"),  # #177: think only at steps <= N (None: every step)
+            "queue_turns": config.get("queue_turns", True)}  # #359: false = one call per generation (queue OFF)
 
 
 class ResourceStats:
