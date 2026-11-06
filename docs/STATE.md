@@ -129,7 +129,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 ## 6. Rủi ro đang mở
 
 1. Thời gian: dev291 max 13.4s trên MIG sau P30 (warm-up ngoài deadline); chưa đo A30.
-2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất.
+2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất: với ASR 7244 trên dev291 (giọng chưa nghe, planner 8664 chưa học dev291), transcript gold hơn **+7.50** (CI90 [4.43, 10.76], 8665 vs 8666, #357); giọng Đà Nẵng WER 17.7% so với Hà Nội 8–9%.
 3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.
 5. ~~Mọi so sánh dùng dev291~~ → thay bằng dev-unseen (#45). dev30 quá nhỏ và lạc quan. dev-unseen 154 mẫu: sai số chuẩn khoảng ±4 điểm mỗi số.
