@@ -15,7 +15,7 @@
 | Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
 |---|---|---|
 | ASR | **PhoWhisper-large** fine-tune toàn bộ, 6 epoch + SpecAugment + speed perturb (job 7244, A2 #73), beam 5. Thay 6462 ngày 29/10: public 50.93 vs 49.22 | `runs/asr_ft_7244` |
-| LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp **final v2** train trên toàn bộ dữ liệu: job 7898 (train lại có FLA, vì 7727 timeout) → public 7728, `outputs/public/submission_final_v2.jsonl` (SHA256 `156f61ea…`), public **61.89**. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`, 53.66) | `runs/planner_7898/merged` (`runs/planner_7727` là symlink tới đây) |
+| LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp **final v2** train trên toàn bộ dữ liệu: job 7898 (train lại có FLA, vì 7727 timeout) → public 7728, `outputs/public/submission_final_v2.jsonl` (SHA256 `156f61ea…`), public **61.89**. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`, 53.66) | `runs/planner_7898/adapter` (`merged` đã xoá 07/11 khi dọn Datastore, gộp lại từ adapter nếu cần; `runs/planner_7727` là symlink tới đây) |
 
 Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 7244 1,609,692,160), đếm từ safetensors bởi `model_audit` (job 7774, 31/10; giới hạn <6B, LLM <5B: đạt). Còn dư 0.18B. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
 
