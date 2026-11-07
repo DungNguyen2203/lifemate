@@ -500,5 +500,30 @@
     "within_limits": true,
     "original_run9731_weight_receipt_recovered": false,
     "packaged_image_verified": false
+  },
+  "provenance_acceptance": {
+    "status": "APPROVED_CONDITIONAL",
+    "approved_on": "2026-11-07",
+    "timezone": "Asia/Saigon",
+    "authority": "Operator",
+    "acknowledgment": "OK",
+    "decision_url": "https://github.com/DungNguyen2203/lifemate/issues/348#issuecomment-6705163438",
+    "scope": "New frozen release bundle with independent qualification replaces the unrecovered historical run9731 receipt requirement",
+    "source_base_commit": "8249bef8ae126ef82f1e33ccd0a06595b42946f6",
+    "source_archive_sha256": "64525ea07466e75d5c4d24fdc25049f53403b3af65c023064395125d698e8d6f",
+    "required_evidence": [
+      "Pinned source/configuration and split-correct SDK identities",
+      "Complete dependency binary lock and backend/driver compatibility",
+      "Packaged weights/config/tokenizer hashes matching the frozen manifest",
+      "Actual model load, offline and context checks",
+      "LLM<5B, total<6B, context<=16384, <=30s/sample under the official hardware/timing contract",
+      "Appropriate tests and hardware/harness qualification receipts"
+    ],
+    "historical_receipts_recovered": false,
+    "historical_reproduction_claim_permitted": false,
+    "historical_score_inherited_by_new_bundle": false,
+    "qualification_waived": false,
+    "workload_authorization_expanded": false,
+    "docker_build_date_unchanged": "2026-11-16"
   }
 }

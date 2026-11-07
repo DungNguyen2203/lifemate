@@ -10,6 +10,8 @@ Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy n
 
 Kiểm bàn giao **13:51:56 ICT**: các job trên không đổi,11118 vẫn chưa owner score; sharedqueue có10747 và11230running. #367 không sở hữu hoặc can thiệp11230. Waiting register tại13 là mốc mới nhất; không suy jobheld sẽ tựchạy.
 
+**Acceptance D2 ngày07/11: APPROVED_CONDITIONAL.** [Operator đã duyệt](https://github.com/DungNguyen2203/lifemate/issues/348#issuecomment-6705163438) dùng bộ release mới được freeze và qualification riêng thay yêu cầu receipt9731 chưa phục hồi. Source8249bef + hai config overlays, weights/SDK/dependency identities phải được ghi đủ;66.33 vẫn thuộc9731. Giữ FREEZE_INCOMPLETE / RELEASE_NOT_READY tới khi đủ bằng chứng kỹ thuật; chi tiết13.
+
 ## 1. Phân biệt nguồn và thời điểm
 
 - Claude: [PR366](https://github.com/DungNguyen2203/lifemate/pull/366), report `10-claude-verification.md` ở commit `e8955ff77ffdbb98b84216ac06c824964b4d195e`. PR chưa merge khi kiểm; không coi file đó đã có trên main, không sửa lời của reviewer. Kết luận của Claude: READY WITH CONDITIONS cho plan/OPD, NOT READY cho release; Claude không truy cập được HPC trong phiên review.
@@ -106,7 +108,7 @@ Các finding có disposition **không đồng nghĩa mọi finding runtime đã 
 | R2 bảy seed / R3 score | #249,10751/10519; config+journal+submission | Job lỗi thì owner quyết định recovery theo log; không submit song song | Thay66.33 |
 | OFF aggregate — đã nhận | #359:66.02 gắnSHA77970d1c…; finalartifact/tail đã audit | Không còn phép đoOFF cần chạy cho final; bỏC2/C3 | GiữON theo stop/go, khôngpromoteOFF |
 | Queue exposure | Raw generations nếu owner có; journal hiện không có | Instrumentation và train probe có điều kiện ở§4 | Claim về cơ chế/tần suất queue |
-| Original source receipt/dependency lock và packaged identity | Đã khôi phục 31 file inference + 45 file SDK, khớp fingerprint9731; full wise9730/current ASR và 11 metadata hashes đã kiểm local, ASR khớp audit7774; xem13 | Vẫn thiếu original repoSHA/whole-tree dirty patch, lock của run và kiểm bytes trong image; hash mới không khôi phục historical receipt | Freeze đầy đủ/release |
+| Provenance bộ release mới và packaged identity | Acceptance#348 đã duyệt có điều kiện; source/SDK reconstruction và current weight hashes đã có; xem13 | Hoàn thiện binary lock, source/config/SDK manifest và kiểm bytes trong image; receipt9731 vẫn NOT_RECOVERED, không tự kế thừa score | Freeze đầy đủ/release |
 | Timing BTC, harness, driver, entrypoint | Thông báo chính thức và release owner#211 | Qualification trên hardware đúng khi có quyền/resource | READY_FOR_SUBMISSION |
 | Release environment/full suite | LocalCPU suite đã được review479tests:474pass/5skip; chưa chứng nhậnimage | Fullsuite/import/kernel trong môi trườngrelease khi được dựng; không skip vì thiếudependency | Chứng nhậnimage/GPUrelease |
 

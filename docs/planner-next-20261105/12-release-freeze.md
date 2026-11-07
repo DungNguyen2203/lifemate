@@ -4,7 +4,7 @@
 
 **Queue đã chốt07/11:**11118 public **66.02**, operator báo/[owner xác nhận](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6703868613), submissionSHA ở§2. Thấp hơn66.33 là0.31 điểm nên giữON và bỏC2/C3. Kết quả này không đóng các gatefullweights/source/environment/A30.
 
-**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, full current weight receipt đã kiểm local (§7) và waiting register có timestamp riêng. Những đầu vào này chưa đóng freeze gate lịch sử hoặc qualification.
+**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, full current weight receipt đã kiểm local (§7) và waiting register có timestamp riêng. [Acceptance #348 đã duyệt có điều kiện](https://github.com/DungNguyen2203/lifemate/issues/348#issuecomment-6705163438): dùng provenance và qualification riêng của bộ release mới thay yêu cầu receipt lịch sử chưa phục hồi. Các đầu vào hiện tại vẫn chưa đủ để đóng freeze/qualification.
 
 ## 1. Cấu hình đã đối chiếu artifact
 
@@ -52,7 +52,7 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 | Cổng | Tình trạng hiện tại | Điều kiện đóng / issue |
 |---|---|---|
 | Candidate ranking | OPD7 giữ66.33; OFF11118=66.02 không thay | Còn thu10751/10519 theo11§3; #249. PhầnOFF của#359 đã có kết luận |
-| Freeze tái lập | Inference/SDK/config fingerprint đã khớp; full freeze còn thiếu | Original source receipt, dependency lock, kiểm lại packaged LLM/ASR; current hashes đã có (§7); #367/#211 |
+| Freeze bộ release mới | Acceptance#348 đã duyệt; source/SDK reconstruction và current hashes đã có, full freeze còn thiếu | Source/config/SDK mới pin rõ, complete dependency binary lock, kiểm packaged LLM/ASR và qualification riêng; giữ receipt9731 NOT_RECOVERED; #367/#211 |
 | Model limits | Current weights đếm thực đạt (§7); bytes trong image chưa audit | Chạy tool hiện hữu `python -m lifemate.model_audit --component llm=<LLM_DIR> --component asr=<ASR_DIR> --out <REPORT>` trên hệ được phép; so đúng manifest. Đây là placeholders, không là lệnh submit HPC |
 | Data/SDK | Invariants giữ trong code, image chưa kiểm | Không gold/teacher/test tuning; một env/mẫu; log mọi executed/rejected call; không replay/reset; SDK đúng split |
 | Context/offline | Config16384; image chưa đo | Actual token budget≤16384, network disabled, không download runtime; weights/deps nằm trong image |
@@ -120,4 +120,4 @@ Tổng **5,815,443,456 < 6B**, LLM **4,205,751,296 < 5B**. ASR full hash khớp 
 
 Đã kiểm receipt rồi xóa **chỉ hai weights mới tải**, tổng **11,631,092,664 bytes** (11.63 GB / 10.83 GiB); metadata và receipt nhỏ giữ trong ignored `outputs/planner_next/weight-audit-20261107/`. Không xóa weights HPC hoặc dữ liệu khác. Các mục§6 ghi lịch sử trước audit này.
 
-Hash mới xác lập bytes đang quan sát, **không phải receipt nguyên gốc của run9731**, cũng không chứng nhận image/A30. Original source/dependency receipt hoặc acceptance alternative tại#348, complete binary closure, packaged audit và official hardware/harness vẫn còn mở. Không đổi runtime, score, queue ON, lịch build16/11 hoặc ba trạng thái ở đầu hồ sơ.
+Hash mới xác lập bytes đang quan sát, **không phải receipt nguyên gốc của run9731**, cũng không chứng nhận image/A30. Acceptance alternative#348 đã được operator duyệt có điều kiện ngày07/11. Original source/dependency receipt vẫn chưa phục hồi; bộ release mới phải có provenance đầy đủ, complete binary closure, packaged audit và official hardware/harness qualification trước khi đóng gate. Không đổi runtime, score, queue ON, lịch build16/11 hoặc ba trạng thái ở đầu hồ sơ.

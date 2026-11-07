@@ -14,7 +14,14 @@ Incumbent OPD7/ON/ASR7244 vẫn public66.33. Trang này điền đầu vào còn
 
 Tìm kiếm có giới hạn đã kiểm issue249/359/211/363, metadata trực tiếp của `wise_9730/merged`, `public_9731`, source archive305, logs9730/9731 và wheel receipts. Cộng với lượt trước đã tìm audit trong runs, chỉ audit7774 có ASR đúng path; LLM của nó là7274. Không tìm được original source/dependency receipt hay fullhash9730. Source archive305 không có `.git`; logs không ghi freeze/commit/dirty/lock. Provenance clean64 đã thu không chứa weight hash. Không tìm tiếp toàn Datastore, dữ liệu thi hoặc credentials. Không tìm thấy bản OPD7 local sẵn dùng trong các vị trí evidence/model của workspace đã kiểm; chưa tải weights ở mốc tìm kiếm ban đầu. Sau đó operator đã cấp quyền tải hai weights về D, audit local và xóa bản tải sau khi kiểm receipt; kết quả ở§4.
 
-Nếu receipt gốc không thể phục hồi, đề xuất cho decision[#348](https://github.com/DungNguyen2203/lifemate/issues/348): cho phép **bộ release mới, qualification riêng** với source tái dựng được đối chiếu, source/overlay/version/binary hashes mới, weights đã hash và phép kiểm hardware/harness chính thức. Cần người có thẩm quyền chấp nhận rõ thay thế tiêu chí receipt lịch sử trước khi đóng gate. Hiện **chưa chấp nhận thay thế**, không gọi đây là historical reproduction. Checksum mới của file hiện tại cũng không tự chứng minh weights tại thời điểm9731 nếu thiếu receipt lịch sử.
+**APPROVED_CONDITIONAL — operator duyệt ngày07/11/2026**, xác nhận “OK” sau khi được giải thích phạm vi và rủi ro; [quyết định#348](https://github.com/DungNguyen2203/lifemate/issues/348#issuecomment-6705163438). Chấp nhận dùng **bộ release mới được freeze và qualification riêng** thay yêu cầu tái lập nguyên trạng9731 khi original receipt chưa phục hồi. Approval này là quyết định provenance nội bộ; không phải bằng chứng các phép kiểm đã pass.
+
+- Bộ được chuẩn bị: source pin8249bef + hai release-config overlays ở§2, OPD7/ON/ASR7244 có current full hashes, SDK đúng split và môi trường mới có version/binary hashes đầy đủ. Profile backend/driver vẫn phải phù hợp contract BTC;58version pins chưa thay complete lock.
+- Trước khi nghiệm thu: kiểm đúng packaged bytes, dependency/backend/import/model load, offline và actual context; LLM<5B, tổng<6B, context≤16384, ≤30s/mẫu theo hardware/harness và cách tính load/warm-up của BTC; tests/qualification có bằng chứng thực.
+- Giữ receipt lịch sử **NOT_RECOVERED**, không gọi gói mới là historical reproduction và không tự gán66.33 của9731. Thay source/environment có thể đổi hành vi, phải xử lý bằng qualification; không tự mở public rerun để săn điểm.
+- Giữ selection rule, queue ON, lịch build16/11 và phạm vi workload/HPC/merge/upload hiện hành. **FREEZE_INCOMPLETE / RELEASE_NOT_READY / A30_NOT_VERIFIED** còn nguyên đến khi đủ chứng cứ. Không xin lại acceptance đã duyệt này; phần thực thi ở#367/#211.
+
+Checksum mới xác lập identity quan sát hiện tại; không khôi phục lịch sử9731 đã thiếu.
 
 ## 2. Gói source/config/SDK/weights chuẩn bị
 
@@ -114,10 +121,10 @@ Scheduler 15:22:33 ghi 10747/10748/10749 RUNNING, dùng 3 slot chung; không ph�
 | R2soup/public10750/51 DEPENDENCY | #249 | Upstreamcompleted,soup,submission/journal/config,score+SHA | Finaloutputổn định; khôngduplicatejob |
 | R3 10516 PENDING/AssocGrpJobsLimit; 10517 HELD; 10518/19 DEPENDENCY | #249, DungNguyen2203 | Slot cho10516; owner thả10517 theo điều kiện chia slot; upstream và final artifacts/score | Owner scheduling decision hoặc final artifact; held job không tự chạy chỉ vì chờ |
 | Current weights DONE, audit `2026-11-07T08:22:25.091372+00:00`; packaged identity chưa kiểm | #211/#367 | Current full hashes/counts đã có; cần đối chiếu đúng bytes trong image cuối | Build đúng lịch16/11 với source/environment đã chốt, rồi audit packaged LLM/ASR |
-| Historicalreceipt NOT_RECOVERED | #249/#211, decision#348 | Receiptgốc hoặc explicitacceptance cho alternativequalifiedrelease | Córeceipt hoặc decisionđượcduyệt; khôngtựwaive |
+| Acceptance#348 APPROVED_CONDITIONAL ngày07/11; historical receipt vẫn NOT_RECOVERED | #367/#211 | Hoàn thiện provenance/lock và qualification bộ release mới theo§1–5 | Approval đã có; đóng freeze khi các bằng chứng kỹ thuật đủ, không chờ duyệt lại |
 | Hardware/contract/env closure NOT_VERIFIED | #211 | BTCguide+authorizedhardware; completedbinarylock+timing | Contract/driverđủ đểchốtprofile vàschedulequalification |
 
-Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Không tạo automation/heartbeat hoặc job theo dõi. Current weight audit đã xong. Ưu tiên tiếp theo: chốt acceptance alternative tại#348 khi original receipt không phục hồi được; #211 bổ sung official contract/driver và complete binary closure để qualification. Không launch probe để cứu OFF.
+Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Không tạo automation/heartbeat hoặc job theo dõi. Current weight audit đã xong. Acceptance alternative#348 đã được duyệt. Ưu tiên tiếp theo: #211 xác nhận official contract/driver để chốt profile môi trường, hoàn thiện complete binary closure và qualification của bộ release mới; không yêu cầu lại receipt lịch sử như một gate bắt buộc. Không launch probe để cứu OFF.
 
 ## 7. Verification và điểm tiếp tục
 
