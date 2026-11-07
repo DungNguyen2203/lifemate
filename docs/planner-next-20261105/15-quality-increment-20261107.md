@@ -1,5 +1,8 @@
 # 15 — Increment chất lượng và paired FTD, 07/11/2026
 
+**Continuation sau80a9011:** [report16 — opt-in read-target loss và matched-control specification](16-read-loss-experiment.md).
+Report15 giữ nguyên snapshot lịch sử; implementation/budget mới được ghi riêng tại16.
+
 Task #367, PR #369, branch `codex/planner-improvements`; baseline source `9e3f0fc`.
 Mục tiêu increment: thu bằng chứng thật, chuẩn bị quyết định student và một thí nghiệm tiếp theo.
 Không thay mục tiêu ≥90 bằng hoàn tất code. Không làm packaging hoặc can thiệp jobs owner.

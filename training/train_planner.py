@@ -24,6 +24,7 @@ from lifemate.llm_backend import load_kwargs, stop_token_ids  # noqa: E402
 from augment import (AugmentConfig, augment_record, empty_read_counterfactual,  # noqa: E402
                      two_candidates_counterfactual, uninstall_counterfactual)
 from prepare_planner_data import examples_for_record  # noqa: E402
+from read_target_loss import read_call_spans, tokenize_read_target  # noqa: E402
 
 STOP_TEXT = "Đã xong."
 # Qwen3: attention + MLP. Qwen3.5 (#33) adds its linear-attention projections; names absent from a
@@ -38,7 +39,8 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                    noisy_fraction: float = 0.0, seed: int = 20261027, prompt_version: str = "v1",
                    normalize_digits: bool = False, augment: AugmentConfig | None = None,
                    target_format: str = "json", thinking: bool = False,
-                   rationales: dict | None = None, think_max_step: int | None = None) -> list[dict]:
+                   rationales: dict | None = None, think_max_step: int | None = None,
+                   read_loss: bool = False) -> list[dict]:
     """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts.
     `augment` (P33, training only) transforms each record and its offered tools before rendering.
     `thinking` (#148): the prompt ends with <think>, so each target starts with the step's rationale
@@ -70,16 +72,23 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                                                recovery_prob=augment.recovery_prob, rng=rng,
                                                target_format=target_format):
                 target = example["target"] or STOP_TEXT
+                prefix = ""
                 thinks = thinking and (think_max_step is None or example["step"] <= think_max_step)
                 if thinks:
-                    target = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END + target
+                    prefix = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END
+                    target = prefix + target
                 if thinking and think_max_step is not None:
                     source = variant[0].get("rationale_id", example["id"])  # ask_cf: the original's steps
                     earlier = [(rationales or {}).get(f"{source}#{k}") if k <= think_max_step else None
                                for k in range(example["step"])]
                     attach_rationales(example["messages"], earlier + ([None] if example.get("recovery") else []))
+                metadata = {}
+                if read_loss:
+                    calls = [variant[0]["label"]["tool_calls"][example["step"]]] if example["target"] else []
+                    metadata["read_spans"] = read_call_spans(
+                        target, calls, variant[1], prefix=prefix, target_format=target_format) if calls else []
                 examples.append({**example, "tools": tools, "target": target, "noisy": noisy is not None,
-                                 "thinks": thinks})
+                                 "thinks": thinks, **metadata})
     return examples
 
 
@@ -102,7 +111,8 @@ def pack_examples(data) -> list[tuple[list[int], list[tuple[int, int]]]]:
     its own prompt (causal attention); any other example opens a new chain, e.g. a recovery branch or a
     chat template that re-renders earlier turns differently. Returns (token ids, [(target start, length)]).
     An item may carry a 4th value, the number of leading rationale tokens of its target (#214 R3); its span
-    is then (start, length, rationale tokens)."""
+    is then (start, length, rationale tokens). An optional 5th value is the read-token bool mask;
+    it follows the target unchanged through packing, including recovery branches."""
     chains, open_by_record = [], {}
     for record, prompt, target, *think in data:
         span = (len(prompt), len(target), *think)
@@ -140,13 +150,15 @@ def kd_loss(student_logits, spans, kd, device: str = "cuda"):
 
 
 def packed_loss(model, seq: list[int], spans, device: str = "cuda", rationale_weight: float = 1.0,
-                kd=None, kd_weight: float = 0.0):
+                kd=None, kd_weight: float = 0.0, read_loss_weight: float = 1.0):
     """Sum over the chain's targets of each target's mean token cross-entropy, i.e. the loss the
     unpacked loop computed per example. Logits only at target positions (logit i predicts token i+1).
     #214 R3: with rationale_weight != 1, a target's leading rationale tokens (3rd span value) count with
     that weight (Execution-First 2607.29175: loss on post-hoc rationales hurts the answer).
     #219: with `kd` (kd_targets of a teacher for this chain), (1 - kd_weight) * CE + kd_weight * KD."""
     import torch
+    if read_loss_weight != 1.0 and (kd is not None or rationale_weight != 1.0):
+        raise ValueError("read loss experiment requires plain CE and rationale weight 1")
     positions = [i for s, n, *_ in spans for i in range(s - 1, s + n - 1)]
     labels = torch.tensor([seq[i + 1] for i in positions], device=device)
     logits = model(input_ids=torch.tensor([seq], device=device),
@@ -155,12 +167,25 @@ def packed_loss(model, seq: list[int], spans, device: str = "cuda", rationale_we
     if kd is not None and kd_weight:
         ce = packed_loss_from(per_token, spans, rationale_weight)
         return (1 - kd_weight) * ce + kd_weight * kd_loss(logits, spans, kd, device)
-    return packed_loss_from(per_token, spans, rationale_weight)
+    return packed_loss_from(per_token, spans, rationale_weight, read_loss_weight=read_loss_weight)
 
 
-def packed_loss_from(per_token, spans, rationale_weight: float = 1.0):
+def packed_loss_from(per_token, spans, rationale_weight: float = 1.0, *, read_loss_weight: float = 1.0):
     import torch
     parts = per_token.split([span[1] for span in spans])
+    if read_loss_weight != 1.0:
+        if read_loss_weight != 2.0 or rationale_weight != 1.0:
+            raise ValueError("read loss experiment supports only multiplier 2 with rationale weight 1")
+        total = 0
+        for part, span in zip(parts, spans):
+            if len(span) != 4:
+                raise ValueError("read loss needs a mask for every target")
+            _, n, think, mask = span
+            if n <= 0 or len(mask) != n or any(type(v) is not bool for v in mask) or any(mask[:think]):
+                raise ValueError("invalid read mask or overlap with rationale")
+            weights = 1 + torch.tensor(mask, device=part.device, dtype=part.dtype)
+            total = total + (part * weights).sum() / n
+        return total
     if rationale_weight == 1.0:
         return sum(part.mean() for part in parts)
     total = 0
@@ -310,7 +335,8 @@ def train(args) -> None:
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
                                   noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
                                   thinking=_thinking(config), rationales=_rationales(args),
-                                  think_max_step=args.think_max_step, **_options(args)):
+                                  think_max_step=args.think_max_step, read_loss=args.read_loss_weight != 1,
+                                  **_options(args)):
         noisy += example["noisy"]
         try:
             text, _ = render_prompt(example["messages"], example["tools"], tokenizer,
@@ -323,7 +349,13 @@ def train(args) -> None:
         if args.rationale_weight != 1.0 and example.get("thinks") and THINK_END in example["target"]:
             head = example["target"][:example["target"].index(THINK_END) + len(THINK_END.rstrip())]
             think = len(tokenizer(head, add_special_tokens=False).input_ids)  # rationale + </think>
-        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, think))
+        mask = []
+        if args.read_loss_weight != 1:
+            marked_target, read_mask = tokenize_read_target(tokenizer, example["target"], example["read_spans"], end)
+            if marked_target != target:
+                raise ValueError("offset tokenization changed supervised target IDs")
+            mask = [read_mask]
+        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, think, *mask))
     print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
     opd_data = []
     if args.opd_records:  # #249: the student's own episodes, kd_only
@@ -418,7 +450,8 @@ def train(args) -> None:
                 checkpointing = wanted
             teacher = kd.get(id(chain)) if kd else None
             loss = packed_loss(model, seq, spans, rationale_weight=args.rationale_weight, kd=teacher,
-                               kd_weight=1.0 if args.opd_records and teacher is not None else args.kd_weight)
+                               kd_weight=1.0 if args.opd_records and teacher is not None else args.kd_weight,
+                               read_loss_weight=args.read_loss_weight)
             (loss / args.grad_accum).backward()
             running, counted = running + loss.item(), counted + len(spans)
             if do_step:
@@ -542,6 +575,8 @@ def main(argv=None) -> int:
     # P30-P34 (defaults reproduce LoRA v1-v3 data exactly)
     parser.add_argument("--rationale-weight", type=float, default=1.0,
                         help="#214 R3: loss weight of the rationale tokens of thinking targets (e.g. 0.2)")
+    parser.add_argument("--read-loss-weight", type=float, choices=(1.0, 2.0), default=1.0,
+                        help="#367 opt-in gold read-call token CE multiplier; original target-token denominator")
     parser.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1",
                         help="must equal prompt_version of the LLM config the adapter is deployed with")
     parser.add_argument("--normalize-digits", action="store_true", help="same as the ASR config option")
@@ -582,6 +617,10 @@ def main(argv=None) -> int:
     parser.add_argument("--probe", type=int, help="T4: train one step on each of the N longest chains, log VRAM/time, save nothing")
     parser.add_argument("--save-every-epoch", action="store_true", help="P3: also keep adapter_epoch<N> per epoch")
     args = parser.parse_args(argv)
+    if args.read_loss_weight != 1 and (args.mode != "train" or args.rationale_weight != 1
+                                     or args.kd_logits or args.kd_weight or args.opd_records
+                                     or args.extra_records):
+        parser.error("read loss requires train on gold records, rationale-weight 1 and no KD/OPD")
     if args.extra_records and not args.extra_catalog:  # the catalog alone is fine: OPD on app variants (#325)
         parser.error("--extra-records needs --extra-catalog")
     if args.mode in ("train", "kd-dump") and _thinking(json.loads(args.config.read_text(encoding="utf-8"))) != bool(args.rationales):
