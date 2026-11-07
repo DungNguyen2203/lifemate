@@ -52,8 +52,9 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | OPD 2 seed (04/11) | chưng cất on-policy thầy 27B NF4 | SLM | 64.43 |
 | v5_t2_rank64 (05/11) | LoRA rank 64 | SLM | 62.35 |
 | **OPD 7 seed (05/11)** | OPD + soup 7 seed | **SLM** | **66.33** (bản nộp chính) |
-| v5_t4_opd2r (06/11) | OPD vòng 2, 2 seed | SLM | **65.40** (+0.97 so OPD vòng 1 2 seed 64.43) |
+| v5_t4_opd2r (06/11) | OPD vòng 2, 2 seed | SLM | **65.40** (+0.97 so OPD vòng 1 2 seed 64.43, hoà < 2; theo hướng tốt) |
 | v5_t4_opdbf16 (07/11) | OPD vòng 1, thầy bf16 thay NF4, 2 seed | SLM | 65.37 (+0.94 so thầy NF4 64.43, hoà < 2) |
+| v5_t4_opd7_queueoff (07/11) | main OPD 7 seed, tắt queue (mỗi lần sinh chỉ chạy call đầu) | SLM | 66.02 (−0.31 so main 66.33, hoà; 18/634 dòng khác) → giữ queue ON |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
 
@@ -191,7 +192,7 @@ Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https:
 
 | Hướng | Việc | Job | Có file nộp khoảng | Issue |
 |---|---|---|---|---|
-| **OPD vòng 2: hấp thụ thầy tối đa** | học sinh OPD-7 tự giải 1220 record thầy giải đúng + **1086 biến thể app** (app/tool lạ) → thầy 8656 (NF4) chấm top-k → B + KD thuần, 2 seed → soup → public | 9885–9888 → dump NF4 10287 → train 9908, 9909 ✔ → soup 10662 (normal; h200node01 small/large draining từ 02:56 06/11) → public 10663 ✔ (RUN_ID 9911): 627 ok + 7 lỗi, p50/p95/max 8.7/16.3/25.6s, 240/634 dòng khác OPD7, `submission_v5_t4_opd2r.jsonl` | **65.40** (+0.97 so 64.43 cùng 2 seed: vòng 2 thắng) → seed 3–7 cùng công thức 10745–10749 → soup 10750 → public 10751 (`outputs/hpc/scripts/opd2x7.sh`); train vòng 3 10516/10517 hold để seed 3–5 chạy trước | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| **OPD vòng 2: hấp thụ thầy tối đa** | học sinh OPD-7 tự giải 1220 record thầy giải đúng + **1086 biến thể app** (app/tool lạ) → thầy 8656 (NF4) chấm top-k → B + KD thuần, 2 seed → soup → public | 9885–9888 → dump NF4 10287 → train 9908, 9909 ✔ → soup 10662 (normal; h200node01 small/large draining từ 02:56 06/11) → public 10663 ✔ (RUN_ID 9911): 627 ok + 7 lỗi, p50/p95/max 8.7/16.3/25.6s, 240/634 dòng khác OPD7, `submission_v5_t4_opd2r.jsonl` | **65.40** (+0.97 so 64.43 cùng 2 seed: hoà < 2, theo hướng tốt nên vẫn chạy 7 seed) → seed 3–7 cùng công thức 10745–10749 → soup 10750 → public 10751 (`outputs/hpc/scripts/opd2x7.sh`); train vòng 3 10516/10517 hold để seed 3–5 chạy trước | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | **OPD vòng 3** | thầy 27B học đủ 1545 (9905 ✔ NF4, 19h; kiểm 87.77 trên 100 mẫu đã học) → học sinh vòng 2 (soup 9910) tự giải 1545 + 1086 biến thể → thầy mới chấm → B + KD 2 seed → soup → public | 10511–10514 → 10515 → 10516, 10517 → 10518 → 10519 | ~07/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
 | OPD + biến thể app (CE) | công thức OPD 64.43 + 1086 biến thể làm CE, 2 seed (hold để vòng 2 chạy trước) | 9841, 9842 (hold lại để vòng 3 chạy trước) → 9843 → 9844 | ~08/11 | [#325](https://github.com/DungNguyen2203/lifemate/issues/325) |
 | OPD bf16 | logit thầy bf16 thay NF4, 2 seed | 9358 ✔ · 9359 → 9360 → 9361 ✔: 630 ok + 4 lỗi, max 29.3s, `submission_v5_t4_opdbf16.jsonl` | **65.37** (+0.94 so NF4 64.43, hoà; ~ OPD vòng 2 NF4 65.40): thầy NF4 đủ, giữ NF4 cho vòng sau (rẻ hơn, chạy được trên normal) | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
