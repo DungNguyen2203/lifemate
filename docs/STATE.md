@@ -78,6 +78,16 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 07/11, increment chất lượng#367: **incumbent66.33 không đổi**. Bản JSONL thật có trong checkout tại
+  `outputs/planner_next/reconcile-20261107/public_9731/submission.jsonl`, SHA256
+  `2d56c576a30e987405d795b4720ee1fe5758f8561be823a31f8f668a23386498`; tên `outputs/public/submission_v5_t4_opd7.jsonl`
+  trong handoff không có local. Recheck634uniqueIDs theo manifest, calls/hash khớpjournal,627OK/7step-limit,
+  0timeout,max28.598s. FTD chưa có studentgain; t183c đã dùng so rules1/rules3 nên chưa chứng minh untouched,
+  full453 có phần design-used. Chi tiết [increment15](planner-next-20261105/15-quality-increment-20261107.md).
+  CPU audit riêng train801/1602episodes: state đúng/call lệch là nhóm lớn nhất3.8784loss/100,
+  không phải publicgain. Kết quả #320 đã thu9121→9574:62.38→63.17,Δ0.79,P0.684; không phảiFTD.
+  Mapping execution9911 chưa khớp sacctCANCELLED với artifact đã có, đã báo#249. Không đổi selection/split/evaluator.
+
 - 07/11, operator làm rõ **ưu tiên hiện tại là tăng điểm public hướng tới90, không triển khai Docker/notebook**. Hạ ưu tiên công việc packaging chủ động của#367/#211; giữ evidence đã thu và lịch build16/11. OPD7/ON/ASR7244 public66.33 vẫn incumbent; còn23.67điểm tới mục tiêu90, chưa có bằng chứng đường cải tiến hiện tại bù đủ khoảng này. Theo dõi kết quả chất lượng R2/R3#249, ASR selector#359 và FTD của Duy#368; không takeover workstream hoặc tạo jobs trùng. Teacher88.66 trên t183c của#368 là diagnostic riêng, chưa student gain hoặc public score; không cộng vào66.33. Chi tiết checkpoint chất lượng ở[planner11](planner-next-20261105/11-current-roadmap.md#10-ưu-tiên-chất-lượng-theo-operator-0711-1737-ict).
 
 - 07/11, operator chỉ thị bỏ qua việc xác nhận A30 hay RTX5090: **không dùng câu trả lời về GPU BTC làm blocker hoặc tiếp tục yêu cầu operator xác nhận**. Tiếp tục packaging, notebook timing, dependency lock và hồ sơ training theo guide đã thu; khi có phép đo thì ghi đúng hardware thực tế và số đo, không tự gắn chứng nhận một máy chưa đo. Giới hạn30s/mẫu, lựa chọn OPD7/ON, build16/11 và quyền HPC/upload/merge không đổi. Ưu tiên kế tiếp#367/#211: adapter `/code/predict.sh`, `/result`, notebook chung inference path và tests; không cần chờ seed hoặc tải lại weights cho phần CPU này.

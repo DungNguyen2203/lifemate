@@ -1,5 +1,11 @@
 # 11 — Quyết định và bằng chứng hiện hành, 07/11/2026
 
+**Checkpoint chất lượng mới18:12–18:17ICT:** xem [increment15](15-quality-increment-20261107.md).
+R2/R3/FTD vẫn chưa final; đã thu baseline9121 và chuẩn bị paired subsets. Rehash incumbent9731
+khớp SHA2d56c576…/634IDs/journal. Mapping actual job9911 cần owner xác minh do sacctCANCELLED
+khác artifact hoàn chỉnh. FTD chưa chứng minh studentgain; t183c đã có exposure selectionrules1/rules3,
+không gọi untouched. Chọn một đề xuất read-target loss×2 dựa trên train801, chưa submit/trainer.
+
 **Ưu tiên operator cập nhật:** tăng chất lượng/điểm public hướng90; dừng đề xuất triển khai Docker/notebook như bước ưu tiên kế tiếp. Giữ evidence release và lịch16/11; [checkpoint chất lượng§10](#10-ưu-tiên-chất-lượng-theo-operator-0711-1737-ict) thay thứ tự công việc chủ động trước đó.
 
 Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy nhất `codex/planner-improvements`, base `92b73041c3c7dd9fea75d2ef756b3072991c5c83`. Operator giao thực thi tuần tự: cập nhật plan → selection/queue → thu OPD → chọn/freeze → qualification/release. [05](05-phases.md) là thứ tự thực thi; [12](12-release-freeze.md) là hồ sơ freeze còn điều kiện. Không tạo branch con, không đổi main, không tiếp quản jobs của thành viên khác.
