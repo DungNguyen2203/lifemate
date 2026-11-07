@@ -1,5 +1,7 @@
 # 11 — Quyết định và bằng chứng hiện hành, 07/11/2026
 
+**Ưu tiên operator cập nhật:** tăng chất lượng/điểm public hướng90; dừng đề xuất triển khai Docker/notebook như bước ưu tiên kế tiếp. Giữ evidence release và lịch16/11; [checkpoint chất lượng§10](#10-ưu-tiên-chất-lượng-theo-operator-0711-1737-ict) thay thứ tự công việc chủ động trước đó.
+
 Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy nhất `codex/planner-improvements`, base `92b73041c3c7dd9fea75d2ef756b3072991c5c83`. Operator giao thực thi tuần tự: cập nhật plan → selection/queue → thu OPD → chọn/freeze → qualification/release. [05](05-phases.md) là thứ tự thực thi; [12](12-release-freeze.md) là hồ sơ freeze còn điều kiện. Không tạo branch con, không đổi main, không tiếp quản jobs của thành viên khác.
 
 **Chọn hướng 2: OPD + soup. Incumbent vẫn OPD7 66.33, queue ON, ASR7244.** Hướng 3 không vào critical path final. Mục tiêu 90 chưa có bằng chứng đạt được: còn +23.67 điểm; không cộng headroom/gain từ các tập khác nhau thành dự báo. Có kết quả âm mới cho Compact/Program JSON; không chạy lại chúng chỉ vì plan cũ chưa biết kết quả.
@@ -130,3 +132,22 @@ Các finding có disposition **không đồng nghĩa mọi finding runtime đã 
 - E1 đã kiểm `model_audit --help` và đọc contract hiện hành; trang BTC chưa trả nội dung thể lệ đọc được. Chưa có model loading/timing A30/image qualification. Full suite local và dependency receipt ghi ở12, không suy pass GPU từ tests CPU.
 - Giữ ON trong lúc chờ. Nếu11118≤66.33 hoặc thiếu score tới10/11 12:00, kết thúc nhánh OFF cho final và bỏ C2/C3; không mở train probe để cứu candidate. Nếu cao hơn, chỉ bù evidence còn thiếu trong cap và quyền đã chốt.
 - Phần “Dựa trên” cũ của#249 (gate453) và#211 (8005/lịch10/11) đã lỗi thời so với STATE/comments mới. Phiên này dùng OPD7/ON66.33, public-highest và Docker16/11; không phục hồi các giả định cũ.
+
+## 10. Ưu tiên chất lượng theo operator, 07/11 17:37 ICT
+
+Script/notebook phục vụ đóng gói/đo lường; bản thân chúng không tăng điểm public. Operator đã sửa ưu tiên: tăng chất lượng hướng90 trước, không làm packaging chủ động lúc này. Giữ OPD7/ON/ASR7244 public66.33; khoảng cách23.67 chưa có cách bù đã được chứng minh. Không cộng điểm từ khác split/model hoặc coi teacher diagnostic là student/public score.
+
+| Workstream | Bằng chứng mới nhất | Việc quyết định chất lượng tiếp theo |
+|---|---|---|
+| R2/R3, owner#249 | Scheduler17:37:10747/48/49RUNNING;10750/51Dependency;10516chờslot,10517held;10518/19Dependency | Thu final stable outputs khi có; audit run→SHA→ownerpublicscore; cao hơn66.33 mới đổi quality incumbent |
+| FTD, Duy#368, hướng riêng không takeover | Owner16:55 thay pilot513 bằng2518synthetictrainrecords,100%envtrain801;11309/11310→11311→11312 đang pending. Teacher88.66/t183c là diagnostic; chưa studentgain | Đọc kết quả pilot453 với đúng baseline9121=62.38 và ASR6462; theo protocol owner để quyết định mở rộng full training, sau đó mới xác nhận public. Không so trực tiếp với66.33/ASR7244 |
+| ASRselector, owner#359 |11262chờslot; beam/voting trước không cải thiện; OFFpublic66.02 đãdừng | Chờ selector result trên train-heldout; không chạy lại probe cũ hoặc takeover selector; chỉ xét cấu hình kết hợp thực sự được đo |
+| Hướng riêng#363/#364 |11242chờslot; J2 chỉPASS_TECHNICAL_ONLY,0optimizerstep | Không diễn giải khả năng chạy/nhãn teacher thành gain; không mở Bv2 hoặc direction3 tự động |
+
+Pipeline#368 cũ11250–11253 đã bị owner hủy16:53:38; mốc “11250/11251 chạy” trong lịch mở10517 của#249 không còn xảy ra. Đã báo dependency cho owner; không tự thả hold, đổi priority hoặc can thiệp job. Cả3slot đang dùng nên không có cơ sở mở job trùng để tăng tiến độ.
+
+Đầu ra quyết định gần nhất là **student gain trên tập chưa học**, không phải thêm source hash hoặc một Docker image. Nếu pilot không chứng minh learner gain thì phân tích lỗi trên train/heldout đúng lineage trước khi mở rộng; không tune bằng nhãn hoặc phân tích từng ca public. Mục tiêu90 vẫn là mục tiêu, không là dự báo hoặc cam kết.
+
+Issue#368 ghi rd60/rd90 thuộc453 đã dùng rút luật teacher; t183c được owner báo chưa động tới. Vì vậy báo riêng các tập và lineage khi đọc11312, không gọi toàn453 là tập untouched cho mọi thành phần. Gain pilot/teacher và public phải giữ riêng.
+
+Lượt kiểm này0job mới/0GPU slice-hour. Raw scheduler local: `outputs/planner_next/quality-focus-20261107/`. squeue/sacct lúc17:37:41 đọc được; scontrol đầu lỗi do stdinCRLF, query lại bằngLF lúc17:38:09 thành công và giữ cả hai receipts. Không inference/SDK/model mới; không có final10751/10519 để thu. Các snapshot trước trong13 giữ ngày giờ gốc.
