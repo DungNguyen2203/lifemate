@@ -8,6 +8,8 @@ Resumable: decode skips (id, config) pairs already in the output.
     python -X utf8 training/asr_probe.py decode <data root> <split.json> <checkpoint dir> <out.jsonl> \
         [--order per_sample.json] [--limit N] [--configs b5,speed0.9_b5]
     python -X utf8 training/asr_probe.py score <data root> <out.jsonl>
+    python -X utf8 training/asr_probe.py rescore <data root> <out.jsonl> <checkpoint> <base LM> <planner> <scores.jsonl>
+    python -X utf8 training/asr_probe.py select <data root> <scores.jsonl>
 """
 import argparse
 import collections
@@ -104,20 +106,119 @@ def summarize(rows, refs, flag):
     return report
 
 
-def score(args):
+def _flagger(root):
     from lifemate.data import Dataset
     from lifemate.evaluation import fuzzy_fields
 
-    records = _records(args.root)
-    fuzzy = fuzzy_fields(Dataset(Path(args.root), "train").load_catalog())
-    rows = list(map(json.loads, open(args.out, encoding="utf-8")))
-    refs = {i: records[i]["audio_text"] for i in {r["id"] for r in rows}}
+    records = _records(root)
+    fuzzy = fuzzy_fields(Dataset(Path(root), "train").load_catalog())
 
     def flag(i, hyp):
         rec = records[i]
         return entity_error(rec["audio_text"], hyp, rec["label"]["tool_calls"], fuzzy,
                             datetime.fromisoformat(rec["context"]["current_time"]))
+    return records, flag
 
+
+def candidates(rows):
+    """Distinct hypotheses per clip (normalized), b5 1-best first, with how many configs' 1-best agree."""
+    by = collections.defaultdict(dict)
+    for r in rows:
+        by[r["id"]][r["config"]] = r["hyps"]
+    out = {}
+    for i, c in by.items():
+        order = ["b5"] + sorted(k for k in c if k != "b5")
+        seen = {}
+        for k in order:
+            for h in c.get(k, []):
+                seen.setdefault(" ".join(normalize(h)), {"hyp": h, "vote": 0})
+            if c.get(k):
+                seen[" ".join(normalize(c[k][0]))]["vote"] += 1
+        out[i] = list(seen.values())
+    return out
+
+
+def rescore(args):
+    """GPU: per distinct hypothesis, Whisper log-prob on the original audio and LM log-probs (base Qwen, planner)."""
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer, WhisperForConditionalGeneration, WhisperProcessor
+
+    records = _records(args.root)
+    cands = candidates(list(map(json.loads, open(args.probe, encoding="utf-8"))))
+    dev = "cuda"
+    proc = WhisperProcessor.from_pretrained(args.checkpoint, local_files_only=True)
+    tok = proc.tokenizer
+    tok.set_prefix_tokens(language="vi", task="transcribe", predict_timestamps=False)
+    prefix = len(tok("").input_ids) - 1  # <|startoftranscript|><|vi|><|transcribe|><|notimestamps|>, then <|endoftext|>
+    w = WhisperForConditionalGeneration.from_pretrained(args.checkpoint, local_files_only=True, dtype=torch.float16).to(dev).eval()
+    for i, cs in cands.items():
+        x = _pcm(read_wav(Path(args.root) / "train" / records[i]["audio"]))
+        feats = proc([x], sampling_rate=SAMPLE_RATE, return_tensors="pt").input_features.to(dev, torch.float16)
+        ids = [tok(c["hyp"]).input_ids for c in cs]
+        n = max(map(len, ids))
+        batch = torch.tensor([s + [tok.eos_token_id] * (n - len(s)) for s in ids], device=dev)
+        with torch.inference_mode():
+            enc = w.model.encoder(feats).last_hidden_state.expand(len(ids), -1, -1)
+            logp = w(encoder_outputs=(enc,), decoder_input_ids=batch[:, :-1]).logits.float().log_softmax(-1)
+        got = logp.gather(-1, batch[:, 1:, None])[..., 0]
+        for c, s, g in zip(cs, ids, got):
+            c["w"], c["wn"] = g[prefix - 1:len(s) - 1].sum().item(), len(s) - prefix
+    del w
+    torch.cuda.empty_cache()
+    for key, repo in (("q", args.lm), ("p", args.planner)):
+        if repo == "-":  # skip this LM
+            continue
+        lt = AutoTokenizer.from_pretrained(repo, local_files_only=True)
+        lm = AutoModelForCausalLM.from_pretrained(repo, local_files_only=True, dtype=torch.bfloat16).to(dev).eval()
+        head = lt("Người dùng nói với trợ lý ảo:").input_ids
+        for cs in cands.values():
+            ids = [head + lt(" " + c["hyp"]).input_ids for c in cs]
+            n = max(map(len, ids))
+            batch = torch.tensor([s + [lt.pad_token_id or 0] * (n - len(s)) for s in ids], device=dev)
+            with torch.inference_mode():
+                logp = lm(batch).logits.float().log_softmax(-1)
+            got = logp[:, :-1].gather(-1, batch[:, 1:, None])[..., 0]
+            for c, s, g in zip(cs, ids, got):
+                c[key], c[key + "n"] = g[len(head) - 1:len(s) - 1].sum().item(), len(s) - len(head)
+        del lm
+        torch.cuda.empty_cache()
+    with open(args.out, "w", encoding="utf-8") as f:
+        for i, cs in cands.items():
+            f.write(json.dumps({"id": i, "cands": cs}, ensure_ascii=False) + "\n")
+
+
+def pick(cs, lam, mu, lm="q"):
+    """Hypothesis maximizing Whisper log-prob + lam * LM log-prob + mu * vote; ties to the first (b5 1-best)."""
+    return max(cs, key=lambda c: c["w"] + lam * c.get(lm, 0) + mu * c["vote"])["hyp"]
+
+
+def select(args):
+    """Fit (lam, mu) on one half of the clips, report on the other half (both ways); entity error first, then WER."""
+    import hashlib
+    records, flag = _flagger(args.root)
+    rows = [json.loads(line) for line in open(args.scores, encoding="utf-8")]
+    err = lambda i, h: edit_distance(normalize(records[i]["audio_text"]), normalize(h))
+    half = lambda i: int(hashlib.sha1(i.encode()).hexdigest(), 16) % 2
+
+    def cost(sub, lam, mu, lm):
+        hs = [(r["id"], pick(r["cands"], lam, mu, lm)) for r in sub]
+        return sum(flag(i, h) for i, h in hs), sum(err(i, h) for i, h in hs)
+    grid = [(lam, mu) for lam in (0, .05, .1, .2, .3, .5, .75, 1) for mu in (0, .5, 1, 2, 4)]
+    words = lambda sub: sum(len(normalize(records[r["id"]]["audio_text"])) for r in sub)
+    for lm in ("q", "p"):
+        for h in (0, 1):
+            fit = [r for r in rows if half(r["id"]) == h]
+            test = [r for r in rows if half(r["id"]) != h]
+            lam, mu = min(grid, key=lambda g: cost(fit, *g, lm))
+            base, new = cost(test, 0, 0, lm), cost(test, lam, mu, lm)
+            print(f"LM {lm} fit half {h}: lam {lam} mu {mu} | test n {len(test)} entity errors {base[0]} -> {new[0]}, "
+                  f"WER {base[1] / words(test):.4f} -> {new[1] / words(test):.4f}")
+
+
+def score(args):
+    records, flag = _flagger(args.root)
+    rows = list(map(json.loads, open(args.out, encoding="utf-8")))
+    refs = {i: records[i]["audio_text"] for i in {r["id"] for r in rows}}
     print(json.dumps(summarize(rows, refs, flag), indent=1))
     secs = collections.defaultdict(list)
     for r in rows:
@@ -138,5 +239,11 @@ if __name__ == "__main__":
     s = sub.add_parser("score")
     s.add_argument("root")
     s.add_argument("out")
+    r = sub.add_parser("rescore")
+    for name in ("root", "probe", "checkpoint", "lm", "planner", "out"):
+        r.add_argument(name)
+    c = sub.add_parser("select")
+    c.add_argument("root")
+    c.add_argument("scores")
     a = p.parse_args()
-    decode(a) if a.cmd == "decode" else score(a)
+    {"decode": decode, "score": score, "rescore": rescore, "select": select}[a.cmd](a)
