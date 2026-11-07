@@ -1,6 +1,6 @@
 # 03 — Thiết kế ưu tiên: OPD giữ nguyên, queue OFF là một ablation
 
-Bản sửa theo [08](08-feedback.md), thay thiết kế Evidence Planner trên đường final. **Chưa triển khai thay đổi nào trong file này.** Interface bên ngoài vẫn `Planner.next_call(Request, tools, observations) -> ToolCall | None`; SDK, `contracts.py`, evaluator và format submission không đổi.
+Bản sửa theo [08](08-feedback.md), thay thiết kế Evidence Planner trên đường final. **Cập nhật 07/11: cờ queue OFF đã có trên main qua PR360; không triển khai lại.** Run11118 đang được #359 đo; chưa promote. Phạm vi hiện hành ở [11§4](11-current-roadmap.md#4-queue-off-phạm-vi-đã-giao-và-việc-còn-thiếu). Interface bên ngoài vẫn `Planner.next_call(Request, tools, observations) -> ToolCall | None`; SDK, `contracts.py`, evaluator và format submission không đổi.
 
 Trong bộ tài liệu này, “call-only” nghĩa là protocol hiện hành không có structured `<plan>`; vẫn giữ think bước0 budget64 của baseline, không đồng nghĩa tắt reasoning hiện có.
 
@@ -18,7 +18,7 @@ Trong bộ tài liệu này, “call-only” nghĩa là protocol hiện hành kh
 
 Đọc code main27aa9b5: [planner.py](https://github.com/DungNguyen2203/lifemate/blob/27aa9b5/src/lifemate/planner.py#L58) dùng queue khi call trước `executed=true`, `ok=true`, `done` không false và key khớp sample/số observation/tên tool. Nó chưa kiểm call sau có phụ thuộc giá trị observation mới hay không. **Đây là cơ chế có khả năng gây lỗi, chưa phải bằng chứng queue đang làm giảm điểm.**
 
-`output_contract.queue` trong config public là **chuỗi mô tả**, không phải công tắc thực thi. Không thể sửa chuỗi đó rồi tuyên bố đã tắt queue. Cần cờ riêng dự kiến `planner_queue_enabled: bool = true`, đi qua `planner_options` tới constructor; xác nhận caller bằng source khi triển khai. Không bật mặc định OFF.
+`output_contract.queue` trong config public là **chuỗi mô tả**, không phải công tắc thực thi. Không thể sửa chuỗi đó rồi tuyên bố đã tắt queue. Cờ thật đã có ởmain 92b7304: `queue_turns: bool = True`, đi qua `planner_options` tới constructor; launcher nhận `QUEUE=0`. Default vẫn ON. SFT/OPD huấn luyện target một call + end token sau observations thật; OFF gần cấu trúc train hơn queue tail. Tuy nhiên điều đó chưa cho biết tần suất multi-call, quality hoặc tail latency; không kết luận OFF chắc tốt hơn.
 
 ## 2. Ngữ nghĩa bắt buộc của queue OFF
 
@@ -29,20 +29,14 @@ Trong bộ tài liệu này, “call-only” nghĩa là protocol hiện hành kh
 5. Retry, lưu rationale bước0, sample-boundary cache reset, read-cache và handling `done:false` giữ nguyên. Không dịch chuyển deadline hay bỏ soft reserve để làm B có vẻ nhanh.
 6. Rollback chọn flag ON **từ đầu run**, không đổi chính sách sau một write hay theo sample ID.
 
-Pseudocode chỉ diễn tả delta, không là implementation có sẵn:
+Đoạn core đã có trong `planner.py` tại 92b7304 (retry, rationale và key giữ logic hiện hữu):
 
 ```python
-calls = checked_decode_with_existing_retry(raw_generation)
-if not calls:
-    return None
-if planner_queue_enabled:                  # default true, current behavior
-    self._queue = calls
-    return self._emit(request, observations)
-self._queue = []                            # discard unexecuted tail
-return calls[0]                             # next invocation generates again
+self._queue = calls if self.queue_turns else calls[:1]
+return self._emit(request, observations) if calls else None
 ```
 
-Actual implementation phải giữ các cập nhật rationale/key/counters quanh đoạn này. Không copy pseudocode bỏ qua logic hiện hữu.
+Không sửa whole-turn validation hoặc retry để cứu ứng viên. Metadata chưa đủ trong journal lịch sử; xem phase C của05 trước khi bổ sung.
 
 ## 3. Quan sát đủ để phân biệt lợi ích và chi phí
 

@@ -1,8 +1,10 @@
 # Planner kế tiếp: lộ trình từ public 66,33 sau phản biện
 
-**Bản sửa 05/11/2026 tối (ICT), theo [08-feedback](08-feedback.md). Chọn hướng 2: tiếp tục OPD vòng 2/3 + soup.** Hướng 3 — Evidence Planner — chuyển khỏi đường triển khai trước 16/11 sang nghiên cứu có điều kiện. Đây là sửa kế hoạch, chưa bật queue OFF, chưa train hay thay bản nộp.
+**Cập nhật 07/11/2026: chọn hướng 2 — OPD vòng 2/3 + soup.** Incumbent vẫn OPD7 66.33, queue ON. Đã có R2 hai seed 65.40 và teacher bf16 65.37; pipeline R2 bảy seed đang chạy. Cờ queue OFF đã merge PR360, run11118 đang chạy nhưng chưa được chọn làm bản chính. Hướng 3 tiếp tục nằm ngoài critical path final.
 
-Issue sửa plan: [#352](https://github.com/DungNguyen2203/lifemate/issues/352). Mốc kiểm lại: main `27aa9b5`, sau [PR351](https://github.com/DungNguyen2203/lifemate/pull/351). Nghiên cứu ban đầu ở [#345](https://github.com/DungNguyen2203/lifemate/issues/345), decision cần cập nhật phạm vi ở [#348](https://github.com/DungNguyen2203/lifemate/issues/348). Source anchors lịch sử trong01/02 vẫn pin commit đã đọc; bằng chứng mới được tách rõ.
+**Đọc [11 — Quyết định/bằng chứng hiện hành](11-current-roadmap.md), [05 — Năm phase thực thi](05-phases.md) và [12 — Hồ sơ freeze/release](12-release-freeze.md) trước.** Task hiện tại [#367](https://github.com/DungNguyen2203/lifemate/issues/367), một branch `codex/planner-improvements`; xử lý findings Claude PR366. Source đối chiếu92b7304, live server07/11 11:48 ICT; không submit job mới. Freeze còn thiếu exact source/full weight hashes và qualification BTC.
+
+Lịch sử bản sửa05/11: [#352](https://github.com/DungNguyen2203/lifemate/issues/352). Mốc kiểm lại: main `27aa9b5`, sau [PR351](https://github.com/DungNguyen2203/lifemate/pull/351). Nghiên cứu ban đầu ở [#345](https://github.com/DungNguyen2203/lifemate/issues/345), decision cần cập nhật phạm vi ở [#348](https://github.com/DungNguyen2203/lifemate/issues/348). Source anchors lịch sử trong01/02 vẫn pin commit đã đọc; bằng chứng mới được tách rõ.
 
 ## Quyết định và phạm vi
 
@@ -14,17 +16,17 @@ Issue sửa plan: [#352](https://github.com/DungNguyen2203/lifemate/issues/352).
 
 Giữ PhoWhisper-large7244, Qwen3.5-4B, rank16/alpha32, promptv3, think bước0 budget64, greedy, max_new_tokens448, retries1 và snaps hiện hành trong đối chứng. Bản OPD7 66,33 là mốc bảo đảm; vòng2/3 chỉ thay khi có kết quả đáp ứng quyết định hiện hành của STATE. “Soup7” là đích mở rộng **sau khi recipe thắng ở so sánh cùng số seed**, không phải tự động train thêm.
 
-Chỉ lấy hai phần mới vào đợt này:
+Hai phần bổ sung được tiếp nhận theo hiện trạng:
 
 1. **Audit CPU trên trace sau OPD**: xác định lỗi đầu tiên, bằng chứng đã có trước lỗi, queue có thực sự liên quan không, và loss còn có thể sửa. Dùng artifact đã có; thiếu trace ghi unknown.
-2. **Một ứng viên queue OFF trên đúng weights OPD7**, không retrain, không thêm `<plan>`, không thay prompt/decoder/snaps. Chỉ triển khai và đo sau khi phạm vi inference được duyệt; tổng ngân sách thăm dò tối đa2 slice-giờ khi có slot phù hợp. Không đủ thời gian/tài nguyên thì bỏ ứng viên, đường OPD vẫn tiếp tục.
+2. **Một ứng viên queue OFF trên đúng weights OPD7**, không retrain, không thêm `<plan>`, không thay prompt/decoder/snaps. Tiếp nhận PR360/run11118 đã có; chỉ bổ sung phép đo còn thiếu theo11§4. Ngân sách GPU bổ sung của#367 tối đa2 slice-giờ khi có slot phù hợp; usage11118 của#359 báo riêng, không ghi toàn chương trình là≤2h. Không đủ thời gian/tài nguyên thì bỏ ứng viên, đường OPD vẫn tiếp tục.
 
 **Lý do đổi quyết định:** bản cũ đặt lợi ích kiến trúc chưa đo lên trước bằng chứng public của OPD, dùng gate453 quá mạnh và dời việc bảo toàn OPD tới cuối. Timebox48h không hoàn lại GPU/thời gian đã lấy khỏi đường chính. Sửa cả đối chứng, lịch, ngân sách và tiêu chí dừng; không chỉ đổi tên hướng.
 
 ## Những điểm feedback được giữ có điều kiện
 
 - Prefix đổi làm logits KD cũ không còn đúng điều kiện. Tuy nhiên “mất khoảng3 điểm” không phải effect size OPD thuần: 66,33−63,21=3,12 còn gộp tăng số seed; đối chứng2 seed ghi nhận +1,22. Không cộng các hiệu ứng thành dự báo.
-- Queue OFF là thử nghiệm rẻ **tương đối**: không train nhưng có thể thêm nhiều generation, đổi phân phối trạng thái và gây timeout.
+- Queue OFF khớp cấu trúc train một call sau observation hơn multi-call tail. Đây chưa là bằng chứng tăng điểm: tần suất multi-call chưa đo, generation và trạng thái visited có thể đổi; timing vẫn phải kiểm.
 - Snapshot server cho thấy tài nguyên đang kín, không chứng minh lịch kín chắc chắn tới10/11. Lịch mới dựa vào kết quả/slot thực, không ETA cố định.
 - Timeout có thể làm mất điểm nhưng không mặc nhiên0 mọi mẫu: runtime giữ partial SDK log/hash. Phải báo score thực và trạng thái hoàn tất riêng.
 - Bằng chứng về semantic guard đủ để bỏ hard veto khỏi đợt này; chưa đủ để kết luận mọi thiết kế evidence tương lai đều vô ích.
@@ -45,11 +47,16 @@ Trước16/11: tối đa hóa cơ hội tăng điểm bằng OPD/soup đã có b
 | [02 — Research](02-research-evidence.md) | Paper/repo đối chứng; bổ sung train-only auxiliary rationale |
 | [03 — Thiết kế](03-planner-design.md) | Queue OFF cụ thể; hai lựa chọn evidence để nghiên cứu về sau |
 | [04 — Đánh giá](04-evaluation.md) | Sampling post-OPD, đối chứng, timing-first, stop/go và giới hạn suy luận |
-| [05 — Phase/task](05-phases.md) | Sáu phase, 15 task S/M, phụ thuộc, nghiệm thu, kiểm tra và rollback |
+| [05 — Phase/task](05-phases.md) | Năm phase, 11 task S/M cập nhật theo việc đã làm, dependencies, nghiệm thu, kiểm tra và rollback |
 | [06 — HPC/release](06-hpc-release.md) | Ưu tiên OPD, ngân sách nhỏ có điều kiện, lịch và đóng gói16/11 |
 | [07 — Sổ nguồn](07-source-audit.md) | Phạm vi nghiên cứu gốc và lần kiểm lại |
 | [08 — Feedback gốc](08-feedback.md) | Giữ nguyên nội dung người dùng |
 | [09 — Xử lý feedback](09-feedback-response.md) | Mỗi ý sửa/không sửa, căn cứ, file chịu tác động |
 | [10 — Audit CPU sau OPD](10-asr-postopd-audit.md) | Trần ASR +7.50 trên dev291, lỗi học sinh vòng 2, đối chiếu điều kiện mở lại hướng 3 |
 
-Bắt đầu ở P0: đọc kết quả #249 mới nhất, bổ sung phần thiếu của manifest ngay trong issue, rồi audit post-OPD. Không dựng phase manifest riêng, không mở hàng loạt task chưa bắt đầu. **GitHub Issues là nơi theo dõi thực thi**;05 là đặc tả backlog theo skill planning-and-task-breakdown, chưa phải danh sách công việc đã được phê duyệt/chạy. Không sửa STATE hay quyết định đã chốt chỉ vì plan được commit.
+Tiếp tục theo05: đồng bộ findings → khóa selection/queue → thu jobs hiện hữu → bù đúng phép đo thiếu → chọn/freeze → qualification/release. Tái dùng audit#357/#361, không chạy lại P0 hoặc cờPR360. **GitHub Issues là nơi theo dõi thực thi**; #367 ghi phần đã làm/còn chờ. Operator đã giao thực thi roadmap; điều đó không tự chứng nhận candidate hoặc cấp quyền đổi contract/train kiến trúc mới.
+
+| Tài liệu cập nhật | Nội dung |
+|---|---|
+| [11 — Hiện trạng và findings](11-current-roadmap.md) | Candidate matrix, selection, queue scope, F1–F10 và phép đo còn thiếu |
+| [12 — Freeze/release](12-release-freeze.md) | Hashes đã kiểm, trường còn thiếu, qualification và rollback |

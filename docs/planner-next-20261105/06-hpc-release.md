@@ -2,6 +2,10 @@
 
 ## 1. Dữ kiện vận hành được dùng
 
+**Cập nhật live07/11 11:48 ICT:**10746/11117/11118 đang chạy đủ3slot;10745done,10747pending,10748/49held;10750/51dependency;10515done,10516/17held.11124 và11127completed;11171/11173pending. R2hai seedđãcó65.40, bf16đãcó65.37. Xem[11](11-current-roadmap.md) để phân biệt kết quảowner và artifact đã kiểm. Không submit/cancel job trong#367.
+
+Đoạn dưới là **snapshot lịch sử05/11**, không dùng để suy trạng thái hiện tại:
+
 Đã kiểm scheduler, trạng thái job và đọc log/config liên quan **read-only ngày05/11 tối ICT**, sau khi đọc đầy đủ skill UIT và policy local. Không submit, cancel, hold/release, đổi dependency hay chạy training/test trên login. Báo cáo công khai này chỉ giữ kết luận phục vụ kế hoạch; thông tin tài khoản, endpoint, đường dẫn hạ tầng và raw queue không đưa vào Git.
 
 Các job đã được công bố trong [08](08-feedback.md)/[#249](https://github.com/DungNguyen2203/lifemate/issues/249): dump10287; train9908/9909; soup9910; public9911; teacher9905. **Tại lần kiểm, ba slot chạy đều đã có việc; dump hoàn tất, train round2 và teacher còn đang chạy, chưa có kết quả public round2.** Điều này phù hợp hướng2, chưa cung cấp dữ liệu quality để chọn round2 làm bản chính. ETA trong feedback là ước tính; không dùng để chứng nhận hoàn tất.
@@ -16,8 +20,8 @@ Các nhánh synth/teacher khác và công việc #320 phải đọc kết quả/
 | 2 | Mở rộng7 seed recipe thắng / OPD3 được duyệt | Do owner #249 cân theo kết quả và quota | Không suy lịch train chỉ từ ETA |
 | 3 | Artifact final, timing/qualification, đóng gói | Theo #211 và contract release | Giữ đủ thời gian cho bản bảo đảm |
 | 4 | Audit post-OPD trên CPU local | 0 GPU, tối đa một phiên audit ban đầu | Artifact được phép đọc, không môi trường/nhãn test |
-| 5 | Queue OFF stress + diagnostic | **Tối đa2 slice-giờ tổng**, một job nhỏ dự kiến | Slot trống thực, không trì hoãn ưu tiên1–3, scope được duyệt |
-| Hoãn | Evidence IR/codec, KD protocol mới, clean-fold retrain | **0 GPU trước final trong plan hiện tại** | Chỉ mở lại qua decision riêng theo03/04 |
+| 5 | Queue OFF: thu11118 trước, bổ sung train probe nếu còn cần | **Tối đa2 slice-giờ bổ sung do#367 launch**; usage11118 do#359 quản lý/báo riêng | Slot thật, không trì hoãnOPD/release; bỏ nhánh nếu không đủ evidence |
+| Hoãn | Evidence IR/codec, KD protocol mới, clean-fold retrain | **0 GPU do nhánh#367 launch** trước final | #363/#364 là workstream được operator riêng duyệt, không phải vi phạm budget này; không tự hủy/tiếp quản |
 
 Bỏ toàn bộ ngân sách80–100 slice-giờ của đề xuất cũ. “Một job small” là thiết kế tiết kiệm, **không bảo đảm** đủ cho mọi mẫu/lần chạy. 32stress×2 +120diagnostic×2 có trần thời gian tính mẫu khoảng2,53h nếu mỗi lượt đều30s, chưa tính load/warm-up/scoring. Vì vậy cap2h là **điểm dừng**, không là cam kết hoàn tất304 lượt: đo tốc độ stress rồi dự tính số mẫu còn chạy được; không nới budget âm thầm. Thiếu số mẫu đã đăng ký ⇒ inconclusive, không chọn subset hoàn tất thuận lợi để promote.
 
@@ -36,8 +40,8 @@ Nếu muốn full453×2, chỉ chạy khi dự báo bằng throughput thực cò
 
 | Khoảng | Việc theo thứ tự | Nếu điều kiện không đạt |
 |---|---|---|
-| 05–06/11 | P0 audit post-OPD, bổ sung manifest; nhận kết quả #249 khi có | Thiếu trace thì ghi coverage/unknown, không dùng taxonomy cũ thay kết quả mới |
-| 06–09/11 | P1 code queue flag/metadata chỉ sau scope duyệt; P2 stress/diagnostic khi có slot | Không slot hoặc tail fail: bỏ B, không lấy GPU của OPD |
+| 07/11 | PhaseA/B: tiếp nhận#357/#361/PR360, sửafindings/selection; thuartifact cũ | Không audit lại/viết lạiflag; ghi phầnthiếu |
+| 07–09/11 | PhaseC: thu10751/10519/11118 khi có; chỉbù phépđoqueue cònthiếu | Khôngslot/khôngđủevidence thìON, khôngduplicate |
 | **10/11 12:00** | Chốt queue candidate hoặc đóng nhánh cho final; rà điều kiện mở lại hướng3 | Không đủ bằng chứng ⇒ giữ ON; hướng3 tiếp tục hoãn |
 | Khi OPD2/3 có kết quả | P3 so cùng số seed, quyết định mở rộng recipe theo #249 | Không thắng thì giữ recipe cũ; không tự chạy5 seed theo lịch dự đoán |
 | **13/11** | Hạn nội bộ có candidate đã freeze để xác nhận public theo quyền | Chưa sẵn sàng thì final dùng incumbent, không thêm kiến trúc |

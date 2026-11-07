@@ -2,13 +2,15 @@
 
 Bản này thay toàn bộ gate G0/G1/G2 cũ. **Không còn “Δ453≥+2 ⇒ full-data Evidence Planner”.** Phân biệt ba câu hỏi: lỗi nào còn tồn tại sau OPD; queue OFF có đáng làm một candidate; candidate đóng băng có đủ bằng chứng thay bản chính không. Trả lời câu trước không tự trả lời câu sau.
 
+> **Cập nhật 07/11:** [11](11-current-roadmap.md) là quyết định selection/queue hiện hành. Tái dùng #357/#361 và11118 trước, không lặp audit/flag/job để khớp checklist 05/11. Các mục sampling dưới đây áp dụng cho phép đo bổ sung nếu thực sự cần.
+
 ## 1. Manifest đủ dùng, không thành phase riêng
 
 Bổ sung vào [#249](https://github.com/DungNguyen2203/lifemate/issues/249) khi bắt đầu audit, tham chiếu [01](01-audit-baseline.md) và [08](08-feedback.md):
 
 - Code SHA, weights/soup constituents + hash, base revision, tokenizer/config hash; r16/alpha32; ASR7244 và mask dữ liệu ASR đã thấy nếu tính generalization.
 - Config đúng public9731: v3/greedy/448/retry1/think0=64/snaps bốn loại; các flags/cache/steps/budget khác lấy từ artifact, không defaults.
-- Submission OPD7 SHA đầy đủ đã được operator báo; 634 dòng,627ok/7step-limit,max28,6s. Phân biệt operator đã kiểm với người audit đã tính lại; không coi634 dòng là634 mẫu hoàn tất.
+- Submission OPD7 đã được phiên07/11 copy và rehash, khớp SHA operator;634uniqueIDs,627ok/7step-limit,max28.598s. Xem12 để lấy hashes config/submission đã kiểm. Full weight/source freeze vẫn chưa đủ;634dòng không là634mẫu hoàn tất.
 - Trace nguồn của từng episode: rollout checkpoint, round, base sample ID, original/synthetic app, prompt/config, teacher provenance. Dump10287 gồm4555episode,2139 trên biến thể theo feedback; không đồng nhất4555 với4555 mẫu độc lập.
 
 Không yêu cầu retrain clean-fold hay rebuild manifest mọi job từ đầu để bắt đầu CPU audit. Thiếu trường nào cản kết luận nào thì ghi đúng trường đó; thiếu exact weights/config thì chưa chạy A/B.
@@ -61,19 +63,19 @@ Mỗi arm/sample/run có ToolEnv riêng đúng SDK. Không reset/clone để l�
 - Chạy A và B cùng allocation/profile/backend, warm-up theo contract; cân bằng thứ tự A/B giữa ID nếu runner cho phép an toàn. Nếu chỉ chạy theo block, ghi rõ thứ tự và nhiễu thời gian; không so B mới với max28,6 lịch sử khác tải.
 - Đo end-to-end từ phần input mà harness tính, gồm ASR/tool/transport; ghi p50/p95/p99/max, timeout, step-limit, generation/retry count. Token time riêng chỉ để giải thích.
 - **Dừng B** nếu xuất hiện timeout mới, lỗi schema/SDK/contract mới, hoặc mẫu vượt30s. Nếu A cũng vượt thì allocation chưa đủ chứng minh tính khả dụng: sửa/kiểm lại điều kiện bằng quyền riêng, không tăng deadline.
-- Guard thăm dò: max B<30s và p95 B không cao hơn p95 A quá0,5s. Đây là ngưỡng bảo thủ để bỏ ứng viên rủi ro, không kiểm định thống kê/A30 qualification. n=32 không đủ ước lượng p99 chắc chắn; max và toàn bộ tail rows phải được xem.
+- Guard: không mẫu B vượt30s, không timeout/contract regression mới. **Bỏ ngưỡng p95B≤p95A+0,5s trên32 mẫu** vì không ổn định. Báo paired per-ID time delta, p50/p95/p99/max và số>25s; n=32 không đủ ước lượng tail chắc chắn. A/A chỉ bổ sung nếu jitter quyết định pass/fail và còn budget; chưa đo A/A thì báo uncertainty, không đặt ngưỡng sau xem kết quả. Cùng job cũng không thay qualification BTC.
 - Chưa qua stress thì không chạy phần chất lượng lớn hơn. Không thêm train để cứu ứng viên queue.
 
 ### 3.3 Paired diagnostic nếu còn ngân sách
 
 Sau stress mới chạy A/B trên cùng tối đa120 original-train IDs đã khóa. Dùng lại kết quả stress cho IDs trùng **chỉ nếu điều kiện/run manifest đúng và cả hai arm đầy đủ**, không chọn kết quả tốt nhất từ nhiều lần. Prediction freeze trước scoring; dùng evaluator hiện hành.
 
-Báo mean Δ, wins/losses/ties, CI90/bootstrap và P(Δ>0) bằng `training/compare_runs.py`. Nếu có nhiều variants/base, aggregate ở base ID rồi bootstrap theo base. Báo sửa/hỏng theo loại lỗi, nhất là empty/ask/condition-false, và loss phát sinh do generation/tail tăng.
+Báo mean Δ, wins/losses/ties, CI90/bootstrap và P(Δ>0) bằng `training/compare_runs.py` khi mỗi row là một original base ID. Công cụ hiện tại bootstrap rowID; **chưa có groupbase bootstrap**. Nếu nhiều variants/base cần tiền xử lý aggregate+tests trước; không tuyên bố công cụ tự hỗ trợ. Báo sửa/hỏng theo loại lỗi, nhất là empty/ask/condition-false, và loss phát sinh do generation/tail tăng.
 
 **Đủ để cân nhắc candidate**, chưa đổi bản chính, khi đồng thời:
 
 1. Không phát sinh vi phạm contract/timeout; stress và diagnostic qua guard timing; report đủ các lỗi B làm hỏng.
-2. Δ>0 và P(Δ>0)≥0,8 trên mẫu ngẫu nhiên diagnostic; cơ chế queue có ít nhất một ca sửa được xác minh. CI bao0 hoặc gain tập trung vài mẫu: ghi yếu/inconclusive, không quảng cáo thắng.
+2. Nếu có exposure đủ để paired diagnostic hữu ích: báo Δ/P/CI/harms và ít nhất một cơ chế sửa được xác minh. P≥0,8 cũ chỉ là thống kê hỗ trợ, không là bằng chứng generalization. Exposure quá ít thì dừng với kết luận thiếu bằng chứng; không chạy thêm để săn P. Không dùng outputdiff public hoặc timing<1s làm queue exposure.
 3. Có thể hoàn tất đánh giá/release đúng lịch mà không chiếm chỗ OPD; owner duyệt candidate freeze.
 
 Ngưỡng này là **đề xuất sàng lọc nghiên cứu**, không thay STATE §4 và không dự báo public. Nếu Δ≤0, guard fail hoặc hết2 slice-giờ: default ON, đóng thí nghiệm với kết quả âm/thiếu bằng chứng. Không tăng ngân sách để săn significance.
@@ -85,6 +87,8 @@ Ngưỡng này là **đề xuất sàng lọc nghiên cứu**, không thay STATE
 Chỉ sau khi candidate đã freeze trên train mới cân nhắc một lần xác nhận aggregate public theo quyền/quota/STATE hiện hành. Không xem nhãn public, không phân tích per-case để sửa rules, không biến public thành vòng tối ưu flag/prompt. Nếu chưa được phép nộp, chuẩn bị artifact và để owner thực hiện; thiếu điểm xác nhận thì chưa promote. Public tăng vẫn không chứng minh private; công bố giới hạn.
 
 ## 4. OPD vòng2/3 vẫn là đường chính
+
+**Luật hiện hành:** giữ quyết định operator 04/11 — public cao hơn incumbent thì chọn về chất lượng, bằng/thấp giữ incumbent; không khôi phục gate+1.5/+2. Tách điều đó khỏi qualification để release và quyết định chi thêm GPU. R2+0.97 và bf16+0.94 đều là tăng quan sát nhỏ ở2seed; R2 đã được owner mở rộng, không có nghĩa phải mở rộng bf16. Chi tiết11§3 được khóa trước kết quả7seed tiếp theo.
 
 | So sánh | Mục đích | Quy tắc |
 |---|---|---|
@@ -101,4 +105,4 @@ Pilot chất lượng đầu tiên phải gồm OPD-only và ứng viên giữ O
 
 Giữ phân chia lineage cho app/audio chưa thấy trong nghiên cứu mới; teacher selection, synth descendants và ASR-seen mask phải thuộc train tương ứng. Không gọi kết quả full1545 là clean bằng cách đổi tên split. Chỉ xây lại clean study khi có tài nguyên riêng sau final.
 
-Chưa có kiểm chứng nào của phiên chỉnh docs này chứng minh gain queue, evidence hoặc90. [09](09-feedback-response.md) giải thích các kết luận định lượng không nhận nguyên văn từ feedback.
+Phiên07/11 đã kiểm lại artifact integrity/timing lịch sử, chưa đo gain queue/evidence/90 mới. [09](09-feedback-response.md) giải thích các kết luận định lượng không nhận nguyên văn từ feedback.

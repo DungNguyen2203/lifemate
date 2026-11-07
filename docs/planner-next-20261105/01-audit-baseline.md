@@ -1,5 +1,7 @@
 # 01 — Baseline, đường đi dữ liệu và chẩn đoán
 
+> **Snapshot lịch sử05/11.** Hiện trạng07/11, disposition Claude và kết quảR2/bf16 ở[11](11-current-roadmap.md); hashes đã recheck ở[12](12-release-freeze.md). Những câu “chưa có kết quả/chưa triển khai” bên dưới chỉ mô tả thời điểm snapshot, không là chỉ thị hiện hành.
+
 Nhãn: **[đã ghi nhận]** = số trong repo/issue/operator, chưa tái chạy; **[đọc code]** = hành vi ở snapshot được dẫn; **[đã kiểm artifact]** = đọc đúng config/log, không đồng nghĩa tái lập score; **[chưa đo]** = chưa có kết quả. Bản sửa05/11 tối kiểm lại main27aa9b5 và server read-only; source anchors flow lịch sử vẫn pin d436180.
 
 ## 1. Baseline dùng làm mốc

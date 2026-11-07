@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 05/11/2026, **bản nộp chính: OPD 7 seed, public 66.33** (9334 + 9335 + 9725–9729 → 9730 → 9731, `outputs/public/submission_v5_t4_opd7.jsonl`, trọng số `runs/wise_9730/merged` (chỉ đọc); luật mới: bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); OPD 2 seed 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99, LoRA rank 64 62.35; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
+> Cập nhật: 07/11/2026, **bản nộp chính: OPD 7 seed, public 66.33** (9334 + 9335 + 9725–9729 → 9730 → 9731, `outputs/public/submission_v5_t4_opd7.jsonl`, trọng số `runs/wise_9730/merged` (chỉ đọc); luật mới: bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); OPD 2 seed 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99, LoRA rank 64 62.35; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
 
 ## 1. Mục tiêu và hạn
 
@@ -15,9 +15,9 @@
 | Thành phần | Model | Vị trí (Datastore `/datastore/hangdv/lifemate/`) |
 |---|---|---|
 | ASR | **PhoWhisper-large** fine-tune toàn bộ, 6 epoch + SpecAugment + speed perturb (job 7244, A2 #73), beam 5. Thay 6462 ngày 29/10: public 50.93 vs 49.22 | `runs/asr_ft_7244` |
-| LLM | **Qwen3.5-4B** + LoRA, prompt **v3**, augmentation A1, lr 2e-4 (chọn 30/10 theo #128: fold lớn Qwen3.5 55.79 vs Qwen3 47.43; v3 +4.89). Bản nộp **final v2** train trên toàn bộ dữ liệu: job 7898 (train lại có FLA, vì 7727 timeout) → public 7728, `outputs/public/submission_final_v2.jsonl` (SHA256 `156f61ea…`), public **61.89**. Bản dự phòng: Qwen3 + v3 (7449, `outputs/public/submission_final_v1.jsonl`, 53.66) | `runs/planner_7898/merged` (`runs/planner_7727` là symlink tới đây) |
+| LLM | **Qwen3.5-4B OPD 7 seed**, rank 16 / alpha 32, prompt v3, think bước 0 / budget 64, greedy 448, retry 1, snaps date/minutes/free_text/email, queue ON. Public **66.33**, submission9731; R2 hai seed **65.40**, teacher bf16 **65.37** chưa vượt incumbent | `runs/wise_9730/merged` (chỉ đọc; chưa rehash toàn bộ weights) |
 
-Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 7244 1,609,692,160), đếm từ safetensors bởi `model_audit` (job 7774, 31/10; giới hạn <6B, LLM <5B: đạt). Còn dư 0.18B. Image Docker `lifemate:p24-asr2` còn chứa **LLM gốc**, cần build lại.
+Tổng **5,815,443,456** tham số (Qwen3.5 merged 4,205,751,296 + ASR large 7244 1,609,692,160), đếm từ safetensors bởi `model_audit` (job 7774, 31/10; giới hạn <6B, LLM <5B: đạt). Còn dư 0.18B. Docker gần nhất theo quyết định 03/11 là `lifemate:soup5-6381`, chứa soup5 B63.81; **chưa chứa OPD7**. Build lại ngày 16/11. Tham số ở đây là audit lịch sử, cần đối chiếu artifact release cuối.
 
 ## 3. Số đo mới nhất (proxy, không phải scorer BTC)
 
@@ -61,6 +61,8 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 4. Những thứ đã chốt (đổi phải mở issue `decision` trước)
 
+**Thứ tự hiệu lực metric:** quyết định operator 04/11 “public cao nhất là bản chính” thay các gate chọn bản chính trước đó. Các gate fold291/744/453 bên dưới là lịch sử theo ngày, dùng chẩn đoán/sàng lọc khi phù hợp lineage; không tự khôi phục +2 hoặc P≥0.8 làm điều kiện thay bản chính. Chọn về chất lượng vẫn tách khỏi qualification để release. Chi tiết [planner11](planner-next-20261105/11-current-roadmap.md#3-quy-tắc-chọn-ứng-viên--khóa-trước-kết-quả-tiếp-theo).
+
 - Dev split `outputs/dev_split/20261027/split.json` (SHA `e0c40d1b…`), dev30 `outputs/dev_split/20261027/dev30.json`.
 - **Quy tắc chọn (decision #128, 30/10, thay các gate cũ):** planner mạnh hơn trên e2e **fold lớn** (Δ > 0, P(Δ>0) ≥ 0.8) thì **đổi ngay**, kể cả đổi base (Qwen3.5); ASR chọn theo entity-error rồi WER (`training/compare_asr.py`, thêm WER FLEURS); **e2e dev291 chỉ tham khảo**; thời gian chỉ cần đúng điều kiện BTC ≤ 30s/mẫu (lề: max ≤ 25s trên MIG 1g.18gb).
 - **Thước đo chọn model (#45, E1 #64, 29/10):** chính là e2e trên **fold lớn** `data/app_holdout10/split.json` (SHA `03ac855e…`): hold-out 10 app chỉ có ở train (learning, video_meeting, bike_rental, loyalty, library, podcast_radio, home_energy, package_tracking, household_chores, subscriptions), base toàn bộ 1545 mẫu → **train 801 / dev 291**; planner chỉ train trên `train` 801. Xác nhận bằng public (không tune trên public). Gate: Δ ghép cặp ≥ +2 và P(Δ>0) ≥ 0.8 (`training/compare_runs.py`). Fold 5 app cũ (`data/app_holdout/split.json`, 154 mẫu, nằm trọn trong dev fold lớn) chỉ còn cho HB/H2/H3 (#45).
@@ -75,6 +77,10 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 - **`v4` (decision #124, 30/10):** v3 + một quy tắc trong system v1: tìm kiếm dùng nguyên văn lời người dùng, không có gì để lọc thì liệt kê không tham số. Chỉ dùng với adapter train bằng `--prompt-version v4`.
 
 ## 5. Quyết định gần đây
+
+- 07/11: **giữ hướng 2 OPD + soup, incumbent OPD7/ON 66.33**. R2 hai seed 65.40 (+0.97 so với R1 hai seed 64.43), teacher bf16 hai seed 65.37 (+0.94 cùng đối chứng) đều chưa vượt incumbent. Đây là tăng quan sát nhỏ; không dùng hai ngưỡng “thắng/hòa” khác nhau. Mở rộng R2 là quyết định ngân sách riêng, không tự mở rộng bf16.
+- 07/11, operator giao thực thi roadmap trên một branch `codex/planner-improvements`: tiếp nhận queue OFF PR360 như thí nghiệm, không mặc định promote; chỉ bù phép đo còn thiếu sau thu kết quả. **Bản chính vẫn ON**. Phạm vi ở decision#348 và [planner11](planner-next-20261105/11-current-roadmap.md); không đổi prompt/SDK/evaluator/deadline hoặc tự train hướng 3. Tiến độ jobs theo issue#367/#249/#359.
+- 07/11: rehash submission9731 khớp `2d56c576a30e987405d795b4720ee1fe5758f8561be823a31f8f668a23386498`; 634 unique IDs, 627 ok / 7 step-limit, 0 lost/timeout, p95/max 21.146/28.598s từ journal MIG. Đây là kiểm lại artifact, không phải chạy inference mới hoặc chứng nhận A30. [Hồ sơ freeze](planner-next-20261105/12-release-freeze.md) còn thiếu exact source, full weight hashes và qualification.
 
 - 04/11 22:00 (người dùng: "học trò phải hấp thụ toàn bộ thầy"): **OPD vòng 2** = rollout OPD-7 trên 1220 record thầy giải đúng + 1086 biến thể app (`opd_records.py --synthetic-runs`, PR #337) → dump 8656 NF4 → B + KD, 2 seed (9885–9893, `outputs/hpc/scripts/opdmax.sh`, cây `lifemate337`). Thầy 1545 bf16 (9884, PR #338) chờ large cho vòng 3. Huỷ OPD-ext 9733–9739 và 9757–9764.
 - 05/11 trưa: **OPD 7 seed public 66.33** (+1.90 so OPD 2 seed) → bản nộp chính mới; seed và OPD cộng dồn. Vòng 2/3 thắng 64.43 ở 2 seed thì làm 7 seed.
@@ -128,7 +134,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 6. Rủi ro đang mở
 
-1. Thời gian: dev291 max 13.4s trên MIG sau P30 (warm-up ngoài deadline); chưa đo A30.
+1. Thời gian: OPD7 public9731 max28.598s, 7/634 mẫu >25s trên MIG; R2 hai seed max25.580s, bf16 max29.308s. Không là timing A/B cùng allocation; **A30/harness BTC chưa xác minh**, ảnh hưởng release. Image hiện có còn là soup5 B63.81.
 2. ASR nghe nhầm tên riêng, động từ vẫn là nguồn mất điểm lớn nhất: với ASR 7244 trên dev291 (giọng chưa nghe, planner 8664 chưa học dev291), transcript gold hơn **+7.50** (CI90 [4.43, 10.76], 8665 vs 8666, #357); giọng Đà Nẵng WER 17.7% so với Hà Nội 8–9%.
 3. Hợp đồng Docker là giả định của đội ([container-contract](container-contract.md)), chưa có hướng dẫn BTC.
 4. Bảng dev30 trộn ba thay đổi cùng lúc (v1→v3, greedy→beam 5, CPU→GPU); N=30.

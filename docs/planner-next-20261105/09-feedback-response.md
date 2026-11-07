@@ -1,5 +1,9 @@
 # 09 — Xử lý feedback: sửa gì, không nhận gì và vì sao
 
+> **Snapshot lịch sử05/11.** Hiện trạng07/11, disposition Claude và kết quảR2/bf16 ở[11](11-current-roadmap.md); hashes đã recheck ở[12](12-release-freeze.md). Những câu “chưa có kết quả/chưa triển khai” bên dưới chỉ mô tả thời điểm snapshot, không là chỉ thị hiện hành.
+
+> **Hiệu chỉnh F2/F9:** cờ `queue_turns` đã merge PR360. OFF gần cấu trúc train một-call sau observation; chưa chứng minh tốt hơn và chưa đo exposure. Hai dẫn chứng augfix+6.98 vàthink0+augfix+3.74 trong08 cùng dẫn tới một submission finalv4, không phải hai public độc lập; kết luận453yếu còn được hỗ trợ bởi đảo chiềuA/B vàRFT. Giữ08nguyênbyte; không nhận ngưỡng public mới trái quyết định04/11.
+
 **05/11/2026 tối, issue [#352](https://github.com/DungNguyen2203/lifemate/issues/352).** Đọc toàn bộ[08-feedback](08-feedback.md), kiểm main27aa9b5/STATE/issue OPD, đọc config và log server bằng thao tác read-only, kiểm lại paper về distillation. File08 giữ nguyên.
 
 **Kết luận đổi:** hướng2 — OPD vòng2/3 + soup — là đường chính tới16/11. Evidence Planner hướng3 không còn trên lịch final. Audit post-OPD và một queue-OFF ablation có điều kiện là hai phần giữ lại. Đây là quyết định của bản kế hoạch, chưa phải phê duyệt thực thi hay thay bản nộp trong STATE.

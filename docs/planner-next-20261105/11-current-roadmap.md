@@ -1,0 +1,106 @@
+# 11 — Quyết định và bằng chứng hiện hành, 07/11/2026
+
+Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy nhất `codex/planner-improvements`, base `92b73041c3c7dd9fea75d2ef756b3072991c5c83`. Operator giao thực thi tuần tự: cập nhật plan → selection/queue → thu OPD → chọn/freeze → qualification/release. [05](05-phases.md) là thứ tự thực thi; [12](12-release-freeze.md) là hồ sơ freeze còn điều kiện. Không tạo branch con, không đổi main, không tiếp quản jobs của thành viên khác.
+
+**Chọn hướng 2: OPD + soup. Incumbent vẫn OPD7 66.33, queue ON, ASR7244.** Hướng 3 không vào critical path final. Mục tiêu 90 chưa có bằng chứng đạt được: còn +23.67 điểm; không cộng headroom/gain từ các tập khác nhau thành dự báo. Có kết quả âm mới cho Compact/Program JSON; không chạy lại chúng chỉ vì plan cũ chưa biết kết quả.
+
+## 1. Phân biệt nguồn và thời điểm
+
+- Claude: [PR366](https://github.com/DungNguyen2203/lifemate/pull/366), report `10-claude-verification.md` ở commit `e8955ff77ffdbb98b84216ac06c824964b4d195e`. PR chưa merge khi kiểm; không coi file đó đã có trên main, không sửa lời của reviewer. Kết luận của Claude: READY WITH CONDITIONS cho plan/OPD, NOT READY cho release; Claude không truy cập được HPC trong phiên review.
+- Lần kiểm này: SSH read-only **07/11 11:48 ICT**, scheduler và metadata của các job đã có. Không submit/cancel/hold/release job; không đọc `*_environment/`.
+- Thu bản sao config, submission, journal của 9731/9911/9361 về `outputs/planner_next/reconcile-20261107/` (ignored), tính SHA và thống kê CPU local. Chỉ kiểm cấu trúc/ID/trạng thái/thời gian được ghi; không chấm lại public, không suy hash SDK đúng bằng cách replay.
+- Điểm public trong bảng là kết quả owner ghi tại [#249](https://github.com/DungNguyen2203/lifemate/issues/249). Số chẩn đoán #361/#363 là báo cáo của owner, chưa được phiên này tái chấm.
+
+## 2. Candidate matrix và quyết định
+
+| Ứng viên | Public do đội báo | So đúng đối chứng | Kiểm lại artifact trong phiên này | Quyết định |
+|---|---:|---|---|---|
+| R1 OPD 7 seed, 9730 → 9731, ON | **66.33** | Incumbent | 634 unique; 627 ok, 7 step-limit; SHA khớp | Giữ bản chính; chuẩn bị freeze/rollback |
+| R2 2 seed, 9908/9909 → 9910 → 9911 | 65.40 | +0.97 so R1 2 seed 64.43; −0.93 so incumbent | 634 unique; 627 ok, 7 step-limit | Đã được owner mở seed 3–7; thu pipeline đó, không tạo pipeline mới |
+| R1 teacher bf16, 9360 → 9361, 2 seed | 65.37 | +0.94 so R1 NF4 2 seed 64.43; −0.96 so incumbent | 634 unique; 630 ok, 4 step-limit | Không thay incumbent; không mở thêm 5 seed theo mặc định |
+| R2 7 seed, 10745–10749 → 10750 → 10751 | Chưa có | So với 66.33 khi hoàn tất | 10745 done; 10746 running; 10747 pending; 10748/49 held | Chờ pipeline hiện hữu |
+| R3, 10515 → 10516/17 → 10518/19 | Chưa có | Recipe 2-seed trước, final so incumbent sau | Dump10515 completed; train10516/17 held | Dump xong không phải model thắng; không tự release holds |
+| Queue OFF, đúng OPD7, 11118 | Chưa có | Tách khỏi effect weights/recipe | Run đang chạy; config thực có `queue_turns:false` | Chỉ ứng viên thí nghiệm, chưa promote |
+
+Run ID9911 là namespace artifact; scheduler thay thế là10663 theo #249. Không vì khác job ID mà chạy lại inference.
+
+Thời gian journal, percentile **nearest-rank**, tính lại trên cả634 mẫu gồm partial:
+
+| Run | p50 / p95 / p99 (s) | max (s) | >25s / >30s | Timeout / mất mẫu |
+|---|---|---:|---:|---:|
+| 9731 | 10.925 / 21.146 / 25.045 | 28.598 | 7 / 0 | 0 / 0 |
+| 9911 | 8.663 / 16.303 / 21.668 | 25.580 | 1 / 0 | 0 / 0 |
+| 9361 | 11.120 / 21.284 / 25.926 | 29.308 | 8 / 0 | 0 / 0 |
+
+Đây là các run lịch sử trên MIG, không phải timing A/B cùng allocation, cũng không là A30 qualification. Chênh thời gian không được gán riêng cho recipe. Cả ba có7/7/4 lỗi **step-limit**, không gọi chúng là timeout hay 634 mẫu hoàn tất.
+
+## 3. Quy tắc chọn ứng viên — khóa trước kết quả tiếp theo
+
+1. **Sàng lọc tính hợp lệ trước khi xếp hạng:** input/output đúng contract, đủ unique IDs, không lost/fake rows, đúng source/config/weights, SDK đúng ranh giới, không train/tune test. Artifact bị lỗi nghiêm trọng không được promote vì điểm cao. Step-limit có partial SDK thật phải báo riêng, không tự loại vì thiếu “ok”.
+2. **Bản chính:** giữ quyết định operator 04/11: public aggregate cao hơn incumbent thì chọn làm bản chính về chất lượng; bằng hoặc thấp hơn thì giữ incumbent. Không dựng lại gate +1.5/+2. Cải thiện nhỏ được gọi “điểm quan sát cao hơn”, không “thắng có ý nghĩa thống kê”. Không tính CI public khi không có nhãn và không gọi ±1.5 lịch sử là CI cho run mới.
+3. **Release:** bản chính về chất lượng chỉ được đóng gói/nộp khi qua provenance, giới hạn model/context, offline/SDK và timing theo contract BTC. Thiếu A30/harness thì `NOT_VERIFIED`, không tự suy đạt từ MIG. Chưa đủ điều kiện trước cutoff thì chọn fallback đủ điều kiện; hiện chưa xác nhận fallback nào đã qua A30.
+4. **Mở rộng recipe khác với chọn bản chính:** so cùng số seed và config để sàng lọc, sau đó xét chi phí/rank/lineage/tail và thời gian còn lại. Hai chênh +0.97 và +0.94 đều là cải thiện quan sát nhỏ so R1 2-seed; không gọi một bên “thắng rõ”, bên kia “hòa” bằng hai ngưỡng khác nhau. R2 đã được owner mở rộng nên thu kết quả trước; không nhân đôi ngân sách để mở cả bf16 chỉ vì điểm gần nhau. Một expansion mới phải ghi đối chứng, lợi ích kỳ vọng, ngân sách và điều kiện dừng **trước khi submit**.
+5. **Public không thành tập thiết kế:** freeze candidate/config trước một xác nhận aggregate, không xem nhãn/per-case để sửa rules hoặc chọn output theo ID. Mỗi candidate một submission có provenance; chỉ chạy lại khi lỗi vận hành được ghi trước, không lặp để săn score. Queue và recipe là hai can thiệp; không giả định cộng dồn.
+
+## 4. Queue OFF: phạm vi đã giao và việc còn thiếu
+
+Operator hiện đã giao chốt phạm vi và thực thi roadmap. Ghi nhận ở decision [#348](https://github.com/DungNguyen2203/lifemate/issues/348): tiếp nhận cờ đã merge PR360 và kết quả11118; **default/runtime bản chính vẫn ON** cho tới khi đủ bằng chứng. Không có quyền ngầm đổi prompt, decoder, snaps, deadlines, evaluator, `<plan>` hay trainer.
+
+- Code tại92b7304 dùng `queue_turns` (models → planner), mặc địnhTrue; `QUEUE=0` là launcher switch. OFF giữ whole-turn validation/retry/rationale rồi `calls[:1]`. Không làm lại P1.1.
+- SFT/OPD target một call mỗi bước + end token sau actual observations; OFF phù hợp cấu trúc đó hơn multi-call tail. **Độ khớp định dạng không chứng minh chất lượng, tần suất multi-call hoặc tail latency**. Chính sách ON/OFF vẫn có thể đi qua những trạng thái khác nhau vì lựa call khác nhau.
+- Thu11118 trước: exit status,634unique/lost/partial, config diff, hashes, p50/p95/p99/max, >25/>30, aggregate score khi owner công bố. Không chạy public OFF thứ hai hoặc dev10759 với weights8005 đã mất.
+- Trace9731/9911/9361 chỉ có decisions/step times; **chưa đủ đo exposure**. `benchmark.queued_calls` dùng ngưỡng thời gian<1s, không phải counter; không dùng nó để chốt F2. Số output khác nhau giữa11118 và9731 cũng không là số queue-hit (khác source/backend/run có thể ảnh hưởng).
+- Chỉ bổ sung instrumentation trực tiếp nếu kết quả11118 còn tạo lý do giữ candidate: per-sample `generations`, `retries`, `multi_call_generations`, `queue_emits`, `discarded_tail_calls`; field version, reset mẫu, propagation qua worker, không vào prompt/SDK log. Tests fake backend phải chứng minh không đổi calls/hash. Không gắn metadata sau vào run đã chạy rồi nói run đó có counter.
+- Phép đo train bổ sung phải pre-register IDs, source/config và chạy paired trong cùng allocation; stress32 tối đa rồi random≤120 khi có ích. Không tự tạo job lúc3 slot đang dùng. Tổng **GPU bổ sung do #367 launch ≤2 slice-giờ**, không cộng11118 của #359 vào rồi tuyên bố toàn chương trình ≤2h. Đếm usage của11118 riêng khi xong.
+- **Bỏ gate cứng p95B≤p95A+0.5s trên32 mẫu.** Giữ max≤30s/no new timeout/contract regression; báo paired per-ID delta, quantiles và count>25s. Nếu nghi khác biệt do jitter, chỉ thêm A/A trên chính stress frame nếu còn budget; không có A/A thì báo uncertainty, không đặt ngưỡng significance mới sau xem số.
+- Ít/không exposure trên train: dừng nghiên cứu cơ chế với kết luận “chưa có bằng chứng lợi ích trên frame này”; không chạy thêm để săn P≥0.8. Có exposure và gain thì dùng paired diagnostic+harms để hỗ trợ quyết định, không ngoại suy public. Không đủ source/timing/quality evidence tới10/11 12:00 ⇒ giữON cho final.
+
+**Stop/go cho candidate OFF được khóa trước khi có score11118:** public≤66.33 hoặc chưa có score đến cutoff thì giữ ON, không mở train probe để cứu kết quả. Nếu public>66.33, chỉ giữ OFF trong danh sách cần qualification: phải xác minh source/config/weights, không có timeout/vi phạm mới và có paired train evidence về cơ chế/harms; ít nhất một ca sửa được phải có evidence thực, Δ diagnostic phải dương nếu chạy đủ mẫu đã đăng ký. Nếu trace không đủ, timing bất định hoặc không tìm thấy cơ chế trong budget thì ghi inconclusive và giữ ON. Điểm public cao không tự đóng các finding này. Đây là gate cho thay đổi policy queue; không khôi phục ngưỡng +2 để chọn weights OPD.
+
+11118 đã đi trước trình tự cũ: ghi **protocol deviation**, không viết lại lịch sử thành stress/metadata đã pass. Không cần chạy lại đủ checklist cũ chỉ để che deviation; thiếu phép đo nào cản quyết định thì bổ sung đúng phép đó.
+
+## 5. Xử lý từng finding Claude
+
+| Finding | Quyết định | Sửa / căn cứ / còn thiếu |
+|---|---|---|
+| F1 queue scope và trình tự | Nhận | P1.1 done theoPR360;11118 experimental; cập nhật348, phase thu kết quả trước; chưa promote và chưa khẳng định đã qua C1/C2 |
+| F2 train format | Nhận phần source, không nhận kết luận quá mạnh | Sửa03/04; OFF gần cấu trúc train, nhưng chưa đo multi-call. Bác việc dùng diff public hoặc <1s như queue frequency; không tự bỏ kiểm timing |
+| F3 luật chọn | Nhận sự bất nhất, không nhận ngưỡng thay thế ví dụ | Giữ luật public cao nhất operator đã chốt; tách ranking/expansion/qualification, ghi cả65.40 và65.37 cùng cách diễn đạt |
+| F4 hướng3 dùng GPU | Nhận cập nhật hiện trạng | #363/#364 được operator của workstream duyệt; budget0 GPU chỉ áp dụng nhánh kiến trúc trong plan này. Không kết luận vi phạm và không hủy jobs người khác |
+| F5 audit khác protocol | Nhận có giới hạn | Tái sử dụng#357/#361, đóng phần thu thập hiện hữu; phần queue exposure/r_i chuẩn vẫnpartial. Không gọi3.3 của#357 là H_supported của04; không làm audit từ đầu |
+| F6 p95+0.5 | Nhận | Loại gate nhiễu, dùng paired timing cùngjob; A/A có điều kiện khi quyết định phụ thuộc jitter, không bắt buộc một GPU job mới |
+| F7 release/timing/CI | Nhận | Hồ sơ12 ghiNOT_READY; không coi model4B hoặc H200 là đủ; CI thiếutorch/numpy theoClaude làgap môi trường, không được báo full suite pass. Phiên docs này không cài ML hay đổi CI để lấy màu xanh |
+| F8 bootstrapbaseID | Nhận | `compare_runs.py` chỉ paired row ID. Random originals duy nhất không cần công cụ mới; nếuvariants thì tiền xử lý base-level+tests trước bootstrap, chưa tuyên bố đã triển khai |
+| F9 đếm trùng augfix | Nhận | Hai mô tả trong08 là một submission finalv4; giữ08 nguyên byte, ghi correction tại09. Kết luận453yếu vẫn có chứng cứ đảo chiềuA/B vàRFT độc lập |
+| F10 staleness | Nhận | README/03–06/STATE cập nhật;01/07/09 giữ snapshot có nhãn lịch sử và link bản này, không để timeline cũ thành chỉ thị mới |
+
+Các finding có disposition **không đồng nghĩa mọi finding runtime đã đóng**: queue exposure, timing chính thức, source lineage đầy đủ và full weight hashes còn thiếu.
+
+## 6. Audit hiện hữu và workstream bên ngoài
+
+- [#357](https://github.com/DungNguyen2203/lifemate/issues/357), [10-asr](10-asr-postopd-audit.md): +7.50 gold−ASR với planner8664 cũ, không phải phép đo OPD7; student R2 sampling T0.7 và cross-fit transcripts khác cấu hình deploy. Phần3.3 điểm loss chưa được review bằng prefix nên không phải gain có bằng chứng. Dự báo67–68 trong report là ý kiến tác giả, không phải cam kết plan.
+- [#361](https://github.com/DungNguyen2203/lifemate/issues/361): J0 gồm120 random +40 targeted trên **fold801**, H_lower3.33/H_upper4.11 theo owner, chủ yếu dạng cộng hai khoản. Frame này khác original-train toàn1545; không gộp với#357 hoặc ngoại suy public. Đủ để đặt câu hỏi hẹp, chưa mở architecture.
+- [#363](https://github.com/DungNguyen2203/lifemate/issues/363#issuecomment-6702080497): clean64 native OPD7 **76.3889**, Compact **50.9164**, Program JSON **35.7292**; job11124 completed23m01. Theo owner, tính cả run bị loại do leakage là0.5086 slice-giờ. Program dùng0/134 DSL expressions, nhiều lỗi parse STOP; chưa đủ để kết luận execution engine vô ích trong mọi thiết kế, nhưng **không có căn cứ đầu tư final vào protocol này**. Đây là64 mẫu train-seen chẩn đoán, không so với66.33 public. Run11120 bị loại hoàn toàn khỏi bằng chứng chất lượng.
+- Spark11171 của#363 pending. [#364 cập nhật11127](https://github.com/DungNguyen2203/lifemate/issues/364#issuecomment-6702437766) báo probe hoàn tất,32 forward/backward khô, VRAM đỉnh13.244GiB, **0 optimizer step**, hash LoRA không đổi. Gate vẫn **NOT_READY** vì ETA có đệm7.63–7.86h/arm vượt6h. Owner đã submit11173 để kiểm packing, tái dùng ASR cache; tổng trần hai probe3581s<1h. Đây là số owner báo, chưa tái đo. Không chạy lại ASR/probe và không tự mở training Bv2.
+- Jobs10746/11117/11118 dùng3 slot lúc kiểm. Plan#367 ưu tiên **thu kết quả OPD → release evidence → đo queue còn thiếu**; không có quyền sắp lại ưu tiên toàn nhóm. Khi tranh slot cần ghi owner/phụ thuộc ở issue, không âm thầm hold/cancel.
+
+## 7. Bằng chứng còn thiếu và cách lấy không trùng
+
+| Thiếu | Lấy từ đâu trước | Chỉ làm thêm khi nào | Chặn kết luận nào |
+|---|---|---|---|
+| R2 bảy seed / R3 score | #249,10751/10519; config+journal+submission | Job lỗi thì owner quyết định recovery theo log; không submit song song | Thay66.33 |
+| OFF aggregate/tail | #359,11118 đang chạy | Chưa có artifact cuối thì chờ; không rerun cùng public | Promote OFF |
+| Queue exposure | Raw generations nếu owner có; journal hiện không có | Instrumentation và train probe có điều kiện ở§4 | Claim về cơ chế/tần suất queue |
+| Exact source của9731 và checksum weights ASR/LLM/tokenizer | Manifest, image audit hoặc log đã có của owner | Hash trong allocation được duyệt hoặc trên bản copy local đã có; không đọc8GB để hash trên login | Freeze tái lập/release |
+| Timing BTC, harness, driver, entrypoint | Thông báo chính thức và release owner#211 | Qualification trên hardware đúng khi có quyền/resource | READY_FOR_SUBMISSION |
+| CI/full suite | Workflow logs và môi trường đúng dependency | Sửa môi trường bằng task có scope riêng trước behavior/release; không skip tests | Chứng nhận behavior/release |
+
+Trang [cuộc thi chính thức](https://challenge.zalo.ai/) được mở07/11 nhưng không trả nội dung thể lệ đọc được qua web tool. Vì vậy hạn/contract trong repo vẫn cần đối chiếu portal/thông báo trước upload; lần này **không chứng nhận lại** entrypoint/A30/warm-up/deadline BTC.
+
+## 8. Kiểm tra thay đổi của phiên này
+
+- `PYTHONPATH=src python -X utf8 -m unittest tests.test_planner tests.test_cli_infer tests.test_compare_runs tests.test_postopd_audit`: **33 tests OK** trên Python local. Đây là focused CPU tests cho các giả định source liên quan, không phải full suite hoặc phép đo model.
+- Script audit local xác nhận các invariants của ba bộ634 mẫu và hashes ở12; không chạy SDK hoặc chấm public.
+- Kiểm137 relative links trong thư mục: không có target file thiếu. Năm phase/11 task đủ dependency, AC, verification, checkpoint; `git diff --check` sạch ở phạm vi docs.
+- Feedback08 SHA256 vẫn `7177c21a5e0c3a7e87a640a62a96b9ae89f9e93ed54013d1990d7a0fe49ff6b0`.
+- Không thay runtime, không submit job, không build image. Full suite/CI và qualification vẫn là cổng riêng trong12; không nhận33 tests là bằng chứng release-ready.
