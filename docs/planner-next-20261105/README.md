@@ -61,3 +61,4 @@ Tiếp tục theo05: đồng bộ findings → khóa selection/queue → thu job
 | [11 — Hiện trạng và findings](11-current-roadmap.md) | Candidate matrix, selection, queue scope, F1–F10 và phép đo còn thiếu |
 | [12 — Freeze/release](12-release-freeze.md) | Hashes đã kiểm, trường còn thiếu, qualification và rollback |
 | [13 — Đầu vào qualification](13-qualification-inputs.md) | Source/environment candidate, wheel receipts, payload hash và waiting register |
+| [14 — Rule và Docker Guide chính thức](14-official-contract-20261107.md) | Nguồn đã kiểm; packaging/notebook/training reproduction; mâu thuẫn hardware A30/5090 |

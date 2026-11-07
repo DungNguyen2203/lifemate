@@ -254,7 +254,7 @@
     "torch_metadata_sha256": "de881a744ff66b27fffc338c1624660cf7c87d3019574ad71e3dda886b2a172b",
     "base_image_digest": null,
     "python_patch_version": null,
-    "note": "Candidate CUDA128 profile only; Docker default CUDA126 unchanged. Hardware/driver decision and isolated closure validation required.",
+    "note": "Candidate CUDA128 profile only; Docker default CUDA126 unchanged. Official Guide base CUDA13.2 satisfies both page4 and page7; no runtime change made. A30 versus RTX5090 target requires clarification; binary closure and actual backend qualification remain required.",
     "wheel_receipt_sha256": "f757618228f315bb6b088b2c9a4e075776448af33e0558bfa245b1da8a112df2",
     "original_requirements_sha256": "0b8440131a462e858ee47424f3725446bed4eefaae4d99c4e80bf9bc94ae05f5",
     "verified_wheels": [
@@ -486,11 +486,20 @@
     "missing": "torch/CUDA/Triton and remaining transitive binary hashes; base image/Python exact identity; installed pip check and actual imports/kernels"
   },
   "qualification": {
-    "official_contract": "ASSUMED_PENDING_OFFICIAL_RECEIPT",
+    "official_contract": "RETRIEVED_HARDWARE_CONFLICT",
     "hardware": "A30_NOT_VERIFIED",
     "docker_build_date": "2026-11-16",
     "image": "NOT_BUILT",
-    "new_jobs_submitted": 0
+    "new_jobs_submitted": 0,
+    "official_contract_receipt": {
+      "file": "official-contract-20261107.json",
+      "sha256": "b1a7b6241714d4f477102671048aed5212f1bd11aa62f4a441050b0e803d6de1"
+    },
+    "hardware_target": "CONFLICT_RULE_A30_VS_GUIDE_RTX5090",
+    "rtx5090": "NOT_VERIFIED",
+    "cuda_base_common_requirement": "13.2; not implemented or qualified",
+    "guide_packaging": "NOT_IMPLEMENTED",
+    "training_reproduction_package": "NOT_VERIFIED"
   },
   "weight_audit_receipt": {
     "file": "weight-audit-20261107.json",
@@ -524,6 +533,7 @@
     "historical_score_inherited_by_new_bundle": false,
     "qualification_waived": false,
     "workload_authorization_expanded": false,
-    "docker_build_date_unchanged": "2026-11-16"
+    "docker_build_date_unchanged": "2026-11-16",
+    "btc_training_reproduction_waived": false
   }
 }

@@ -1,4 +1,8 @@
-# Container contract (P23) — ASSUMED, not a BTC document
+# Container contract — snapshot P23 đã được thay bằng hướng dẫn chính thức
+
+**Cập nhật07/11:** đọc [đối chiếu Rule/Docker Guide](planner-next-20261105/14-official-contract-20261107.md) và [checklist qualification](planner-next-20261105/13-qualification-inputs.md#5-checklist-qualification-bàn-giao211). Đã có guide chính thức: `/data/<split>`, `/code/predict.sh`, `/result`, notebook timing, training reproduction và MD5 export. Rule còn A30 nhưng guide ghi RTX5090/driver595.58.03; chưa đo trên hai máy. Base CUDA13.2 đáp ứng cả trang4 và7. Runtime chưa được sửa theo guide, vì vậy các giả định/lệnh bên dưới chỉ là **snapshot lịch sử27/10**, không dùng làm contract hiện hành hoặc lệnh release đã qualification.
+
+## Snapshot P23 — giữ để giải thích implementation hiện tại
 
 Status 27/10/2026: chưa có hướng dẫn Docker chính thức của BTC (portal render bằng JavaScript; API hướng dẫn trả `Invalid Request` khi không có phiên). Operator chỉ thị “freestyle” (AUTHORIZATION §11). Mọi mục **Giả định** dưới đây phải đối chiếu lại khi có hướng dẫn thật; mỗi mục có biến môi trường để đổi mà không build lại.
 

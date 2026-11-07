@@ -1,0 +1,118 @@
+{
+  "recorded_at": "2026-11-07T10:00:22.296060+00:00",
+  "observed_on": "2026-11-07",
+  "timezone": "Asia/Saigon",
+  "execution_category": "operator-local-public-document-audit",
+  "raw_namespace": "outputs/planner_next/rules-audit-20261107/",
+  "sources": [
+    {
+      "file": "rule.json",
+      "url": "https://api-challenge.zalo.ai/fe/api/config-detail?name=rule&title=1&utm_source=default&utm_medium=default&utm_campaign=default",
+      "bytes": 3681,
+      "sha256": "ee424b71fab1bfc07b32c84f5fbbe2235c1c5985e96f1c9907ac249fadeb2e43",
+      "api_error_code": 0,
+      "updated_time": 1793671790,
+      "updated_at_ict": "2026-11-03T09:09:50+07:00"
+    },
+    {
+      "file": "submissionGuidance.json",
+      "url": "https://api-challenge.zalo.ai/fe/api/config-detail?name=submissionGuidance&title=1&utm_source=default&utm_medium=default&utm_campaign=default",
+      "bytes": 1951,
+      "sha256": "626704f15b6a8f16e8f21a9b6c22414c5ac7a49e88896ab7e2c69d7b79b8a941",
+      "api_error_code": 0,
+      "updated_time": 1793852657,
+      "updated_at_ict": "2026-11-05T11:24:17+07:00"
+    },
+    {
+      "file": "Docker_Guide_ZAC2026_LifeMate.pdf",
+      "url": "https://dl-challenge.zalo.ai/2026/lifemate_argfzdgert/Docker_Guide_ZAC2026_LifeMate.pdf",
+      "bytes": 2295863,
+      "sha256": "9824a989dede28c1e6fe10a28033548a0a3325759ec5b2a5bd2d38ab71638364",
+      "linked_by": "submissionGuidance.json",
+      "pages": 19,
+      "pdf_metadata_created_at": "2026-11-04T15:42:13+07:00",
+      "pdf_metadata_modified_at": "2026-11-04T15:42:13+07:00"
+    }
+  ],
+  "official_contract": "RETRIEVED_HARDWARE_CONFLICT",
+  "hardware": {
+    "rule": "NVIDIA A30; Xeon Gold 6442Y 16 cores; RAM64GB",
+    "guide_page": 4,
+    "guide": "NVIDIA GeForce RTX 5090 32GB; Xeon Gold 6459C 16 cores; RAM64GB",
+    "guide_driver": "595.58.03",
+    "guide_cuda": "13.2.0",
+    "verified_on_either_hardware": false
+  },
+  "cuda_base": {
+    "guide_page4": "<=13.2; 12.x or 13.x permitted",
+    "guide_page7": "13.2 required",
+    "common_satisfying_version": "13.2",
+    "implemented": false,
+    "independently_blocks_preparation": false
+  },
+  "requirements": {
+    "input_root": "/data",
+    "input_layout": "/data/<split>/",
+    "entrypoint": "/bin/bash /code/predict.sh",
+    "script_output": "/result/submission.jsonl",
+    "notebook": "predict_notebook.ipynb",
+    "notebook_output": "/result/jupyter_submission.jsonl",
+    "timing_field": "time",
+    "timing_unit": "milliseconds",
+    "timing_pages": [
+      6,
+      7,
+      15,
+      16,
+      17,
+      18
+    ],
+    "model_load_separate_cell": true,
+    "sample_clock_before_audio_and_toolenv": true,
+    "notebook_script_score_parity_required": true,
+    "jupyterlab_required": true,
+    "training_reproduction_required": true,
+    "training_reproduction_pages": [
+      14,
+      15
+    ],
+    "training_base_models_in_image": false,
+    "export_checksum": "MD5",
+    "internal_sha256_retained": true
+  },
+  "deadline": {
+    "docker": "2026-11-16T23:59:00+07:00",
+    "docker_submissions_max": 2,
+    "evaluated_submission": "last",
+    "private_release": "2026-11-20T09:00:00+07:00",
+    "private_submission_deadline": "2026-11-23T23:59:00+07:00"
+  },
+  "internal_acceptance": {
+    "issue": 348,
+    "approved": true,
+    "waives_btc_training_reproduction": false
+  },
+  "inspection": {
+    "checkout": "2b79e94bc029936504eca8ad9b452007443e0c5d",
+    "source_bundle_base": "8249bef8ae126ef82f1e33ccd0a06595b42946f6",
+    "docker_base": "python:3.12-slim",
+    "docker_torch_default": "cu126",
+    "current_entrypoint": "python -m lifemate.container",
+    "current_output_default": "/app/result",
+    "source_bundle_missing": [
+      "/code/predict.sh",
+      "predict_notebook.ipynb",
+      "start_jupyter.sh",
+      "training_code/"
+    ],
+    "source_bundle_qualified": false
+  },
+  "actions": {
+    "new_hpc_jobs": 0,
+    "gpu_slice_hours": 0,
+    "model_loading": false,
+    "image_build": false,
+    "submission_upload": false,
+    "production_behavior_changed": false
+  }
+}

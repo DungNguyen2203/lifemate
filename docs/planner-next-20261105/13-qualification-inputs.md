@@ -1,6 +1,8 @@
 # 13 — Đầu vào qualification và checkpoint D2, 07/11/2026
 
 **CANDIDATE_SELECTED / FREEZE_INCOMPLETE / RELEASE_NOT_READY; A30_NOT_VERIFIED.**
+
+**Nguồn BTC đã có:** [14 — Rule/Docker Guide](14-official-contract-20261107.md) thay nhận định thiếu contract. Guide ghi RTX5090, Rule còn A30; cả hai chưa đo. Base CUDA13.2 đáp ứng cả hai câu CUDA; packaging/notebook/training preparation không cần chờ lại contract.
 Incumbent OPD7/ON/ASR7244 vẫn public66.33. Trang này điền đầu vào còn thiếu cho [12](12-release-freeze.md), không thay lộ trình hoặc hạ gate. Tracker [#367](https://github.com/DungNguyen2203/lifemate/issues/367), release [#211](https://github.com/DungNguyen2203/lifemate/issues/211).
 
 ## 1. Bốn loại provenance phải giữ riêng
@@ -21,14 +23,14 @@ Tìm kiếm có giới hạn đã kiểm issue249/359/211/363, metadata trực t
 - Giữ receipt lịch sử **NOT_RECOVERED**, không gọi gói mới là historical reproduction và không tự gán66.33 của9731. Thay source/environment có thể đổi hành vi, phải xử lý bằng qualification; không tự mở public rerun để săn điểm.
 - Giữ selection rule, queue ON, lịch build16/11 và phạm vi workload/HPC/merge/upload hiện hành. **FREEZE_INCOMPLETE / RELEASE_NOT_READY / A30_NOT_VERIFIED** còn nguyên đến khi đủ chứng cứ. Không xin lại acceptance đã duyệt này; phần thực thi ở#367/#211.
 
-Checksum mới xác lập identity quan sát hiện tại; không khôi phục lịch sử9731 đã thiếu.
+Checksum mới xác lập identity quan sát hiện tại; không khôi phục lịch sử9731 đã thiếu. **Acceptance nội bộ không miễn yêu cầu BTC tái lập training** trong Guide tr.15; cần code/data/recipes/seeds và mapping ASR/OPD/soup thật. Đây là hồ sơ thực thi còn phải chuẩn bị, không phải quyền tự mở training job mới.
 
 ## 2. Gói source/config/SDK/weights chuẩn bị
 
 [Manifest máy đọc](release-evidence/release-inputs.json) ghi từng file source/config, tokenizer metadata,32wheel checksums, full current weight hashes và nguồn từng lớp evidence; packaged verification vẫn thiếu. Dữ liệu thô ở ignored `outputs/planner_next/freeze-20261107/`.
 
 - Source mới pin `8249bef8ae126ef82f1e33ccd0a06595b42946f6`. Lấy36file thuộc `src/`, `configs/container/`, Dockerfile, pyproject và README từ Git, thay **chỉ trong archive chuẩn bị** hai config bằng bytes của [release-config](release-config/llm.json). Không đổi checkout/default hoặc config lịch sử.
-- Archive local `release-source-8249bef.tar`, SHA256 `64525ea07466e75d5c4d24fdc25049f53403b3af65c023064395125d698e8d6f`. USTAR, tên sắp xếp, uid/gid/mtime0, mode0644; manifest ghi size/hash từng file và hai overlay. Kiểm đọc lại36file khớp bytes. Đây chưa là Docker image; không có weights/SDK/dataset trong archive.
+- Archive local `release-source-8249bef.tar`, SHA256 `64525ea07466e75d5c4d24fdc25049f53403b3af65c023064395125d698e8d6f`. USTAR, tên sắp xếp, uid/gid/mtime0, mode0644; manifest ghi size/hash từng file và hai overlay. Kiểm đọc lại36file khớp bytes. Đây chưa là Docker image; không có weights/SDK/dataset trong archive. Archive chưa có `/code/predict.sh`, notebook, Jupyter startup hoặc training reproduction bundle theo guide mới; giữ archive nguyên bytes và tạo pin/manifest mới khi packaging được triển khai.
 - SDK public digest `dcb41a0c1cc94bbbff9bc56eb875c4464df235e6109d991f1dd80502837998d5`. Khi BTC đổi split/SDK cần receipt chính thức của split đó; không mặc định publicSDK dùng cho private. Không đóng gói hoặc mở environment files trong bước này.
 - LLM đúng artifact: `wise_9730/merged/model.safetensors`, 8,411,558,400 bytes, full SHA256 `56dfc0b05420a16c0ccc11e8eb6a48ff4c906c12622db290dae725bff603e8c1`. ASR `asr_ft_7244/checkpoint/model.safetensors`, 3,219,534,264 bytes, SHA256 `3f991b5a16ee241bc94d7a0ce91ea4d7e82c6d945d35dd63c76ab62ba0b40447` khớp audit7774. Hai bản sao hiện tại đã hash bằng CPU local; chưa kiểm bytes trong image. Tokenizer/config hashes ở manifest và12; cả 11 metadata files đã đối chiếu lại.
 - Quality fallback là nguyên bộ OPD7/ON/ASR7244 gắn9731; gói source mới chỉ là đầu vào cần qualification. Image `lifemate:soup5-6381` là soup5B63.81, không mang score66.33. Không có fallback nào được phiên này chứng nhậnA30.
@@ -41,7 +43,7 @@ Checksum mới xác lập identity quan sát hiện tại; không khôi phục l
 
 Còn thiếu binary hashes/receipt choTorch, CUDA, Triton và closure phụ thuộc của chúng; Python patch và base-image digest; licenses đi kèm; isolated install report/`pip check`; actualimports và FLA/JIT trên hardware đích. Không dùng tag `python:3.12-slim` hoặc phiên bảnpackage thay binary digest. Không cài môi trường mới trong phiên này, không sửa sharedvenv.
 
-Docker hiện mặc địnhcu126, khác profilecu128 đã quan sát trênHPC. Đây là **gap release phải giải quyết trước build**, không lặng lẽ đổi Dockerfile. Cần driver/hardwareBTC để chốt profile; nếu chọncu126 phải tạo manifest/closure riêng, không tái dùng checksumcu128. [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/610/minor-version-compatibility.html) cho phép một số CUDA12 workload trên driver cũ trong giới hạn tính năng, nhưng PTX/JIT có ràng buộc khác. Vì vậy không suy “driver đủ theo bảng chung” thành FLA/Triton đã chạy được; phải đo actualkernel/backend.
+Docker hiện mặc địnhcu126, khác profilecu128 đã quan sát trênHPC. Đây là **gap release phải giải quyết trước build**, không lặng lẽ đổi Dockerfile. Guide tr.4 đã ghi driver595.58.03/RTX5090; Rule còn A30. Base CUDA13.2 đáp ứng cả trang4 và7; cần pin/kiểm base và backend thực, không tự suy Torch build phải trùng sốCUDA của base. Cần chốt hardware chấm; nếu chọncu126 phải tạo manifest/closure riêng, không tái dùng checksumcu128. [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/610/minor-version-compatibility.html) cho phép một số CUDA12 workload trên driver cũ trong giới hạn tính năng, nhưng PTX/JIT có ràng buộc khác. Vì vậy không suy “driver đủ theo bảng chung” thành FLA/Triton đã chạy được; phải đo actualkernel/backend.
 
 ## 4. Audit local đã hoàn tất; payload portable giữ để tham khảo
 
@@ -99,15 +101,15 @@ Acceptance sau chạy: đúng inputpaths/sizes, fullLLMhash thực, ASRhash kh�
 
 | Mục | Input/receipt cần lưu | Gate hiện tại |
 |---|---|---|
-| Contract BTC | URL/tài liệu có version/ngày; CPU/RAM/GPU/driver, network/filesystem, lệnh chạy, mount và outputschema | [TrangBTC](https://challenge.zalo.ai/) mở07/11 không trả nội dung đọc được; contractrepo vẫnASSUMED |
-| Entrypoint/mount | Candidate `python -m lifemate.container`; `/data`readonly, output`/app/result`, cache`/tmp`writable; splitSDK đúng mount, quyềnfile/user | Đây là giả định repo, chưaBTCxác nhận; Dockerfilecopy đúngoverlay của§2 mới cóconfigOPD7 |
-| Warm-up/load/timing | Hardware receipt, coldstart/model-load/compile/warm-up và per-sampletiming tách riêng; BTCquy định phần nào tính vào30s, cả firstsample và restart | A30_NOT_VERIFIED; không tự loại load/JIT khỏi thời gianofficial |
+| Contract BTC | [Rule/Guidance/Guide với version/hash](14-official-contract-20261107.md) | Đã thu nguồn; hardware A30/RTX5090 chưa thống nhất; không còn gate “chưa có contract” |
+| Entrypoint/mount | Guide: `/code/predict.sh`, `/data/<split>`, splitSDK và `/result/submission.jsonl` | Source candidate còn Python entrypoint và `/app/result`; cần adapter/packaging mới, kiểm đúng config overlays |
+| Warm-up/load/timing | Guide tr.6–7,15–18: model load riêng; clock trước audio/ToolEnv đến calls/hash; notebook `time` ms và score khớp script | Thiếu notebook và phép đo hardware đích; A30_NOT_VERIFIED/RTX5090 chưa đo. Không tự loại công việc trong mẫu/JIT khỏi clock |
 | Model/backend | Fullweights/modelconfig/tokenizer/license hashes; safetensors actualcount; CUDA/Torch/FLA/Triton/driver và actualkernel/import/model-load report | Current artifact hashes/counts đã kiểm local; packaged bytes, license bundle và actual backend/model-load vẫn cần qualification |
 | Context/offline | Actual prompt+generation≤16384; generation448 không là toàncontext; networkdisabled; no runtime download; warmed/cold cache theo contract | Chưa image/realmodelqualification |
 | SDK/outputs | MộtToolEnv/mẫu, khôngreset/clone/replay; mọi executed/rejectedcalls+SDKhash; uniqueIDs/lost/error/timeout/partial; p50/p95/p99/max,counts>25/>30 | Không dùng634rows hoặc exit0 thay tất cảsampleOK; không dùng labels/per-casepublic đểtune |
 | New releaseenvironment | Complete binaryclosurehashes, Python/baseimagedigest, isolatedpipcheck/import/kernel, fullsuite trong environmentrelease khi có | 32wheelhash+58versionpins là preparation, chưacomplete lock |
 | Candidate/rollback | Candidate run→SHA→owneraggregate; whole-run fallbackOPD7/ON; soup5image mappingriêng | KhôngghépR2/R3+OFF hoặc đổi theoID; chưa cóA30qualifiedfallback |
-| Build/export/upload | Build16/11; manifesttrongimage/audit/offlineharness/timing; image/exportdigest; quyềnupload và portalquota | Khôngbuildsớm, khôngupload hoặcmerge trong#367 |
+| Build/export/upload | Build16/11; training code/data/README bất biến để BTC tái lập; JupyterLab/startup; tar.gz, MD5 nộp và SHA256 nội bộ | Thiếu packaging/reproduction bundle; deadline16/11 23:59 ICT đã có nguồn. Không build sớm/upload/merge trong#367 |
 
 ## 6. Waiting register cập nhật 07/11 — scheduler 15:22:33 ICT và current weight audit
 
@@ -122,9 +124,9 @@ Scheduler 15:22:33 ghi 10747/10748/10749 RUNNING, dùng 3 slot chung; không ph�
 | R3 10516 PENDING/AssocGrpJobsLimit; 10517 HELD; 10518/19 DEPENDENCY | #249, DungNguyen2203 | Slot cho10516; owner thả10517 theo điều kiện chia slot; upstream và final artifacts/score | Owner scheduling decision hoặc final artifact; held job không tự chạy chỉ vì chờ |
 | Current weights DONE, audit `2026-11-07T08:22:25.091372+00:00`; packaged identity chưa kiểm | #211/#367 | Current full hashes/counts đã có; cần đối chiếu đúng bytes trong image cuối | Build đúng lịch16/11 với source/environment đã chốt, rồi audit packaged LLM/ASR |
 | Acceptance#348 APPROVED_CONDITIONAL ngày07/11; historical receipt vẫn NOT_RECOVERED | #367/#211 | Hoàn thiện provenance/lock và qualification bộ release mới theo§1–5 | Approval đã có; đóng freeze khi các bằng chứng kỹ thuật đủ, không chờ duyệt lại |
-| Hardware/contract/env closure NOT_VERIFIED | #211 | BTCguide+authorizedhardware; completedbinarylock+timing | Contract/driverđủ đểchốtprofile vàschedulequalification |
+| Hardware/env closure và guide packaging NOT_VERIFIED; nguồn BTC đã thu07/11 | #211; #249 cho training provenance | Xác nhận A30/RTX5090; binary lock, script/notebook/training bundle và timing thực | Tiếp tục chuẩn bị độc lập ngay; chốt hardware trước nghiệm thu timing, không chờ lại contract |
 
-Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Không tạo automation/heartbeat hoặc job theo dõi. Current weight audit đã xong. Acceptance alternative#348 đã được duyệt. Ưu tiên tiếp theo: #211 xác nhận official contract/driver để chốt profile môi trường, hoàn thiện complete binary closure và qualification của bộ release mới; không yêu cầu lại receipt lịch sử như một gate bắt buộc. Không launch probe để cứu OFF.
+Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Không tạo automation/heartbeat hoặc job theo dõi. Current weight audit đã xong. Acceptance alternative#348 đã được duyệt. Ưu tiên tiếp theo: #211 chuẩn bị adapter/notebook/training manifest theo guide đã có, đồng thời chốt hardware A30/RTX5090 và complete binary closure để qualification; không yêu cầu lại receipt lịch sử như một gate bắt buộc. Không launch probe để cứu OFF.
 
 ## 7. Verification và điểm tiếp tục
 

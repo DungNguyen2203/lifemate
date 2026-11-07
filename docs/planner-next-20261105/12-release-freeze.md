@@ -56,9 +56,9 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 | Model limits | Current weights đếm thực đạt (§7); bytes trong image chưa audit | Chạy tool hiện hữu `python -m lifemate.model_audit --component llm=<LLM_DIR> --component asr=<ASR_DIR> --out <REPORT>` trên hệ được phép; so đúng manifest. Đây là placeholders, không là lệnh submit HPC |
 | Data/SDK | Invariants giữ trong code, image chưa kiểm | Không gold/teacher/test tuning; một env/mẫu; log mọi executed/rejected call; không replay/reset; SDK đúng split |
 | Context/offline | Config16384; image chưa đo | Actual token budget≤16384, network disabled, không download runtime; weights/deps nằm trong image |
-| Timing | MIG9731 max28.598s; **A30_NOT_VERIFIED** | Xác nhận hardware/harness, cách tính warm-up/load; p95/p99/max/partial; ≤30s/mẫu, không tăng deadline |
+| Timing | MIG9731 max28.598s; **A30_NOT_VERIFIED**, RTX5090 chưa đo | Guide đã nêu clock mẫu trước audio/ToolEnv, load model riêng; xác nhận hardware A30/5090, thực hiện notebook/script parity và đo≤30s/mẫu |
 | Tests/CI | Xem receipt phiên thực thi ở§6; CPU tests không chứng nhận image/GPU | Môi trường đúng dependency, focused + full suite cho thay đổi behavior/release; không skip để pass |
-| Contract BTC | `docs/container-contract.md` còn ASSUMED | Release owner đối chiếu portal/thông báo chính thức; lưu version, ngày, entrypoint, mount, driver và hạn |
+| Contract BTC | [Nguồn chính thức đã đọc](14-official-contract-20261107.md); A30/RTX5090 khác nhau | Hoàn thiện script/notebook/training reproduction, chốt hardware và backend; CUDA13.2 đáp ứng cả hai câu; không chờ lại mount/entrypoint/driver guide |
 | Docker | Image hiện có soup5 B63.81 theo STATE | Build **16/11** đúng chỉ thị; đối chiếu weights/source/config thực trong image; offline contract smoke, GPU timing, SHA image/export |
 | Upload | Chưa làm | Xác nhận quyền/quota, mô tả SLM, checksum; không mặc định upload vì build xong |
 
@@ -71,7 +71,7 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 
 ## 5. Kết thúc task nào trước
 
-Phiên07/11 có thể hoàn tất cập nhật plan, tiêu chí, kiểm artifact cũ và hồ sơ còn điều kiện. **Không đánh dấu hoàn tất selection cuối/freeze/release** khi jobs còn chạy và hardware/contract chưa có. Theo dõi các đầu ra này trên #367/#249/#359/#211; không tạo15 issue cho các việc chưa bắt đầu.
+Phiên07/11 có thể hoàn tất cập nhật plan, tiêu chí, kiểm artifact cũ và hồ sơ còn điều kiện. **Không đánh dấu hoàn tất selection cuối/freeze/release** khi jobs còn chạy, packaging chưa đáp ứng guide và hardware chưa qualification. Theo dõi các đầu ra này trên #367/#249/#359/#211; không tạo15 issue cho các việc chưa bắt đầu.
 
 ## 6. Bằng chứng thu thêm trong phiên thực thi
 
@@ -105,7 +105,7 @@ Git package comparison tìm thấy reference gần nhất `36b06a691d2d4d077d631
 
 Lệnh đã chạy: `PYTHONPATH=src .venv/Scripts/python.exe -X utf8 -m unittest discover -s tests -t . -v` (trên PowerShell đặt `$env:PYTHONPATH='src'` riêng). Receipt: `full-suite-final.log`, `local-test-dependencies.txt` trong namespace local trên. Focused33tests cũng pass;141relative links hợp lệ; feedback08 và hai file user sửa (`CLAUDE.md`, skilllifemate-project) giữ nguyênSHA. Đây là verificationCPU của source hiện tại, **không phải** suite trong image, run9731 historical dependency lock, model inference hoặc A30 qualification.
 
-**Qualification còn mở:** `model_audit --help` đã kiểm trên local. Trang[BTC](https://challenge.zalo.ai/) mở07/11 vẫn không trả nội dung đọc được qua web tool; entrypoint/mount/driver/warm-up/timing vẫn cần official contract. Chưa build Docker, chưa có A30 hoặc inference mới. Bước tiếp cho#211 là full checksum OPD7 trong môi trường được phép, original source/dependency receipt và hardware/contract qualification; chỉ build16/11.
+**Qualification còn mở, cập nhật07/11:** `model_audit --help` đã kiểm local; [Rule/Guide chính thức](14-official-contract-20261107.md) đã được thu và đọc, thay kết luận trước do web tool không render portal. Current full weights hash đã xong (§7), acceptance provenance đã duyệt. Còn complete binary lock, script/notebook/training reproduction và packaged/hardware qualification. Chưa build; chỉ build16/11.
 
 ## 7. Audit weights hiện tại bằng CPU local, 07/11/2026
 
