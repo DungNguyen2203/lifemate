@@ -133,7 +133,7 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 - **Files:** `12-release-freeze.md`, local param/timing/contract report (≤4).
 - **Việc:** xác nhận contract BTC hiện hành, hardware/driver, entrypoint/mount, cách tính load/warmup; kiểmLLM<5B/tổng<6B/context≤16384/offline/SDK; dùng artifact thực đúng manifest.
 - **Nghiệm thu:** (1) params/license/context có bằng chứngartifact; (2) timing≤30s/mẫu theo harness/hardwareBTC hoặcA30_NOT_VERIFIED; (3) full suite/môi trường và data boundary không bị lờ đi đểrelease.
-- **Verification:** audit existingtool, timing quantiles/max/partial và [nguồn BTC đã kiểm](14-official-contract-20261107.md). Entrypoint/mount/notebook/timing/training reproduction đã rõ; chuẩn bị packaging được tiếp tục. Rule A30 khác Guide RTX5090 cần xác nhận hardware chấm; cả hai chưa qualification. Base CUDA13.2 đáp ứng cả trang4 và7; CPU smoke không chứng nhận GPU.
+- **Verification:** audit existingtool, timing quantiles/max/partial và [nguồn BTC đã kiểm](14-official-contract-20261107.md). Entrypoint/mount/notebook/timing/training reproduction đã rõ; chuẩn bị packaging được tiếp tục. Operator đã yêu cầu bỏ gate xác nhận A30/RTX5090; ghi hardware thực tế khi đo, cả hai hiện chưa qualification. Base CUDA13.2 đáp ứng cả trang4 và7; CPU smoke không chứng nhận GPU.
 - **Dừng:** không có qualification cho cảcandidate/fallback ⇒ NOT_READY và báo đúng blocker, không bịa số hoặc hạ gate.
 
 ### E2 — Build16/11 và rollback whole-run

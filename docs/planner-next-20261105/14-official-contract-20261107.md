@@ -31,9 +31,11 @@ Tài liệu phân tích của operator được giữ nguyên bytes; nó có cá
 
 ## 3. Hardware có mâu thuẫn; CUDA có cách đáp ứng cả hai câu
 
-- Rule còn ghi **A30 / Xeon Gold6442Y 16 core / RAM64GB**. Guide tr.4 ghi **RTX5090 32GB / Xeon Gold6459C 16 core / RAM64GB**, driver **595.58.03**, CUDA **13.2.0**. Đây là hai mô tả chính thức khác nhau; mốc cập nhật mới hơn là bằng chứng hướng dẫn đóng gói mới, chưa phải thông báo rõ Rule cũ đã bị thay. #211 cần xác nhận hardware chấm cuối cùng khi chốt phép đo. Giữ `A30_NOT_VERIFIED`; RTX5090 cũng chưa đo. Không gọi timing MIG là qualification cho một trong hai máy.
+**Chỉ thị operator sau đối chiếu07/11:** bỏ qua việc xác nhận A30/RTX5090. Không chờ câu trả lời BTC hoặc hỏi lại operator để tiếp tục roadmap. Các mô tả nguồn dưới đây được giữ làm bằng chứng; khi đo ghi hardware thực tế, không biến tình trạng chưa đo thành claim đã đạt. Tiếp tục adapter/notebook, dependency lock và training manifest ngay.
+
+- Rule còn ghi **A30 / Xeon Gold6442Y 16 core / RAM64GB**. Guide tr.4 ghi **RTX5090 32GB / Xeon Gold6459C 16 core / RAM64GB**, driver **595.58.03**, CUDA **13.2.0**. Đây là hai mô tả chính thức khác nhau; mốc cập nhật mới hơn là bằng chứng hướng dẫn đóng gói mới, chưa phải thông báo rõ Rule cũ đã bị thay. Theo chỉ thị operator, không yêu cầu giải quyết khác biệt này để tiếp tục. Giữ `A30_NOT_VERIFIED`; RTX5090 cũng chưa đo. Không gọi timing MIG là qualification cho một trong hai máy.
 - Guide tr.4 cho base CUDA≤13.2; tr.7 yêu cầu base CUDA13.2. **Chọn base CUDA13.2 đáp ứng cả hai**, nên khác biệt độ chặt này không phải lý do dừng mọi chuẩn bị hoặc đợi thêm một approval BTC. Khi triển khai, pin digest/base/Python và chứng minh package/backend chạy thực; không đồng nhất base CUDA với build CUDA của Torch. Profile cu128 hiện có mới là candidate, Docker default cu126 chưa đổi.
-- Các phiên bản trên là thông tin BTC công bố, không phải kết quả kiểm GPU/driver hoặc xác nhận image tag đã pull được. Có thể tiếp tục chuẩn bị adapter/notebook/training manifest độc lập; chỉ kết luận timing theo đúng hardware đã chốt và đo.
+- Các phiên bản trên là thông tin BTC công bố, không phải kết quả kiểm GPU/driver hoặc xác nhận image tag đã pull được. Tiếp tục adapter/notebook/training manifest; kết luận timing luôn ghi đúng hardware thực tế đã đo.
 
 ## 4. Acceptance nội bộ và BTC reproduction là hai việc riêng
 
@@ -46,8 +48,8 @@ Việc tải tạm weights để hash rồi xóa không thêm mô hình vào h�
 ## 5. Điểm tiếp tục cụ thể
 
 1. #211 chuẩn bị adapter `/code/predict.sh`, `/result`, notebook dùng cùng inference path, seed/load/timing đúng guide, Jupyter startup và training README/data manifest; ghi phạm vi trước sửa code, TDD và full suite cho behavior changes. Source archive8249bef giữ nguyên như một đầu vào đã hash, **chưa đáp ứng đủ guide**; bản packaging mới phải có pin/manifest riêng.
-2. Chốt hardware A30 hay5090 với nguồn xác nhận của BTC; dùng base CUDA13.2 theo cách đáp ứng cả hai câu, hoàn thiện binary closure và kiểm backend dưới allocation được phép. Chuẩn bị không phụ thuộc hardware vẫn tiếp tục.
-3. Build16/11 theo lịch; kiểm đúng packaged bytes, offline/context/SDK, notebook/script và timing trên hardware/harness đã chốt; MD5+SHA256 export. Chưa cấp quyền upload hoặc merge.
+2. Dùng base CUDA13.2 theo cách đáp ứng cả hai câu, hoàn thiện binary closure và kiểm backend trong môi trường được phép. Không chờ xác nhận A30/RTX5090; ghi thông tin môi trường thực khi kiểm.
+3. Build16/11 theo lịch; kiểm đúng packaged bytes, offline/context/SDK, notebook/script và timing theo harness, ghi hardware thực tế; MD5+SHA256 export. Chưa cấp quyền upload hoặc merge.
 
 Trạng thái giữ **CANDIDATE_SELECTED / FREEZE_INCOMPLETE / RELEASE_NOT_READY**; OPD7/ON/ASR7244 public66.33. Phiên đối chiếu này0job,0GPU slice-hour, không truy cập HPC hoặc chạy model. Đây là cập nhật nguồn và checklist, không thay năm phase hoặc mở hướng training mới.
 

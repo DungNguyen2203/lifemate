@@ -499,7 +499,13 @@
     "rtx5090": "NOT_VERIFIED",
     "cuda_base_common_requirement": "13.2; not implemented or qualified",
     "guide_packaging": "NOT_IMPLEMENTED",
-    "training_reproduction_package": "NOT_VERIFIED"
+    "training_reproduction_package": "NOT_VERIFIED",
+    "hardware_confirmation": {
+      "status": "DEFERRED_BY_OPERATOR_NOT_A_BLOCKER",
+      "decision_date": "2026-11-07",
+      "instruction": "Proceed without resolving A30 versus RTX5090; record actual measurement hardware and retain the 30s/sample requirement",
+      "measurement_claims_waived": false
+    }
   },
   "weight_audit_receipt": {
     "file": "weight-audit-20261107.json",

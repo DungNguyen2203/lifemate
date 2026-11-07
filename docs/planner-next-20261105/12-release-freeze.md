@@ -56,9 +56,9 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 | Model limits | Current weights đếm thực đạt (§7); bytes trong image chưa audit | Chạy tool hiện hữu `python -m lifemate.model_audit --component llm=<LLM_DIR> --component asr=<ASR_DIR> --out <REPORT>` trên hệ được phép; so đúng manifest. Đây là placeholders, không là lệnh submit HPC |
 | Data/SDK | Invariants giữ trong code, image chưa kiểm | Không gold/teacher/test tuning; một env/mẫu; log mọi executed/rejected call; không replay/reset; SDK đúng split |
 | Context/offline | Config16384; image chưa đo | Actual token budget≤16384, network disabled, không download runtime; weights/deps nằm trong image |
-| Timing | MIG9731 max28.598s; **A30_NOT_VERIFIED**, RTX5090 chưa đo | Guide đã nêu clock mẫu trước audio/ToolEnv, load model riêng; xác nhận hardware A30/5090, thực hiện notebook/script parity và đo≤30s/mẫu |
+| Timing | MIG9731 max28.598s; **A30_NOT_VERIFIED**, RTX5090 chưa đo | Guide đã nêu clock mẫu trước audio/ToolEnv, load model riêng; operator bỏ gate xác nhận A30/5090; thực hiện notebook/script parity và đo≤30s/mẫu, ghi hardware thực tế |
 | Tests/CI | Xem receipt phiên thực thi ở§6; CPU tests không chứng nhận image/GPU | Môi trường đúng dependency, focused + full suite cho thay đổi behavior/release; không skip để pass |
-| Contract BTC | [Nguồn chính thức đã đọc](14-official-contract-20261107.md); A30/RTX5090 khác nhau | Hoàn thiện script/notebook/training reproduction, chốt hardware và backend; CUDA13.2 đáp ứng cả hai câu; không chờ lại mount/entrypoint/driver guide |
+| Contract BTC | [Nguồn chính thức đã đọc](14-official-contract-20261107.md); A30/RTX5090 khác nhau | Hoàn thiện script/notebook/training reproduction, kiểm backend trong môi trường được phép, không chờ xác nhận A30/5090; CUDA13.2 đáp ứng cả hai câu; không chờ lại mount/entrypoint/driver guide |
 | Docker | Image hiện có soup5 B63.81 theo STATE | Build **16/11** đúng chỉ thị; đối chiếu weights/source/config thực trong image; offline contract smoke, GPU timing, SHA image/export |
 | Upload | Chưa làm | Xác nhận quyền/quota, mô tả SLM, checksum; không mặc định upload vì build xong |
 

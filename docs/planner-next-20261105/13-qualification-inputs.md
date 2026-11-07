@@ -2,7 +2,7 @@
 
 **CANDIDATE_SELECTED / FREEZE_INCOMPLETE / RELEASE_NOT_READY; A30_NOT_VERIFIED.**
 
-**Nguồn BTC đã có:** [14 — Rule/Docker Guide](14-official-contract-20261107.md) thay nhận định thiếu contract. Guide ghi RTX5090, Rule còn A30; cả hai chưa đo. Base CUDA13.2 đáp ứng cả hai câu CUDA; packaging/notebook/training preparation không cần chờ lại contract.
+**Nguồn BTC đã có:** [14 — Rule/Docker Guide](14-official-contract-20261107.md) thay nhận định thiếu contract. Guide ghi RTX5090, Rule còn A30; cả hai chưa đo. Operator đã yêu cầu bỏ qua việc xác nhận GPU BTC; không dùng việc này làm blocker hoặc hỏi lại. Base CUDA13.2 đáp ứng cả hai câu CUDA; packaging/notebook/training preparation không cần chờ lại contract.
 Incumbent OPD7/ON/ASR7244 vẫn public66.33. Trang này điền đầu vào còn thiếu cho [12](12-release-freeze.md), không thay lộ trình hoặc hạ gate. Tracker [#367](https://github.com/DungNguyen2203/lifemate/issues/367), release [#211](https://github.com/DungNguyen2203/lifemate/issues/211).
 
 ## 1. Bốn loại provenance phải giữ riêng
@@ -43,7 +43,7 @@ Checksum mới xác lập identity quan sát hiện tại; không khôi phục l
 
 Còn thiếu binary hashes/receipt choTorch, CUDA, Triton và closure phụ thuộc của chúng; Python patch và base-image digest; licenses đi kèm; isolated install report/`pip check`; actualimports và FLA/JIT trên hardware đích. Không dùng tag `python:3.12-slim` hoặc phiên bảnpackage thay binary digest. Không cài môi trường mới trong phiên này, không sửa sharedvenv.
 
-Docker hiện mặc địnhcu126, khác profilecu128 đã quan sát trênHPC. Đây là **gap release phải giải quyết trước build**, không lặng lẽ đổi Dockerfile. Guide tr.4 đã ghi driver595.58.03/RTX5090; Rule còn A30. Base CUDA13.2 đáp ứng cả trang4 và7; cần pin/kiểm base và backend thực, không tự suy Torch build phải trùng sốCUDA của base. Cần chốt hardware chấm; nếu chọncu126 phải tạo manifest/closure riêng, không tái dùng checksumcu128. [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/610/minor-version-compatibility.html) cho phép một số CUDA12 workload trên driver cũ trong giới hạn tính năng, nhưng PTX/JIT có ràng buộc khác. Vì vậy không suy “driver đủ theo bảng chung” thành FLA/Triton đã chạy được; phải đo actualkernel/backend.
+Docker hiện mặc địnhcu126, khác profilecu128 đã quan sát trênHPC. Đây là **gap release phải giải quyết trước build**, không lặng lẽ đổi Dockerfile. Guide tr.4 đã ghi driver595.58.03/RTX5090; Rule còn A30. Base CUDA13.2 đáp ứng cả trang4 và7; cần pin/kiểm base và backend thực, không tự suy Torch build phải trùng sốCUDA của base. Không chờ xác nhận hardware chấm theo chỉ thị operator; nếu chọncu126 phải tạo manifest/closure riêng, không tái dùng checksumcu128. [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/610/minor-version-compatibility.html) cho phép một số CUDA12 workload trên driver cũ trong giới hạn tính năng, nhưng PTX/JIT có ràng buộc khác. Vì vậy không suy “driver đủ theo bảng chung” thành FLA/Triton đã chạy được; phải đo actualkernel/backend.
 
 ## 4. Audit local đã hoàn tất; payload portable giữ để tham khảo
 
@@ -124,9 +124,9 @@ Scheduler 15:22:33 ghi 10747/10748/10749 RUNNING, dùng 3 slot chung; không ph�
 | R3 10516 PENDING/AssocGrpJobsLimit; 10517 HELD; 10518/19 DEPENDENCY | #249, DungNguyen2203 | Slot cho10516; owner thả10517 theo điều kiện chia slot; upstream và final artifacts/score | Owner scheduling decision hoặc final artifact; held job không tự chạy chỉ vì chờ |
 | Current weights DONE, audit `2026-11-07T08:22:25.091372+00:00`; packaged identity chưa kiểm | #211/#367 | Current full hashes/counts đã có; cần đối chiếu đúng bytes trong image cuối | Build đúng lịch16/11 với source/environment đã chốt, rồi audit packaged LLM/ASR |
 | Acceptance#348 APPROVED_CONDITIONAL ngày07/11; historical receipt vẫn NOT_RECOVERED | #367/#211 | Hoàn thiện provenance/lock và qualification bộ release mới theo§1–5 | Approval đã có; đóng freeze khi các bằng chứng kỹ thuật đủ, không chờ duyệt lại |
-| Hardware/env closure và guide packaging NOT_VERIFIED; nguồn BTC đã thu07/11 | #211; #249 cho training provenance | Xác nhận A30/RTX5090; binary lock, script/notebook/training bundle và timing thực | Tiếp tục chuẩn bị độc lập ngay; chốt hardware trước nghiệm thu timing, không chờ lại contract |
+| Hardware/env closure và guide packaging NOT_VERIFIED; nguồn BTC đã thu07/11 | #211; #249 cho training provenance | Binary lock, script/notebook/training bundle và timing thực; operator bỏ gate xác nhận A30/RTX5090 | Làm adapter/notebook/tests ngay; ghi hardware thực tế khi đo, không chờ trả lời về GPU BTC |
 
-Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Không tạo automation/heartbeat hoặc job theo dõi. Current weight audit đã xong. Acceptance alternative#348 đã được duyệt. Ưu tiên tiếp theo: #211 chuẩn bị adapter/notebook/training manifest theo guide đã có, đồng thời chốt hardware A30/RTX5090 và complete binary closure để qualification; không yêu cầu lại receipt lịch sử như một gate bắt buộc. Không launch probe để cứu OFF.
+Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Không tạo automation/heartbeat hoặc job theo dõi. Current weight audit đã xong. Acceptance alternative#348 đã được duyệt. Ưu tiên tiếp theo: #211 chuẩn bị adapter/notebook/training manifest theo guide đã có, hoàn thiện complete binary closure và đo trong môi trường được phép, không chờ xác nhận A30/RTX5090; không yêu cầu lại receipt lịch sử như một gate bắt buộc. Không launch probe để cứu OFF.
 
 ## 7. Verification và điểm tiếp tục
 
