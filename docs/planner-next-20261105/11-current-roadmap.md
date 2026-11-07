@@ -7,7 +7,7 @@ Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy n
 ## 1. Phân biệt nguồn và thời điểm
 
 - Claude: [PR366](https://github.com/DungNguyen2203/lifemate/pull/366), report `10-claude-verification.md` ở commit `e8955ff77ffdbb98b84216ac06c824964b4d195e`. PR chưa merge khi kiểm; không coi file đó đã có trên main, không sửa lời của reviewer. Kết luận của Claude: READY WITH CONDITIONS cho plan/OPD, NOT READY cho release; Claude không truy cập được HPC trong phiên review.
-- Lần kiểm này: SSH read-only **07/11 11:48 ICT**, scheduler và metadata của các job đã có. Không submit/cancel/hold/release job; không đọc `*_environment/`.
+- Bàn giao trước: SSH read-only **07/11 11:48 ICT**. Phiên thực thi C1 kiểm scheduler lúc **12:39,12:53 và13:04:56 ICT**; không submit/cancel/hold/release job, không đọc `*_environment/`. Evidence mới ở `outputs/planner_next/execute-20261107/` (ignored).
 - Thu bản sao config, submission, journal của 9731/9911/9361 về `outputs/planner_next/reconcile-20261107/` (ignored), tính SHA và thống kê CPU local. Chỉ kiểm cấu trúc/ID/trạng thái/thời gian được ghi; không chấm lại public, không suy hash SDK đúng bằng cách replay.
 - Điểm public trong bảng là kết quả owner ghi tại [#249](https://github.com/DungNguyen2203/lifemate/issues/249). Số chẩn đoán #361/#363 là báo cáo của owner, chưa được phiên này tái chấm.
 
@@ -18,11 +18,13 @@ Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy n
 | R1 OPD 7 seed, 9730 → 9731, ON | **66.33** | Incumbent | 634 unique; 627 ok, 7 step-limit; SHA khớp | Giữ bản chính; chuẩn bị freeze/rollback |
 | R2 2 seed, 9908/9909 → 9910 → 9911 | 65.40 | +0.97 so R1 2 seed 64.43; −0.93 so incumbent | 634 unique; 627 ok, 7 step-limit | Đã được owner mở seed 3–7; thu pipeline đó, không tạo pipeline mới |
 | R1 teacher bf16, 9360 → 9361, 2 seed | 65.37 | +0.94 so R1 NF4 2 seed 64.43; −0.96 so incumbent | 634 unique; 630 ok, 4 step-limit | Không thay incumbent; không mở thêm 5 seed theo mặc định |
-| R2 7 seed, 10745–10749 → 10750 → 10751 | Chưa có | So với 66.33 khi hoàn tất | 10745 done; 10746 running; 10747 pending; 10748/49 held | Chờ pipeline hiện hữu |
+| R2 7 seed, 10745–10749 → 10750 → 10751 | Chưa có | So với 66.33 khi hoàn tất | 10745/46 completed; 10747 running; 10748/49 held; soup/public chờ dependency (13:04) | Chờ pipeline hiện hữu |
 | R3, 10515 → 10516/17 → 10518/19 | Chưa có | Recipe 2-seed trước, final so incumbent sau | Dump10515 completed; train10516/17 held | Dump xong không phải model thắng; không tự release holds |
-| Queue OFF, đúng OPD7, 11118 | Chưa có | Tách khỏi effect weights/recipe | Run đang chạy; config thực có `queue_turns:false` | Chỉ ứng viên thí nghiệm, chưa promote |
+| Queue OFF, OPD7 theo config, 11118 | Chưa có | Tách khỏi effect weights/recipe | Running lúc13:04; ASR config byte-identical với9731, LLM JSON chỉ thêm `queue_turns:false`; source cây khác | Chỉ ứng viên thí nghiệm, chưa promote; chưa đủ bằng chứng cùng toàn runtime |
 
 Run ID9911 là namespace artifact; scheduler thay thế là10663 theo #249. Không vì khác job ID mà chạy lại inference.
+
+Scheduler ghi9731 dùngsmall1g18,11118 dùngnormal2g35. Do khác allocation/source, timing của hai run này không phải paired A/B cho tác động queue.
 
 Thời gian journal, percentile **nearest-rank**, tính lại trên cả634 mẫu gồm partial:
 
@@ -81,26 +83,37 @@ Các finding có disposition **không đồng nghĩa mọi finding runtime đã 
 - [#357](https://github.com/DungNguyen2203/lifemate/issues/357), [10-asr](10-asr-postopd-audit.md): +7.50 gold−ASR với planner8664 cũ, không phải phép đo OPD7; student R2 sampling T0.7 và cross-fit transcripts khác cấu hình deploy. Phần3.3 điểm loss chưa được review bằng prefix nên không phải gain có bằng chứng. Dự báo67–68 trong report là ý kiến tác giả, không phải cam kết plan.
 - [#361](https://github.com/DungNguyen2203/lifemate/issues/361): J0 gồm120 random +40 targeted trên **fold801**, H_lower3.33/H_upper4.11 theo owner, chủ yếu dạng cộng hai khoản. Frame này khác original-train toàn1545; không gộp với#357 hoặc ngoại suy public. Đủ để đặt câu hỏi hẹp, chưa mở architecture.
 - [#363](https://github.com/DungNguyen2203/lifemate/issues/363#issuecomment-6702080497): clean64 native OPD7 **76.3889**, Compact **50.9164**, Program JSON **35.7292**; job11124 completed23m01. Theo owner, tính cả run bị loại do leakage là0.5086 slice-giờ. Program dùng0/134 DSL expressions, nhiều lỗi parse STOP; chưa đủ để kết luận execution engine vô ích trong mọi thiết kế, nhưng **không có căn cứ đầu tư final vào protocol này**. Đây là64 mẫu train-seen chẩn đoán, không so với66.33 public. Run11120 bị loại hoàn toàn khỏi bằng chứng chất lượng.
-- Spark11171 của#363 pending. [#364 cập nhật11127](https://github.com/DungNguyen2203/lifemate/issues/364#issuecomment-6702437766) báo probe hoàn tất,32 forward/backward khô, VRAM đỉnh13.244GiB, **0 optimizer step**, hash LoRA không đổi. Gate vẫn **NOT_READY** vì ETA có đệm7.63–7.86h/arm vượt6h. Owner đã submit11173 để kiểm packing, tái dùng ASR cache; tổng trần hai probe3581s<1h. Đây là số owner báo, chưa tái đo. Không chạy lại ASR/probe và không tự mở training Bv2.
-- Jobs10746/11117/11118 dùng3 slot lúc kiểm. Plan#367 ưu tiên **thu kết quả OPD → release evidence → đo queue còn thiếu**; không có quyền sắp lại ưu tiên toàn nhóm. Khi tranh slot cần ghi owner/phụ thuộc ở issue, không âm thầm hold/cancel.
+- [#359: ASR11117 hoàn tất](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6702564623): beam5 WER8.81% / entity12.71%; beam10 WER8.75% / entity12.71%; vote entity13.40%. Không chạy lại probe hoặc tiếp quản selector của owner.
+- [#363:11171 thất bại trước inference](https://github.com/DungNguyen2203/lifemate/issues/363#issuecomment-6702715053), không có score; owner thay bằng11187. Scheduler ghi11187COMPLETED lúc12:57:04, elapsed33m06s; chưa có quality result mới trong comment owner khi đọc. Không coi completed là qua quality gate hoặc tiếp quản hướng này.
+- [#364 kết quả11173](https://github.com/DungNguyen2203/lifemate/issues/364#issuecomment-6702793580): **PASS_TECHNICAL_ONLY**, 651s; cùng11127 là2372s (39m32s). Owner báo ETA có đệm C4.35h/T4.49h mỗi seed, maxVRAM13.251GiB, **0 optimizer step**, hash LoRA không đổi; ASR cache tái dùng. 11127 trước đó NOT_READY vì ETA7.63–7.86h. Scheduler xác nhận hai job completed, không chứng nhận quality/gain. Issue364 đã đóng cho task probe; chưa có quyền train Bv2/pilot.
+- Jobs10747/11118/11187 dùng3 slot lúc12:53; còn10747/11118 chạy lúc13:04. Slot trống không tự cấp quyền workload mới. Plan#367 ưu tiên **thu kết quả OPD → release evidence → đo queue còn thiếu**; không có quyền sắp lại ưu tiên toàn nhóm. Không thêm job; ngân sách bổ sung#367 đã dùng **0 slice-giờ**. Usage11118 thuộc#359, mới là elapsed1h20m07s tại snapshot, chưa phải tổng cuối.
 
 ## 7. Bằng chứng còn thiếu và cách lấy không trùng
 
 | Thiếu | Lấy từ đâu trước | Chỉ làm thêm khi nào | Chặn kết luận nào |
 |---|---|---|---|
 | R2 bảy seed / R3 score | #249,10751/10519; config+journal+submission | Job lỗi thì owner quyết định recovery theo log; không submit song song | Thay66.33 |
-| OFF aggregate/tail | #359,11118 đang chạy | Chưa có artifact cuối thì chờ; không rerun cùng public | Promote OFF |
+| OFF aggregate/tail | #359,11118 đang chạy; config đã thu | Chưa có artifact cuối/score; C2/C3 chưa đủ điều kiện, không rerun cùng public | Promote OFF |
 | Queue exposure | Raw generations nếu owner có; journal hiện không có | Instrumentation và train probe có điều kiện ở§4 | Claim về cơ chế/tần suất queue |
-| Exact source của9731 và checksum weights ASR/LLM/tokenizer | Manifest, image audit hoặc log đã có của owner | Hash trong allocation được duyệt hoặc trên bản copy local đã có; không đọc8GB để hash trên login | Freeze tái lập/release |
+| Original source receipt/dependency lock và checksum OPD7 | Đã khôi phục31file inference+45file SDK, tái tạo đúng fingerprint9731; tokenizer đã hash; audit7774 có ASR checksum lịch sử | Vẫn thiếu original repoSHA/whole-tree dirty patch, lock của run và LLMweights hash; không hash bulk trên login | Freeze đầy đủ/release |
 | Timing BTC, harness, driver, entrypoint | Thông báo chính thức và release owner#211 | Qualification trên hardware đúng khi có quyền/resource | READY_FOR_SUBMISSION |
 | CI/full suite | Workflow logs và môi trường đúng dependency | Sửa môi trường bằng task có scope riêng trước behavior/release; không skip tests | Chứng nhận behavior/release |
 
 Trang [cuộc thi chính thức](https://challenge.zalo.ai/) được mở07/11 nhưng không trả nội dung thể lệ đọc được qua web tool. Vì vậy hạn/contract trong repo vẫn cần đối chiếu portal/thông báo trước upload; lần này **không chứng nhận lại** entrypoint/A30/warm-up/deadline BTC.
 
-## 8. Kiểm tra thay đổi của phiên này
+## 8. Kiểm tra phiên bàn giao trước (11:48)
 
 - `PYTHONPATH=src python -X utf8 -m unittest tests.test_planner tests.test_cli_infer tests.test_compare_runs tests.test_postopd_audit`: **33 tests OK** trên Python local. Đây là focused CPU tests cho các giả định source liên quan, không phải full suite hoặc phép đo model.
 - Script audit local xác nhận các invariants của ba bộ634 mẫu và hashes ở12; không chạy SDK hoặc chấm public.
 - Kiểm137 relative links trong thư mục: không có target file thiếu. Năm phase/11 task đủ dependency, AC, verification, checkpoint; `git diff --check` sạch ở phạm vi docs.
 - Feedback08 SHA256 vẫn `7177c21a5e0c3a7e87a640a62a96b9ae89f9e93ed54013d1990d7a0fe49ff6b0`.
 - Không thay runtime, không submit job, không build image. Full suite/CI và qualification vẫn là cổng riêng trong12; không nhận33 tests là bằng chứng release-ready.
+
+## 9. Checkpoint thực thi C1 / chuẩn bị D2–E1
+
+- C1 đã thu batch scheduler mới, đối chiếu comments#249/#359/#363/#364 và kiểm lại ba artifact cũ bằng `summarize.py`. **C1 chưa đóng**:10751/10519 chưa chạy,11118 chưa final và chưa có score owner. Không chép journal đang ghi thành kết quả cuối.
+- Source9731 thực chạy từ cây `lifemate305`; source11118 từ `lifemate359`. Baseline review92b7304 không thay source lịch sử. Khôi phục inference bytes/SDK/config/runtime options tái tạo **đúng fingerprint9731**, chi tiết và giới hạn ở[12](12-release-freeze.md#6-bằng-chứng-thu-thêm-trong-phiên-thực-thi).
+- D2 đã có tokenizer/config checksums và bản config release riêng đã kiểm constructor trên CPU. ASR checksum tái dùng audit7774 có matching path/metadata; chưa rehash weights hiện tại. LLM hash của audit7774 thuộc7274, **không dùng cho9730**.
+- E1 đã kiểm `model_audit --help` và đọc contract hiện hành; trang BTC chưa trả nội dung thể lệ đọc được. Chưa có model loading/timing A30/image qualification. Full suite local và dependency receipt ghi ở12, không suy pass GPU từ tests CPU.
+- Giữ ON trong lúc chờ. Nếu11118≤66.33 hoặc thiếu score tới10/11 12:00, kết thúc nhánh OFF cho final và bỏ C2/C3; không mở train probe để cứu candidate. Nếu cao hơn, chỉ bù evidence còn thiếu trong cap và quyền đã chốt.
+- Phần “Dựa trên” cũ của#249 (gate453) và#211 (8005/lịch10/11) đã lỗi thời so với STATE/comments mới. Phiên này dùng OPD7/ON66.33, public-highest và Docker16/11; không phục hồi các giả định cũ.
