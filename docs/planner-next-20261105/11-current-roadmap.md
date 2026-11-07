@@ -4,6 +4,8 @@ Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy n
 
 **Chọn hướng 2: OPD + soup. Incumbent vẫn OPD7 66.33, queue ON, ASR7244.** Hướng 3 không vào critical path final. Mục tiêu 90 chưa có bằng chứng đạt được: còn +23.67 điểm; không cộng headroom/gain từ các tập khác nhau thành dự báo. Có kết quả âm mới cho Compact/Program JSON; không chạy lại chúng chỉ vì plan cũ chưa biết kết quả.
 
+**Quyết định07/11 sau score11118:** operator báo public **66.02**, [owner xác nhận](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6703868613). So incumbent66.33 là **−0.31 điểm quan sát**. Áp đúng stop/go§4: giữON, kết thúc nhánhOFF cho final, **C2/C3 SKIPPED_WITH_REASON**. Không bổ sungtrainprobe/publicrerun hoặc suy queueexposure từ18outputkhác nhau. Scheduler đã kiểm14:22:29:10747/48/49RUNNING,10516/17HELD;10750/51/10518/19dependency. Các checkpoint13giờ dưới là lịch sử.
+
 **Checkpoint mới 07/11 13:40:34 ICT:**11118 completed13:24:23, exit0; artifact cuối đã thu/audit CPU.10747 running;10748/49 và10516/17 held;10750/51/10518/19 dependency. Chưa có score11118 khi đọc issue. [Đầu vào qualification và waiting register](13-qualification-inputs.md) ghi source bundle mới, wheel receipts và payload hash còn thiếu quyền/allocation. Không submit job mới.
 
 Kiểm bàn giao **13:51:56 ICT**: các job trên không đổi,11118 vẫn chưa owner score; sharedqueue có10747 và11230running. #367 không sở hữu hoặc can thiệp11230. Waiting register tại13 là mốc mới nhất; không suy jobheld sẽ tựchạy.
@@ -13,7 +15,7 @@ Kiểm bàn giao **13:51:56 ICT**: các job trên không đổi,11118 vẫn chư
 - Claude: [PR366](https://github.com/DungNguyen2203/lifemate/pull/366), report `10-claude-verification.md` ở commit `e8955ff77ffdbb98b84216ac06c824964b4d195e`. PR chưa merge khi kiểm; không coi file đó đã có trên main, không sửa lời của reviewer. Kết luận của Claude: READY WITH CONDITIONS cho plan/OPD, NOT READY cho release; Claude không truy cập được HPC trong phiên review.
 - Bàn giao trước: SSH read-only **07/11 11:48 ICT**. Phiên thực thi C1 kiểm scheduler lúc **12:39,12:53 và13:04:56 ICT**; không submit/cancel/hold/release job, không đọc `*_environment/`. Evidence mới ở `outputs/planner_next/execute-20261107/` (ignored).
 - Thu bản sao config, submission, journal của 9731/9911/9361 về `outputs/planner_next/reconcile-20261107/` (ignored), tính SHA và thống kê CPU local. Chỉ kiểm cấu trúc/ID/trạng thái/thời gian được ghi; không chấm lại public, không suy hash SDK đúng bằng cách replay.
-- Điểm public trong bảng là kết quả owner ghi tại [#249](https://github.com/DungNguyen2203/lifemate/issues/249). Số chẩn đoán #361/#363 là báo cáo của owner, chưa được phiên này tái chấm.
+- Điểm public trong bảng do owner ghi tại [#249](https://github.com/DungNguyen2203/lifemate/issues/249); riêng11118 do operator báo và [#359](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6703868613) xác nhận. Không tái chấm public. Số chẩn đoán#361/#363 là báo cáo owner trên frame riêng.
 
 ## 2. Candidate matrix và quyết định
 
@@ -22,9 +24,9 @@ Kiểm bàn giao **13:51:56 ICT**: các job trên không đổi,11118 vẫn chư
 | R1 OPD 7 seed, 9730 → 9731, ON | **66.33** | Incumbent | 634 unique; 627 ok, 7 step-limit; SHA khớp | Giữ bản chính; chuẩn bị freeze/rollback |
 | R2 2 seed, 9908/9909 → 9910 → 9911 | 65.40 | +0.97 so R1 2 seed 64.43; −0.93 so incumbent | 634 unique; 627 ok, 7 step-limit | Đã được owner mở seed 3–7; thu pipeline đó, không tạo pipeline mới |
 | R1 teacher bf16, 9360 → 9361, 2 seed | 65.37 | +0.94 so R1 NF4 2 seed 64.43; −0.96 so incumbent | 634 unique; 630 ok, 4 step-limit | Không thay incumbent; không mở thêm 5 seed theo mặc định |
-| R2 7 seed, 10745–10749 → 10750 → 10751 | Chưa có | So với 66.33 khi hoàn tất | 10745/46 completed; 10747 running; 10748/49 held; soup/public chờ dependency (13:04) | Chờ pipeline hiện hữu |
+| R2 7 seed, 10745–10749 → 10750 → 10751 | Chưa có | So với66.33 khi hoàn tất | 10745/46completed;10747/48/49running; soup/public dependency (14:22:29) | Chờ pipeline hiện hữu |
 | R3, 10515 → 10516/17 → 10518/19 | Chưa có | Recipe 2-seed trước, final so incumbent sau | Dump10515 completed; train10516/17 held | Dump xong không phải model thắng; không tự release holds |
-| Queue OFF, OPD7 theo config, 11118 | Chưa có | Tách khỏi effect weights/recipe | Completed13:24:23;634unique,626ok/8step-limit,0lost/timeout; source/config/SDK tái tạo đúng fingerprint; fullweights hash còn thiếu | GiữON; chờ owner score gắn submissionSHA, không promote từ job completion |
+| Queue OFF, OPD7 theo config, 11118 | **66.02** | −0.31 so incumbent; không là effect queue thuần | Completed13:24:23;634unique,626ok/8step-limit,0lost/timeout; fingerprint khớp; fullweights hash còn thiếu | **GiữON; kết thúc nhánhOFF cho final, bỏC2/C3** |
 
 Run ID9911 là namespace artifact; scheduler thay thế là10663 theo #249. Không vì khác job ID mà chạy lại inference.
 
@@ -52,6 +54,8 @@ Run mới11118 có8step-limit; predictions/submission byte-identical và calls/s
 5. **Public không thành tập thiết kế:** freeze candidate/config trước một xác nhận aggregate, không xem nhãn/per-case để sửa rules hoặc chọn output theo ID. Mỗi candidate một submission có provenance; chỉ chạy lại khi lỗi vận hành được ghi trước, không lặp để săn score. Queue và recipe là hai can thiệp; không giả định cộng dồn.
 
 ## 4. Queue OFF: phạm vi đã giao và việc còn thiếu
+
+**Kết quả áp dụng:**66.02≤66.33 nên nhánhOFF đã dừng cho final. Các điều kiện bổ sung bên dưới là protocol đã khóa trước score, không là chỉ thị launch mới. Thiếu fullweights/mechanism evidence vẫn được ghi nhận; không cần bổ sung để loại candidate có điểm thấp hơn. Không khẳng địnhOFF kém có ý nghĩa thống kê. Issue359 còn selectorASR nên không đóng toàn issue.
 
 Operator hiện đã giao chốt phạm vi và thực thi roadmap. Ghi nhận ở decision [#348](https://github.com/DungNguyen2203/lifemate/issues/348): tiếp nhận cờ đã merge PR360 và kết quả11118; **default/runtime bản chính vẫn ON** cho tới khi đủ bằng chứng. Không có quyền ngầm đổi prompt, decoder, snaps, deadlines, evaluator, `<plan>` hay trainer.
 
@@ -100,7 +104,7 @@ Các finding có disposition **không đồng nghĩa mọi finding runtime đã 
 | Thiếu | Lấy từ đâu trước | Chỉ làm thêm khi nào | Chặn kết luận nào |
 |---|---|---|---|
 | R2 bảy seed / R3 score | #249,10751/10519; config+journal+submission | Job lỗi thì owner quyết định recovery theo log; không submit song song | Thay66.33 |
-| OFF aggregate | #359,11118 completed; finalartifact/tail đã audit13:40 | Chờ scoreowner gắnSHA; C2/C3 chưa đủ điều kiện, không rerun cùngpublic | Promote OFF |
+| OFF aggregate — đã nhận | #359:66.02 gắnSHA77970d1c…; finalartifact/tail đã audit | Không còn phép đoOFF cần chạy cho final; bỏC2/C3 | GiữON theo stop/go, khôngpromoteOFF |
 | Queue exposure | Raw generations nếu owner có; journal hiện không có | Instrumentation và train probe có điều kiện ở§4 | Claim về cơ chế/tần suất queue |
 | Original source receipt/dependency lock và checksum OPD7 | Đã khôi phục31file inference+45file SDK, tái tạo đúng fingerprint9731; tokenizer đã hash; audit7774 có ASR checksum lịch sử | Vẫn thiếu original repoSHA/whole-tree dirty patch, lock của run và LLMweights hash; không hash bulk trên login | Freeze đầy đủ/release |
 | Timing BTC, harness, driver, entrypoint | Thông báo chính thức và release owner#211 | Qualification trên hardware đúng khi có quyền/resource | READY_FOR_SUBMISSION |

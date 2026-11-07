@@ -98,22 +98,22 @@ Acceptance sau chạy: đúng inputpaths/sizes, fullLLMhash thực, ASRhash kh�
 | Candidate/rollback | Candidate run→SHA→owneraggregate; whole-run fallbackOPD7/ON; soup5image mappingriêng | KhôngghépR2/R3+OFF hoặc đổi theoID; chưa cóA30qualifiedfallback |
 | Build/export/upload | Build16/11; manifesttrongimage/audit/offlineharness/timing; image/exportdigest; quyềnupload và portalquota | Khôngbuildsớm, khôngupload hoặcmerge trong#367 |
 
-## 6. Waiting register tại07/11 13:51:56 ICT
+## 6. Waiting register cập nhật07/11 — score11118 và scheduler14:22:29 ICT
 
-Snapshot bàn giao xác nhận các trạng thái dưới không đổi so với13:40. Sharedqueue hiện có2jobrunning:10747 và11230 của workstream khác; không can thiệp11230. Đây không phải allocation cho#367. Đọc lại#359 tại snapshot này vẫn chưa có owner public score11118.
+Scheduler14:22:29 ghi10747/10748/10749RUNNING, dùng3slot chung; không phải allocation của#367. Operator báo **public11118=66.02**, [owner xác nhận](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6703868613). Thấp hơn66.33 nên giữON, kết thúc nhánhOFF cho final và bỏC2/C3; không chờ cutoff để thực thi stop/go đã đủ điều kiện.
 
 | Item / trạng thái mới nhất | Owner | Input chính xác còn thiếu | Trigger tiếp tục |
 |---|---|---|---|
-| OFF11118 COMPLETED13:24:23; artifactauditpass có8step-limit | #359 | Aggregate public score gắnSHA `77970d1c…` | Cóscore; >66.33 mớixétC2/C3; ≤66.33 hoặc10/11 12:00 thiếu score⇒ON |
+| OFF11118 COMPLETED13:24:23; public66.02;8step-limit | #359 | Đã cóscore gắnSHA `77970d1c…`; không còn chờOFF | **DONE cho nhánhOFF: giữON, C2/C3bỏ có lý do**; selectorASR của#359 vẫn riêng biệt |
 | R2seed510747 RUNNING;10745/46done | #249 | Trainingartifact +exit/logvalid | Ownercôngbốfinalartifact; khôngsuy từETA |
-| R2seed6/7 10748/49 HELD | #249 | Ownerschedulingdecision rồitrainingcompletion | Ownerthảhold theo quyền của họ;#367khôngthả |
+| R2seed6/7 10748/49 RUNNING | #249 | Trainingartifact +exit/logvalid | Ownercôngbốfinalartifact;#367khôngthảhold hoặcduplicatejob |
 | R2soup/public10750/51 DEPENDENCY | #249 | Upstreamcompleted,soup,submission/journal/config,score+SHA | Finaloutputổn định; khôngduplicatejob |
 | R3train10516/17 HELD;10518/19 DEPENDENCY | #249 | Ownerschedulingdecision,upstream,finalpublicartifact+score | Ownercậpnhậtlịch;holdkhôngtựchạyvìđợi |
 | Fullweights identity MISSING | #211/#367 | Receipt9730cósẵn hoặc đường chạy payload§4hợp lệ; current/packageASRcheck | BQTCPUallocationapproved hoặc authorizedlocalcopyđượcxácđịnh |
 | Historicalreceipt NOT_RECOVERED | #249/#211, decision#348 | Receiptgốc hoặc explicitacceptance cho alternativequalifiedrelease | Córeceipt hoặc decisionđượcduyệt; khôngtựwaive |
 | Hardware/contract/env closure NOT_VERIFIED | #211 | BTCguide+authorizedhardware; completedbinarylock+timing | Contract/driverđủ đểchốtprofile vàschedulequalification |
 
-Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Khôngpoll/automation mới. Ưu tiên tiếp theo: xác lập đường được phép cho payloadhash§4, đồng thời owner#359 bổ sung score của artifact đã thu.
+Phiên này submit **0job**, **0GPU slice-hour**;11118usage thuộc#359:1h39m33s =1.6592giờ mộtMIGinstance, khôngquyđổi thànhfullGPUhours. Khôngpoll/automation mới. Ưu tiên tiếp theo vẫn là xác lập đường được phép cho payloadhash§4; scoreOFF đã nhận, không launch probe để cứu candidate.
 
 ## 7. Verification và điểm tiếp tục
 

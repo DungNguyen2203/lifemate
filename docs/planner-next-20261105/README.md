@@ -1,6 +1,6 @@
 # Planner kế tiếp: lộ trình từ public 66,33 sau phản biện
 
-**Cập nhật 07/11/2026: chọn hướng 2 — OPD vòng 2/3 + soup.** Incumbent vẫn OPD7 66.33, queue ON. Đã có R2 hai seed 65.40 và teacher bf16 65.37; pipeline R2 bảy seed đang chạy. Cờ queue OFF đã merge PR360;11118 completed và đã thu artifact, chưa có score để chọn. Hướng 3 tiếp tục nằm ngoài critical path final.
+**Cập nhật 07/11/2026: chọn hướng 2 — OPD vòng 2/3 + soup.** Incumbent vẫn OPD7 66.33, queue ON. Đã có R2 hai seed65.40 và teacherbf1665.37. **Queue OFF11118 public66.02, thấp hơn0.31 điểm: giữON, kết thúc nhánhOFF cho final và bỏC2/C3** theo stop/go đã đăng ký. Điểm do operator/owner báo; không suy ý nghĩa thống kê. Hướng3 tiếp tục ngoài critical path final.
 
 **Đọc [11 — Quyết định/bằng chứng hiện hành](11-current-roadmap.md), [05 — Năm phase thực thi](05-phases.md) và [12 — Hồ sơ freeze/release](12-release-freeze.md) trước.** Task hiện tại [#367](https://github.com/DungNguyen2203/lifemate/issues/367), một branch `codex/planner-improvements`. C1 kiểm live07/11 13:40 ICT:11118 completed13:24:23,634unique/8step-limit/0timeout, p95/max16.601/24.945s;10747running,10748/49 và10516/17held,10751/10519dependency. Không submit job mới. [D2/E1inputs](13-qualification-inputs.md) bổ sung sourcebundle pin8249bef+overlay,32wheelhashes và payloadhash chưa chạy; vẫn thiếu fullLLMchecksum, originalsource/dependencyreceipt, completebinarylock và qualificationBTC. Không đổi runtime hoặc buildimage.
 
@@ -19,7 +19,7 @@ Giữ PhoWhisper-large7244, Qwen3.5-4B, rank16/alpha32, promptv3, think bước0
 Hai phần bổ sung được tiếp nhận theo hiện trạng:
 
 1. **Audit CPU trên trace sau OPD**: xác định lỗi đầu tiên, bằng chứng đã có trước lỗi, queue có thực sự liên quan không, và loss còn có thể sửa. Dùng artifact đã có; thiếu trace ghi unknown.
-2. **Một ứng viên queue OFF trên đúng weights OPD7**, không retrain, không thêm `<plan>`, không thay prompt/decoder/snaps. Tiếp nhận PR360/run11118 đã có; chỉ bổ sung phép đo còn thiếu theo11§4. Ngân sách GPU bổ sung của#367 tối đa2 slice-giờ khi có slot phù hợp; usage11118 của#359 báo riêng, không ghi toàn chương trình là≤2h. Không đủ thời gian/tài nguyên thì bỏ ứng viên, đường OPD vẫn tiếp tục.
+2. **Queue OFF đã kết thúc cho final:** tiếp nhận PR360/run11118; public66.02 không vượt66.33 nên giữON. BỏC2/C3, không thêm instrumentation/probe/rerun để cứu candidate. Ngân sách GPU bổ sung#367 thực dùng0slice-hour; usage11118 của#359 ghi riêng. Các điều kiện và protocol deviation được giữ trong11§4 để truy nguyên quyết định.
 
 **Lý do đổi quyết định:** bản cũ đặt lợi ích kiến trúc chưa đo lên trước bằng chứng public của OPD, dùng gate453 quá mạnh và dời việc bảo toàn OPD tới cuối. Timebox48h không hoàn lại GPU/thời gian đã lấy khỏi đường chính. Sửa cả đối chứng, lịch, ngân sách và tiêu chí dừng; không chỉ đổi tên hướng.
 

@@ -2,7 +2,9 @@
 
 **Status: CANDIDATE_SELECTED / FREEZE_INCOMPLETE / RELEASE_NOT_READY.** Ngày 07/11/2026, [#367](https://github.com/DungNguyen2203/lifemate/issues/367). Ứng viên hiện tại là OPD7/public66.33, queue ON, ASR7244. Đây là hồ sơ đã điền bằng chứng, không phải một tuyên bố weights/source đã đóng băng đầy đủ. Thay candidate chỉ theo [11 §3](11-current-roadmap.md#3-quy-tắc-chọn-ứng-viên--khóa-trước-kết-quả-tiếp-theo).
 
-**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, payload hash chưa chạy và waiting register13:40 ICT. Những đầu vào này chưa đóng freeze gate lịch sử hoặc qualification.
+**Queue đã chốt07/11:**11118 public **66.02**, operator báo/[owner xác nhận](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6703868613), submissionSHA ở§2. Thấp hơn66.33 là0.31 điểm nên giữON và bỏC2/C3. Kết quả này không đóng các gatefullweights/source/environment/A30.
+
+**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, payload hash chưa chạy và waiting register có timestamp riêng. Những đầu vào này chưa đóng freeze gate lịch sử hoặc qualification.
 
 ## 1. Cấu hình đã đối chiếu artifact
 
@@ -16,7 +18,7 @@
 | ASR decode | beam 5 / history beam 1, vi/transcribe, fp16 CUDA, nbest 1, normalize_digits và context_prompt false |
 | Planner decode | bf16, greedy, seed 20261027, v3, max new tokens 448, context 16384, retry 1 |
 | Think/snaps | think_max_step 0 / budget 64, snaps date/minutes/free_text/email, prefix_cache false |
-| Queue | Config public9731 không có flag, hành vi baseline ON. Candidate11118 có false; chưa là config được chọn |
+| Queue | Configpublic9731 mặc địnhON.11118 cófalse, public66.02: không chọn, nhánhOFF đã kết thúc cho final |
 | Source | Scheduler9731 chỉ ra cây `lifemate305`;31file inference và45file SDK vừa thu tái tạo đúng fingerprint journal (xem§6). Không dùng main review `92b73041c3c7dd9fea75d2ef756b3072991c5c83` thay source9731; original repoSHA/whole-tree dirty receipt và dependency lock vẫn thiếu |
 | Params/license | STATE báo cáo LLM 4,205,751,296 + ASR 1,609,692,160 = 5,815,443,456; config ghi Apache-2.0 / BSD-3-Clause. Cần audit lại artifact đóng gói và kèm license; đây chưa là phép đếm mới trên weights cuối |
 
@@ -49,7 +51,7 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 
 | Cổng | Tình trạng hiện tại | Điều kiện đóng / issue |
 |---|---|---|
-| Candidate ranking | OPD7 giữ66.33 | Thu10751/10519/11118; áp dụng11§3; #249/#359 |
+| Candidate ranking | OPD7 giữ66.33; OFF11118=66.02 không thay | Còn thu10751/10519 theo11§3; #249. PhầnOFF của#359 đã có kết luận |
 | Freeze tái lập | Inference/SDK/config fingerprint đã khớp; full freeze còn thiếu | Original source receipt, full OPD7 checksum, dependency lock, kiểm lại packaged ASR; #367/#211 |
 | Model limits | Audit lịch sử đạt, artifact cuối chưa audit | Chạy tool hiện hữu `python -m lifemate.model_audit --component llm=<LLM_DIR> --component asr=<ASR_DIR> --out <REPORT>` trên hệ được phép; so đúng manifest. Đây là placeholders, không là lệnh submit HPC |
 | Data/SDK | Invariants giữ trong code, image chưa kiểm | Không gold/teacher/test tuning; một env/mẫu; log mọi executed/rejected call; không replay/reset; SDK đúng split |

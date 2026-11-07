@@ -69,6 +69,8 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 
 ### C1 — Nhận pipeline hiện hữu theo event
 
+**Cập nhật07/11:** phần kết quả queue đã nhận public11118 **66.02**, gắn đúng submissionSHA trong11/12; giữON66.33. C1 còn mở choR2/R3; fullweight/sourcefreeze thuộcD2 vẫn thiếu. Các snapshot giờ cũ dưới đây là lịch sử.
+
 - **Owner / tracker:** #249 quản lý OPD, #359 quản lý queue/ASR; Codex tổng hợp #367. S, 30–60 phút mỗi batch kết quả. Dependency: B; không phụ thuộc OFF thắng.
 - **Files:** `11-current-roadmap.md`, local comparison summary (≤2).
 - **Việc:** thu10751 (R2×7),10519 (R3×2) khi có;11118 queueOFF khi có. Chỉ lấy logs/config/artifact của đúng namespace;10745done hay10515dumpdone chưa phải quality result. #363/#364 chỉ nhận kết quả do owner công bố, không tiếp quản training.
@@ -77,6 +79,8 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 - **Trạng thái07/11 13:40:**11118completed13:24:23, đã thu/audit final634unique,626ok/8step-limit,0lost/timeout, p95/max16.601/24.945s; chưa owner score.10747running,10748/49 và10516/17held;10751/10519dependency. C1 còn mở; không tựthảhold hoặcduplicatejob. D2/E1 tiếp tục trênincumbent.
 
 ### C2 — Đo queue exposure trực tiếp nếu còn cần
+
+**SKIPPED_WITH_REASON — 07/11:**11118 public66.02≤66.33; áp stop/go11§4, không triển khai instrumentation để cứuOFF. Phạm vi bên dưới giữ làm bản đăng ký lịch sử, không là việc cần chạy cho final.
 
 - **Owner / tracker:** #367, ghi scope cụ thể trước khi sửa code; M, 1–2 giờ cho một lát. Dependency: kết quả11118 đủ để thấy candidate còn đáng giữ; chưa có counter đáng tin từ owner.
 - **Files:** `planner.py`, `worker.py`, `inference.py`, `tests/test_planner.py`, `tests/test_inference_one.py` (dự kiến≤5). Nếu propagation cần thêm file thì tách task kế tiếp trong cùng branch, không vượt scope lặng lẽ.
@@ -87,6 +91,8 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 - **Có thể bỏ:** nếu11118 không giúp hoặc trễ cutoff thì giữON, không cần thêm instrumentation cho final.
 
 ### C3 — Một paired train probe có điều kiện
+
+**SKIPPED_WITH_REASON — 07/11:**OFF không vượt incumbent; không launch pairedprobe hoặc publicrerun. Ngân sách bổ sung#367 đã dùng0slice-hour. Protocol bên dưới chưa được thực thi và không được ghi làpass.
 
 - **Owner / tracker:** #367, coordination #249/#359; S để chuẩn bị và đọc kết quả; tổng GPU bổ sung≤2 slice-giờ. Dependency: C2pass, policy/quota/slot thật, candidate còn đáng đo.
 - **Files:** local experiment manifest, A/B report và config diff (≤3).
@@ -147,7 +153,7 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 |---|---|
 | P0.1/P0.2 | Tái dùng#357/#361; A1/A2ghi coverage/khácprotocol; không viết auditmới từ đầu |
 | P1.1 | ĐãmergePR360; không làm lại |
-| P1.2/P1.3 | C2/C3 có điều kiện sau thu11118; reuse runner |
+| P1.2/P1.3 | C2/C3 đã bỏ có lý do:11118 public66.02≤66.33; giữON |
 | P2.1–P2.3 | B2/C1/C3, bỏ p95+0.5, ghi deviation11118; cutoffgiữ nguyên |
 | P3.1/P3.2 | C1 nhậnpipeline#249đangchạy; không tự launch thêm seed |
 | P3.3/P4.1/P4.2 | D1/D2/E1/E2 với freeze incomplete và qualification thật |
