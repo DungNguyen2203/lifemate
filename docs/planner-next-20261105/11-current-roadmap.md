@@ -4,6 +4,10 @@ Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy n
 
 **Chọn hướng 2: OPD + soup. Incumbent vẫn OPD7 66.33, queue ON, ASR7244.** Hướng 3 không vào critical path final. Mục tiêu 90 chưa có bằng chứng đạt được: còn +23.67 điểm; không cộng headroom/gain từ các tập khác nhau thành dự báo. Có kết quả âm mới cho Compact/Program JSON; không chạy lại chúng chỉ vì plan cũ chưa biết kết quả.
 
+**Checkpoint mới 07/11 13:40:34 ICT:**11118 completed13:24:23, exit0; artifact cuối đã thu/audit CPU.10747 running;10748/49 và10516/17 held;10750/51/10518/19 dependency. Chưa có score11118 khi đọc issue. [Đầu vào qualification và waiting register](13-qualification-inputs.md) ghi source bundle mới, wheel receipts và payload hash còn thiếu quyền/allocation. Không submit job mới.
+
+Kiểm bàn giao **13:51:56 ICT**: các job trên không đổi,11118 vẫn chưa owner score; sharedqueue có10747 và11230running. #367 không sở hữu hoặc can thiệp11230. Waiting register tại13 là mốc mới nhất; không suy jobheld sẽ tựchạy.
+
 ## 1. Phân biệt nguồn và thời điểm
 
 - Claude: [PR366](https://github.com/DungNguyen2203/lifemate/pull/366), report `10-claude-verification.md` ở commit `e8955ff77ffdbb98b84216ac06c824964b4d195e`. PR chưa merge khi kiểm; không coi file đó đã có trên main, không sửa lời của reviewer. Kết luận của Claude: READY WITH CONDITIONS cho plan/OPD, NOT READY cho release; Claude không truy cập được HPC trong phiên review.
@@ -20,7 +24,7 @@ Task [#367](https://github.com/DungNguyen2203/lifemate/issues/367), branch duy n
 | R1 teacher bf16, 9360 → 9361, 2 seed | 65.37 | +0.94 so R1 NF4 2 seed 64.43; −0.96 so incumbent | 634 unique; 630 ok, 4 step-limit | Không thay incumbent; không mở thêm 5 seed theo mặc định |
 | R2 7 seed, 10745–10749 → 10750 → 10751 | Chưa có | So với 66.33 khi hoàn tất | 10745/46 completed; 10747 running; 10748/49 held; soup/public chờ dependency (13:04) | Chờ pipeline hiện hữu |
 | R3, 10515 → 10516/17 → 10518/19 | Chưa có | Recipe 2-seed trước, final so incumbent sau | Dump10515 completed; train10516/17 held | Dump xong không phải model thắng; không tự release holds |
-| Queue OFF, OPD7 theo config, 11118 | Chưa có | Tách khỏi effect weights/recipe | Running lúc13:04; ASR config byte-identical với9731, LLM JSON chỉ thêm `queue_turns:false`; source cây khác | Chỉ ứng viên thí nghiệm, chưa promote; chưa đủ bằng chứng cùng toàn runtime |
+| Queue OFF, OPD7 theo config, 11118 | Chưa có | Tách khỏi effect weights/recipe | Completed13:24:23;634unique,626ok/8step-limit,0lost/timeout; source/config/SDK tái tạo đúng fingerprint; fullweights hash còn thiếu | GiữON; chờ owner score gắn submissionSHA, không promote từ job completion |
 
 Run ID9911 là namespace artifact; scheduler thay thế là10663 theo #249. Không vì khác job ID mà chạy lại inference.
 
@@ -33,8 +37,11 @@ Thời gian journal, percentile **nearest-rank**, tính lại trên cả634 mẫ
 | 9731 | 10.925 / 21.146 / 25.045 | 28.598 | 7 / 0 | 0 / 0 |
 | 9911 | 8.663 / 16.303 / 21.668 | 25.580 | 1 / 0 | 0 / 0 |
 | 9361 | 11.120 / 21.284 / 25.926 | 29.308 | 8 / 0 | 0 / 0 |
+| 11118 OFF | 8.839 / 16.601 / 20.176 | 24.945 | 0 / 0 | 0 / 0 |
 
 Đây là các run lịch sử trên MIG, không phải timing A/B cùng allocation, cũng không là A30 qualification. Chênh thời gian không được gán riêng cho recipe. Cả ba có7/7/4 lỗi **step-limit**, không gọi chúng là timeout hay 634 mẫu hoàn tất.
+
+Run mới11118 có8step-limit; predictions/submission byte-identical và calls/state_hash từngrow khớpjournal. SubmissionSHA `77970d1c3f6b42618f6b0b4e714c9ce344074e54563d98febd7087f25c4962d9`; fingerprint `849aecdd4438b22a074aae0b445f91d1d26fbf54f04ba6ccb72298d8d6c682f3`. Codepackage359 khác305 ởllm_backend.py/models.py/planner.py; không phải same-sourcepairedA/B. Không dùng outputdiff để suyqueueexposure. Usage1h39m33s thuộc#359; #367 vẫn0job/0slice-hour.
 
 ## 3. Quy tắc chọn ứng viên — khóa trước kết quả tiếp theo
 
@@ -93,11 +100,11 @@ Các finding có disposition **không đồng nghĩa mọi finding runtime đã 
 | Thiếu | Lấy từ đâu trước | Chỉ làm thêm khi nào | Chặn kết luận nào |
 |---|---|---|---|
 | R2 bảy seed / R3 score | #249,10751/10519; config+journal+submission | Job lỗi thì owner quyết định recovery theo log; không submit song song | Thay66.33 |
-| OFF aggregate/tail | #359,11118 đang chạy; config đã thu | Chưa có artifact cuối/score; C2/C3 chưa đủ điều kiện, không rerun cùng public | Promote OFF |
+| OFF aggregate | #359,11118 completed; finalartifact/tail đã audit13:40 | Chờ scoreowner gắnSHA; C2/C3 chưa đủ điều kiện, không rerun cùngpublic | Promote OFF |
 | Queue exposure | Raw generations nếu owner có; journal hiện không có | Instrumentation và train probe có điều kiện ở§4 | Claim về cơ chế/tần suất queue |
 | Original source receipt/dependency lock và checksum OPD7 | Đã khôi phục31file inference+45file SDK, tái tạo đúng fingerprint9731; tokenizer đã hash; audit7774 có ASR checksum lịch sử | Vẫn thiếu original repoSHA/whole-tree dirty patch, lock của run và LLMweights hash; không hash bulk trên login | Freeze đầy đủ/release |
 | Timing BTC, harness, driver, entrypoint | Thông báo chính thức và release owner#211 | Qualification trên hardware đúng khi có quyền/resource | READY_FOR_SUBMISSION |
-| CI/full suite | Workflow logs và môi trường đúng dependency | Sửa môi trường bằng task có scope riêng trước behavior/release; không skip tests | Chứng nhận behavior/release |
+| Release environment/full suite | LocalCPU suite đã được review479tests:474pass/5skip; chưa chứng nhậnimage | Fullsuite/import/kernel trong môi trườngrelease khi được dựng; không skip vì thiếudependency | Chứng nhậnimage/GPUrelease |
 
 Trang [cuộc thi chính thức](https://challenge.zalo.ai/) được mở07/11 nhưng không trả nội dung thể lệ đọc được qua web tool. Vì vậy hạn/contract trong repo vẫn cần đối chiếu portal/thông báo trước upload; lần này **không chứng nhận lại** entrypoint/A30/warm-up/deadline BTC.
 
@@ -109,7 +116,7 @@ Trang [cuộc thi chính thức](https://challenge.zalo.ai/) được mở07/11 
 - Feedback08 SHA256 vẫn `7177c21a5e0c3a7e87a640a62a96b9ae89f9e93ed54013d1990d7a0fe49ff6b0`.
 - Không thay runtime, không submit job, không build image. Full suite/CI và qualification vẫn là cổng riêng trong12; không nhận33 tests là bằng chứng release-ready.
 
-## 9. Checkpoint thực thi C1 / chuẩn bị D2–E1
+## 9. Checkpoint trước lúc13:04 — C1 / chuẩn bị D2–E1
 
 - C1 đã thu batch scheduler mới, đối chiếu comments#249/#359/#363/#364 và kiểm lại ba artifact cũ bằng `summarize.py`. **C1 chưa đóng**:10751/10519 chưa chạy,11118 chưa final và chưa có score owner. Không chép journal đang ghi thành kết quả cuối.
 - Source9731 thực chạy từ cây `lifemate305`; source11118 từ `lifemate359`. Baseline review92b7304 không thay source lịch sử. Khôi phục inference bytes/SDK/config/runtime options tái tạo **đúng fingerprint9731**, chi tiết và giới hạn ở[12](12-release-freeze.md#6-bằng-chứng-thu-thêm-trong-phiên-thực-thi).

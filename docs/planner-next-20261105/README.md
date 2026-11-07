@@ -1,8 +1,8 @@
 # Planner kế tiếp: lộ trình từ public 66,33 sau phản biện
 
-**Cập nhật 07/11/2026: chọn hướng 2 — OPD vòng 2/3 + soup.** Incumbent vẫn OPD7 66.33, queue ON. Đã có R2 hai seed 65.40 và teacher bf16 65.37; pipeline R2 bảy seed đang chạy. Cờ queue OFF đã merge PR360, run11118 đang chạy nhưng chưa được chọn làm bản chính. Hướng 3 tiếp tục nằm ngoài critical path final.
+**Cập nhật 07/11/2026: chọn hướng 2 — OPD vòng 2/3 + soup.** Incumbent vẫn OPD7 66.33, queue ON. Đã có R2 hai seed 65.40 và teacher bf16 65.37; pipeline R2 bảy seed đang chạy. Cờ queue OFF đã merge PR360;11118 completed và đã thu artifact, chưa có score để chọn. Hướng 3 tiếp tục nằm ngoài critical path final.
 
-**Đọc [11 — Quyết định/bằng chứng hiện hành](11-current-roadmap.md), [05 — Năm phase thực thi](05-phases.md) và [12 — Hồ sơ freeze/release](12-release-freeze.md) trước.** Task hiện tại [#367](https://github.com/DungNguyen2203/lifemate/issues/367), một branch `codex/planner-improvements`. C1 đã kiểm live07/11 13:04 ICT:10746/11187xong,10747/11118đang chạy;10751/10519chờ. Không submit job mới. D2 khôi phục được source inference+SDK tái tạo đúng fingerprint9731, hash tokenizer và tái dùng ASR audit; còn thiếu full LLM checksum, original source/dependency receipt và qualification BTC. Bản config release riêng đã chuẩn bị, chưa đổi runtime hay build image.
+**Đọc [11 — Quyết định/bằng chứng hiện hành](11-current-roadmap.md), [05 — Năm phase thực thi](05-phases.md) và [12 — Hồ sơ freeze/release](12-release-freeze.md) trước.** Task hiện tại [#367](https://github.com/DungNguyen2203/lifemate/issues/367), một branch `codex/planner-improvements`. C1 kiểm live07/11 13:40 ICT:11118 completed13:24:23,634unique/8step-limit/0timeout, p95/max16.601/24.945s;10747running,10748/49 và10516/17held,10751/10519dependency. Không submit job mới. [D2/E1inputs](13-qualification-inputs.md) bổ sung sourcebundle pin8249bef+overlay,32wheelhashes và payloadhash chưa chạy; vẫn thiếu fullLLMchecksum, originalsource/dependencyreceipt, completebinarylock và qualificationBTC. Không đổi runtime hoặc buildimage.
 
 Lịch sử bản sửa05/11: [#352](https://github.com/DungNguyen2203/lifemate/issues/352). Mốc kiểm lại: main `27aa9b5`, sau [PR351](https://github.com/DungNguyen2203/lifemate/pull/351). Nghiên cứu ban đầu ở [#345](https://github.com/DungNguyen2203/lifemate/issues/345), decision cần cập nhật phạm vi ở [#348](https://github.com/DungNguyen2203/lifemate/issues/348). Source anchors lịch sử trong01/02 vẫn pin commit đã đọc; bằng chứng mới được tách rõ.
 
@@ -60,3 +60,4 @@ Tiếp tục theo05: đồng bộ findings → khóa selection/queue → thu job
 |---|---|
 | [11 — Hiện trạng và findings](11-current-roadmap.md) | Candidate matrix, selection, queue scope, F1–F10 và phép đo còn thiếu |
 | [12 — Freeze/release](12-release-freeze.md) | Hashes đã kiểm, trường còn thiếu, qualification và rollback |
+| [13 — Đầu vào qualification](13-qualification-inputs.md) | Source/environment candidate, wheel receipts, payload hash và waiting register |

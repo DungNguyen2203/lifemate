@@ -2,6 +2,8 @@
 
 **Status: CANDIDATE_SELECTED / FREEZE_INCOMPLETE / RELEASE_NOT_READY.** Ngày 07/11/2026, [#367](https://github.com/DungNguyen2203/lifemate/issues/367). Ứng viên hiện tại là OPD7/public66.33, queue ON, ASR7244. Đây là hồ sơ đã điền bằng chứng, không phải một tuyên bố weights/source đã đóng băng đầy đủ. Thay candidate chỉ theo [11 §3](11-current-roadmap.md#3-quy-tắc-chọn-ứng-viên--khóa-trước-kết-quả-tiếp-theo).
 
+**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, payload hash chưa chạy và waiting register13:40 ICT. Những đầu vào này chưa đóng freeze gate lịch sử hoặc qualification.
+
 ## 1. Cấu hình đã đối chiếu artifact
 
 | Trường | Giá trị / bằng chứng |
@@ -32,6 +34,9 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 | public9731 journal.jsonl | `4dbba7bb959845f6198a91fcaa8fc393e482f861ce9864927a03ace6f28b554f` |
 | R2/public9911 submission | `1b2f22f244c49e8fe0d97e319758f22fabbdf17c3bfc1201f87290e773415d10` |
 | bf16/public9361 submission | `8f194ea877af14675155f79f3af4e7657482cfee770b5d0f0326ce441293908f` |
+| OFF/public11118 submission, thu sau completed13:24:23 | `77970d1c3f6b42618f6b0b4e714c9ce344074e54563d98febd7087f25c4962d9` |
+| OFF/public11118 journal | `250b3560bb70b466bc544444bcf8b8f53363bc4197bcafb306796cf7586f0205` |
+| OFF/public11118 llm.json | `bc02bec4bede549cd410bde4dc389c8bb8d0221b068ea2e2cd7590ee17ee0a96` |
 | wise9730 wise_ft.json | `6162303881d63fb4c40ed5376ee933211c4574ae4ab4e1a1b6339c0b3150400a` |
 | wise9730 config.json | `918889eb3f3ef06b7531335cd1d77c3a5faf0b06e7ac4889ab5d0a6d67798741` |
 | wise9730 chat_template.jinja | `a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715` |
