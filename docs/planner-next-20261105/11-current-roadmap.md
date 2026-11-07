@@ -87,7 +87,7 @@ Operator hiện đã giao chốt phạm vi và thực thi roadmap. Ghi nhận �
 | F9 đếm trùng augfix | Nhận | Hai mô tả trong08 là một submission finalv4; giữ08 nguyên byte, ghi correction tại09. Kết luận453yếu vẫn có chứng cứ đảo chiềuA/B vàRFT độc lập |
 | F10 staleness | Nhận | README/03–06/STATE cập nhật;01/07/09 giữ snapshot có nhãn lịch sử và link bản này, không để timeline cũ thành chỉ thị mới |
 
-Các finding có disposition **không đồng nghĩa mọi finding runtime đã đóng**: queue exposure, timing chính thức, source lineage đầy đủ và full weight hashes còn thiếu.
+Các finding có disposition **không đồng nghĩa mọi finding runtime đã đóng**: queue exposure, timing chính thức và source lineage đầy đủ còn thiếu. Full current weight hashes đã thu trong D2; chưa kiểm packaged bytes hoặc khôi phục historical weight receipt.
 
 ## 6. Audit hiện hữu và workstream bên ngoài
 
@@ -106,7 +106,7 @@ Các finding có disposition **không đồng nghĩa mọi finding runtime đã 
 | R2 bảy seed / R3 score | #249,10751/10519; config+journal+submission | Job lỗi thì owner quyết định recovery theo log; không submit song song | Thay66.33 |
 | OFF aggregate — đã nhận | #359:66.02 gắnSHA77970d1c…; finalartifact/tail đã audit | Không còn phép đoOFF cần chạy cho final; bỏC2/C3 | GiữON theo stop/go, khôngpromoteOFF |
 | Queue exposure | Raw generations nếu owner có; journal hiện không có | Instrumentation và train probe có điều kiện ở§4 | Claim về cơ chế/tần suất queue |
-| Original source receipt/dependency lock và checksum OPD7 | Đã khôi phục31file inference+45file SDK, tái tạo đúng fingerprint9731; tokenizer đã hash; audit7774 có ASR checksum lịch sử | Vẫn thiếu original repoSHA/whole-tree dirty patch, lock của run và LLMweights hash; không hash bulk trên login | Freeze đầy đủ/release |
+| Original source receipt/dependency lock và packaged identity | Đã khôi phục 31 file inference + 45 file SDK, khớp fingerprint9731; full wise9730/current ASR và 11 metadata hashes đã kiểm local, ASR khớp audit7774; xem13 | Vẫn thiếu original repoSHA/whole-tree dirty patch, lock của run và kiểm bytes trong image; hash mới không khôi phục historical receipt | Freeze đầy đủ/release |
 | Timing BTC, harness, driver, entrypoint | Thông báo chính thức và release owner#211 | Qualification trên hardware đúng khi có quyền/resource | READY_FOR_SUBMISSION |
 | Release environment/full suite | LocalCPU suite đã được review479tests:474pass/5skip; chưa chứng nhậnimage | Fullsuite/import/kernel trong môi trườngrelease khi được dựng; không skip vì thiếudependency | Chứng nhậnimage/GPUrelease |
 

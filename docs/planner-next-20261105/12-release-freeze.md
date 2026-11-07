@@ -4,23 +4,23 @@
 
 **Queue đã chốt07/11:**11118 public **66.02**, operator báo/[owner xác nhận](https://github.com/DungNguyen2203/lifemate/issues/359#issuecomment-6703868613), submissionSHA ở§2. Thấp hơn66.33 là0.31 điểm nên giữON và bỏC2/C3. Kết quả này không đóng các gatefullweights/source/environment/A30.
 
-**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, payload hash chưa chạy và waiting register có timestamp riêng. Những đầu vào này chưa đóng freeze gate lịch sử hoặc qualification.
+**Bổ sung D2/C1:** [13 — Đầu vào qualification](13-qualification-inputs.md) và [manifest](release-evidence/release-inputs.json) pin source release mới, environment candidate,32wheelhashes đã kiểm, full current weight receipt đã kiểm local (§7) và waiting register có timestamp riêng. Những đầu vào này chưa đóng freeze gate lịch sử hoặc qualification.
 
 ## 1. Cấu hình đã đối chiếu artifact
 
 | Trường | Giá trị / bằng chứng |
 |---|---|
 | Model | Qwen/Qwen3.5-4B, base revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` |
-| Weights | `runs/wise_9730/merged`; thư mục trên server chỉ đọc; `model.safetensors` 8,411,558,400 bytes; **chưa rehash weights** |
+| Weights | `runs/wise_9730/merged`; thư mục trên server chỉ đọc; `model.safetensors` 8,411,558,400 bytes; **đã hash bản sao local (§7)**, SHA256 `56dfc0b05420a16c0ccc11e8eb6a48ff4c906c12622db290dae725bff603e8c1` |
 | Soup | wise_ft.json ghi adapters 9334, 9335, 9725, 9726, 9727, 9728, 9729; soup alpha 1.0 (khác LoRA alpha 32); 200 modules; báo cáo 4,205,751,296 tham số |
 | LoRA | rank 16 / alpha 32 theo STATE và audit trước; không retrain hoặc chọn lại rank |
-| ASR | PhoWhisper-large 7244/checkpoint; base revision `b9136a44b5f2ca664bd0b8f74baecf1715f6eeeb`; model.safetensors 3,219,534,264 bytes; đã thu checksum lịch sử audit7774 đúng path, **chưa rehash weights hiện tại** |
+| ASR | PhoWhisper-large 7244/checkpoint; base revision `b9136a44b5f2ca664bd0b8f74baecf1715f6eeeb`; model.safetensors 3,219,534,264 bytes; đã thu checksum lịch sử audit7774 đúng path, **current copy hash đã khớp audit7774 (§7)**; chưa kiểm packaged bytes |
 | ASR decode | beam 5 / history beam 1, vi/transcribe, fp16 CUDA, nbest 1, normalize_digits và context_prompt false |
 | Planner decode | bf16, greedy, seed 20261027, v3, max new tokens 448, context 16384, retry 1 |
 | Think/snaps | think_max_step 0 / budget 64, snaps date/minutes/free_text/email, prefix_cache false |
 | Queue | Configpublic9731 mặc địnhON.11118 cófalse, public66.02: không chọn, nhánhOFF đã kết thúc cho final |
 | Source | Scheduler9731 chỉ ra cây `lifemate305`;31file inference và45file SDK vừa thu tái tạo đúng fingerprint journal (xem§6). Không dùng main review `92b73041c3c7dd9fea75d2ef756b3072991c5c83` thay source9731; original repoSHA/whole-tree dirty receipt và dependency lock vẫn thiếu |
-| Params/license | STATE báo cáo LLM 4,205,751,296 + ASR 1,609,692,160 = 5,815,443,456; config ghi Apache-2.0 / BSD-3-Clause. Cần audit lại artifact đóng gói và kèm license; đây chưa là phép đếm mới trên weights cuối |
+| Params/license | STATE báo cáo LLM 4,205,751,296 + ASR 1,609,692,160 = 5,815,443,456; config ghi Apache-2.0 / BSD-3-Clause. Đã đếm lại đúng hai artifact hiện tại trên CPU local (§7), khớp các số này; vẫn cần audit artifact đóng gói và kèm license |
 
 `weights_note` trong llm.json lịch sử vẫn nhắc8005; `asr.json` ghi weights bin dù artifact thực có safetensors. Đã giữ nguyên bytes lịch sử và chuẩn bị **bản sao release** [llm.json](release-config/llm.json), [asr.json](release-config/asr.json): sửa path/note, hash riêng và kiểm constructor options trên CPU (§6). Đây chưa là config đã load model hoặc đã đóng gói. Không lấy note làm nguồn xác định weights.
 
@@ -45,15 +45,15 @@ Các config/journal/submission được copy read-only ngày07/11, không đưa 
 | wise9730 tokenizer_config.json | `54c84a6b3f5b751ce34e760fcc75521f2f5092904fbc4380d54aa8910b416fbb` |
 | wise9730 generation_config.json | `f9987fecf17a37df7966581385e1641bc876e7a072276b27540e940ce52b24f8` |
 
-**Sau phiên thực thi:** đã thu tokenizer hashes, code/SDK digest khớp fingerprint và ASR checksum lịch sử (§6). Vẫn thiếu full checksum OPD7, original source receipt/whole-tree dirty patch, dependency lock của9731 và đối chiếu weights đóng gói. File mode, kích thước và soup metadata không thay checksum. Hash bulk chỉ trong allocation hợp lệ hoặc trên bản copy local đã có; không hash trên login.
+**Cập nhật sau audit local (§7):** đã có full checksum wise9730, current ASR khớp checksum lịch sử, tokenizer hashes và code/SDK digest khớp fingerprint. Vẫn thiếu original source receipt/whole-tree dirty patch, dependency lock của9731 và đối chiếu weights đóng gói. File mode, kích thước và soup metadata không thay checksum. Hash bulk chỉ trong allocation hợp lệ hoặc trên bản copy local đã có; không hash trên login.
 
 ## 3. Các cổng release và người nhận việc
 
 | Cổng | Tình trạng hiện tại | Điều kiện đóng / issue |
 |---|---|---|
 | Candidate ranking | OPD7 giữ66.33; OFF11118=66.02 không thay | Còn thu10751/10519 theo11§3; #249. PhầnOFF của#359 đã có kết luận |
-| Freeze tái lập | Inference/SDK/config fingerprint đã khớp; full freeze còn thiếu | Original source receipt, full OPD7 checksum, dependency lock, kiểm lại packaged ASR; #367/#211 |
-| Model limits | Audit lịch sử đạt, artifact cuối chưa audit | Chạy tool hiện hữu `python -m lifemate.model_audit --component llm=<LLM_DIR> --component asr=<ASR_DIR> --out <REPORT>` trên hệ được phép; so đúng manifest. Đây là placeholders, không là lệnh submit HPC |
+| Freeze tái lập | Inference/SDK/config fingerprint đã khớp; full freeze còn thiếu | Original source receipt, dependency lock, kiểm lại packaged LLM/ASR; current hashes đã có (§7); #367/#211 |
+| Model limits | Current weights đếm thực đạt (§7); bytes trong image chưa audit | Chạy tool hiện hữu `python -m lifemate.model_audit --component llm=<LLM_DIR> --component asr=<ASR_DIR> --out <REPORT>` trên hệ được phép; so đúng manifest. Đây là placeholders, không là lệnh submit HPC |
 | Data/SDK | Invariants giữ trong code, image chưa kiểm | Không gold/teacher/test tuning; một env/mẫu; log mọi executed/rejected call; không replay/reset; SDK đúng split |
 | Context/offline | Config16384; image chưa đo | Actual token budget≤16384, network disabled, không download runtime; weights/deps nằm trong image |
 | Timing | MIG9731 max28.598s; **A30_NOT_VERIFIED** | Xác nhận hardware/harness, cách tính warm-up/load; p95/p99/max/partial; ≤30s/mẫu, không tăng deadline |
@@ -106,3 +106,18 @@ Git package comparison tìm thấy reference gần nhất `36b06a691d2d4d077d631
 Lệnh đã chạy: `PYTHONPATH=src .venv/Scripts/python.exe -X utf8 -m unittest discover -s tests -t . -v` (trên PowerShell đặt `$env:PYTHONPATH='src'` riêng). Receipt: `full-suite-final.log`, `local-test-dependencies.txt` trong namespace local trên. Focused33tests cũng pass;141relative links hợp lệ; feedback08 và hai file user sửa (`CLAUDE.md`, skilllifemate-project) giữ nguyênSHA. Đây là verificationCPU của source hiện tại, **không phải** suite trong image, run9731 historical dependency lock, model inference hoặc A30 qualification.
 
 **Qualification còn mở:** `model_audit --help` đã kiểm trên local. Trang[BTC](https://challenge.zalo.ai/) mở07/11 vẫn không trả nội dung đọc được qua web tool; entrypoint/mount/driver/warm-up/timing vẫn cần official contract. Chưa build Docker, chưa có A30 hoặc inference mới. Bước tiếp cho#211 là full checksum OPD7 trong môi trường được phép, original source/dependency receipt và hardware/contract qualification; chỉ build16/11.
+
+## 7. Audit weights hiện tại bằng CPU local, 07/11/2026
+
+Operator đã cho phép tải tạm hai weights về D và xóa sau khi lưu/kiểm receipt. [Receipt máy đọc](release-evidence/weight-audit-20261107.json) và [manifest](release-evidence/release-inputs.json) ghi identity, kích thước, timestamps, công cụ, file hashes, counts và cleanup. Audit hoàn tất `2026-11-07T08:22:25.091372+00:00`, category `operator-local-Windows-CPU`; không load model/SDK, không inference, 0 HPC job và 0 GPU slice-hour.
+
+| Artifact hiện tại | Bytes | SHA256 | Tham số từ safetensors headers |
+|---|---:|---|---:|
+| wise9730/merged/model.safetensors | 8,411,558,400 | `56dfc0b05420a16c0ccc11e8eb6a48ff4c906c12622db290dae725bff603e8c1` | 4,205,751,296 |
+| ASR7244/checkpoint/model.safetensors | 3,219,534,264 | `3f991b5a16ee241bc94d7a0ce91ea4d7e82c6d945d35dd63c76ab62ba0b40447` | 1,609,692,160 |
+
+Tổng **5,815,443,456 < 6B**, LLM **4,205,751,296 < 5B**. ASR full hash khớp audit7774; 11 metadata/config/tokenizer files khớp các receipt trước. Tool `model_audit.py` có SHA256 `ed45fa506f5eb6e15e128dec05cb0cb00dbc41cf40784c36d2e06ba1ae731ed4`, cùng bytes trong source bundle đã pin. Remote size/inode/mtime/ctime và directory listing trước/sau không đổi; local inventory trước/sau audit không đổi. File transfer qua SSH thành công; không hash trên login.
+
+Đã kiểm receipt rồi xóa **chỉ hai weights mới tải**, tổng **11,631,092,664 bytes** (11.63 GB / 10.83 GiB); metadata và receipt nhỏ giữ trong ignored `outputs/planner_next/weight-audit-20261107/`. Không xóa weights HPC hoặc dữ liệu khác. Các mục§6 ghi lịch sử trước audit này.
+
+Hash mới xác lập bytes đang quan sát, **không phải receipt nguyên gốc của run9731**, cũng không chứng nhận image/A30. Original source/dependency receipt hoặc acceptance alternative tại#348, complete binary closure, packaged audit và official hardware/harness vẫn còn mở. Không đổi runtime, score, queue ON, lịch build16/11 hoặc ba trạng thái ở đầu hồ sơ.

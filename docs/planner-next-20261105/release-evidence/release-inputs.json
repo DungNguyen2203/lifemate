@@ -191,17 +191,25 @@
     "llm": {
       "artifact": "runs/wise_9730/merged/model.safetensors",
       "bytes": 8411558400,
-      "sha256": null,
-      "status": "MISSING_FULL_CHECKSUM",
-      "observation": "remote file metadata, 2026-11-07T13:40:48+07:00; no hash computation"
+      "sha256": "56dfc0b05420a16c0ccc11e8eb6a48ff4c906c12622db290dae725bff603e8c1",
+      "status": "CURRENT_LOCAL_COPY_HASHED_PACKAGED_NOT_VERIFIED",
+      "observation": "2026-11-07T08:22:25.091372+00:00",
+      "parameters": 4205751296,
+      "execution_location_category": "operator-local-Windows-CPU",
+      "receipt": "weight-audit-20261107.json"
     },
     "asr": {
       "artifact": "runs/asr_ft_7244/checkpoint/model.safetensors",
       "bytes": 3219534264,
       "historical_sha256": "3f991b5a16ee241bc94d7a0ce91ea4d7e82c6d945d35dd63c76ab62ba0b40447",
       "historical_receipt": "audit7774",
-      "current_sha256": null,
-      "status": "CURRENT_AND_PACKAGED_CHECKSUM_NOT_VERIFIED"
+      "current_sha256": "3f991b5a16ee241bc94d7a0ce91ea4d7e82c6d945d35dd63c76ab62ba0b40447",
+      "status": "CURRENT_LOCAL_COPY_HASHED_PACKAGED_NOT_VERIFIED",
+      "parameters": 1609692160,
+      "observation": "2026-11-07T08:22:25.091372+00:00",
+      "execution_location_category": "operator-local-Windows-CPU",
+      "receipt": "weight-audit-20261107.json",
+      "matches_historical_audit7774": true
     }
   },
   "model_metadata": {
@@ -483,5 +491,14 @@
     "docker_build_date": "2026-11-16",
     "image": "NOT_BUILT",
     "new_jobs_submitted": 0
+  },
+  "weight_audit_receipt": {
+    "file": "weight-audit-20261107.json",
+    "sha256": "f94cff609d37cfef301bf7fe0fb6aa3dc2d0e98c6b2aee7c42d71c5a88b10291",
+    "observed_at": "2026-11-07T08:22:25.091372+00:00",
+    "total_parameters": 5815443456,
+    "within_limits": true,
+    "original_run9731_weight_receipt_recovered": false,
+    "packaged_image_verified": false
   }
 }

@@ -69,7 +69,7 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 
 ### C1 — Nhận pipeline hiện hữu theo event
 
-**Cập nhật07/11:** phần kết quả queue đã nhận public11118 **66.02**, gắn đúng submissionSHA trong11/12; giữON66.33. C1 còn mở choR2/R3; fullweight/sourcefreeze thuộcD2 vẫn thiếu. Các snapshot giờ cũ dưới đây là lịch sử.
+**Cập nhật07/11:** phần kết quả queue đã nhận public11118 **66.02**, gắn đúng submissionSHA trong11/12; giữON66.33. C1 còn mở cho R2/R3; D2 đã có full current weight hashes, còn source/environment/package qualification. Các snapshot giờ cũ dưới đây là lịch sử.
 
 - **Owner / tracker:** #249 quản lý OPD, #359 quản lý queue/ASR; Codex tổng hợp #367. S, 30–60 phút mỗi batch kết quả. Dependency: B; không phụ thuộc OFF thắng.
 - **Files:** `11-current-roadmap.md`, local comparison summary (≤2).
@@ -121,7 +121,7 @@ Thời lượng dưới đây là công việc chủ động, không gồm queue
 - **Việc:** thu source SHA+dirty patch, dependency/SDK digest, toàn bộ weights/tokenizer/confighashes, constituent lineage. Tái dùng manifest có sẵn nếu khớp; không hash8GB trên login. Bản release config được copy/sửa path/note rồi hash riêng, giữ nguyên config lịch sử.
 - **Nghiệm thu:** (1) không dùng mainHEAD thay source run; (2) toàn bộ hashes weights/tokenizer thật, không placeholder; (3) candidate và fallback không ghi đè nhau, có mapping đếnpublic score.
 - **Verification:** `model_audit --help`, tool audit hiện hữu trên artifact cuối trong môi trường được phép; so checksum manifest khi đóng gói. Filemode read-only/size không thay checksum.
-- **Trạng thái:** [12](12-release-freeze.md#6-bằng-chứng-thu-thêm-trong-phiên-thực-thi) có code/SDK digest tái tạo fingerprint9731, tokenizer hashes và ASR checksum lịch sử audit7774; config release đã kiểm CPU loader options. [13](13-qualification-inputs.md) bổ sung sourcebundle mới pin8249bef+overlay,32wheelhashes/58versionpins và payloadhash cụ thể. Vẫn thiếu LLMweights checksum, original whole-tree source/dependency receipt, completebinarylock và qualification. Không có CPUallocation được duyệt; không hashbulk trênlogin. GiữFREEZE_INCOMPLETE.
+- **Trạng thái:** [12](12-release-freeze.md#6-bằng-chứng-thu-thêm-trong-phiên-thực-thi) có code/SDK digest tái tạo fingerprint9731, tokenizer hashes và ASR checksum lịch sử audit7774; config release đã kiểm CPU loader options. [13](13-qualification-inputs.md) bổ sung sourcebundle mới pin8249bef+overlay,32wheelhashes/58versionpins và payloadhash cụ thể. Đã hoàn tất CPU audit local theo quyền tải/xóa operator cấp: full wise9730 hash, current ASR hash khớp audit7774, 11 metadata hashes và actual parameter counts; receipt trong13. Đã xóa đúng hai weights local sau kiểm receipt. Không cần CPU allocation cho phép đo đã làm này; 0 job HPC. Vẫn thiếu original whole-tree source/dependency receipt, complete binary lock, packaged audit và qualification. Giữ FREEZE_INCOMPLETE.
 
 **Checkpoint D — 15/11 12:00:** release owner nhận đủ manifest hoặc danh sách blocker cụ thể; thiếu proof không gọifrozen. Không đợi research tới giờ build. Trễ13/11 chọn incumbent đểqualification.
 

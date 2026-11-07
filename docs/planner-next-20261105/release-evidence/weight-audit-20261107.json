@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "started_utc": "2026-11-07T08:22:08.443529+00:00",
+  "finished_utc": "2026-11-07T08:22:25.091372+00:00",
+  "execution_location_category": "operator-local-Windows-CPU",
+  "python": "3.13.7",
+  "tool": "lifemate.model_audit.audit",
+  "tool_sha256": "ed45fa506f5eb6e15e128dec05cb0cb00dbc41cf40784c36d2e06ba1ae731ed4",
+  "authorization": "Operator approved ~11.63GB download to D and deletion of exactly the two copied weight files after receipt verification, 2026-11-07",
+  "source_artifacts": {
+    "llm": "runs/wise_9730/merged",
+    "asr": "runs/asr_ft_7244/checkpoint"
+  },
+  "files": {
+    "llm": {
+      "chat_template.jinja": {
+        "bytes": 7756,
+        "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+      },
+      "config.json": {
+        "bytes": 1946,
+        "sha256": "918889eb3f3ef06b7531335cd1d77c3a5faf0b06e7ac4889ab5d0a6d67798741"
+      },
+      "generation_config.json": {
+        "bytes": 116,
+        "sha256": "f9987fecf17a37df7966581385e1641bc876e7a072276b27540e940ce52b24f8"
+      },
+      "model.safetensors": {
+        "bytes": 8411558400,
+        "sha256": "56dfc0b05420a16c0ccc11e8eb6a48ff4c906c12622db290dae725bff603e8c1"
+      },
+      "tokenizer.json": {
+        "bytes": 19989339,
+        "sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f"
+      },
+      "tokenizer_config.json": {
+        "bytes": 1465,
+        "sha256": "54c84a6b3f5b751ce34e760fcc75521f2f5092904fbc4380d54aa8910b416fbb"
+      },
+      "wise_ft.json": {
+        "bytes": 571,
+        "sha256": "6162303881d63fb4c40ed5376ee933211c4574ae4ab4e1a1b6339c0b3150400a"
+      }
+    },
+    "asr": {
+      "config.json": {
+        "bytes": 1255,
+        "sha256": "8f10c0f5b3fd849fa37d01ba19a8b288c5f6608d2ff6b4ef755c833864e20314"
+      },
+      "generation_config.json": {
+        "bytes": 4258,
+        "sha256": "f36db7dbf6732d6152263a7b0e1b90fba1fc93ba58f6b5811f38fc3b8dafa5c7"
+      },
+      "model.safetensors": {
+        "bytes": 3219534264,
+        "sha256": "3f991b5a16ee241bc94d7a0ce91ea4d7e82c6d945d35dd63c76ab62ba0b40447"
+      },
+      "processor_config.json": {
+        "bytes": 409,
+        "sha256": "8c648fa85aafc59a07435ed751322499bd4238b819ca9200ddd2b5ba4df50e68"
+      },
+      "tokenizer.json": {
+        "bytes": 3654002,
+        "sha256": "ef1cbdefa54ee88b08dccac83fc994fa69e45988abf0f46fecfeb2e08ac9e306"
+      },
+      "tokenizer_config.json": {
+        "bytes": 2120,
+        "sha256": "f7c7bdefe3e23eb5d3a32610df450841d7c4c781fdb41bd2dd93aa3e6ae1d97c"
+      }
+    }
+  },
+  "parameters": {
+    "llm": 4205751296,
+    "asr": 1609692160
+  },
+  "total_parameters": 5815443456,
+  "within_limits": true,
+  "local_inventory_stable": true,
+  "asr_matches_historical_audit7774": true,
+  "metadata_matched_prior_receipts": [
+    "llm/chat_template.jinja",
+    "llm/config.json",
+    "llm/generation_config.json",
+    "llm/tokenizer.json",
+    "llm/tokenizer_config.json",
+    "llm/wise_ft.json",
+    "asr/config.json",
+    "asr/generation_config.json",
+    "asr/processor_config.json",
+    "asr/tokenizer.json",
+    "asr/tokenizer_config.json"
+  ],
+  "model_audit_sha256": "ee616308def1ac9bae9f4538c9c848240ca67e87986ea16c1170bab193e404ee",
+  "remote_inventory_before_after": "VERIFIED_STABLE_METADATA_AND_DIRECTORY_LISTING",
+  "cleanup": {
+    "started_utc": "2026-11-07T08:22:48.4795392Z",
+    "free_bytes_after": 16389427200,
+    "remote_files_removed": false,
+    "free_bytes_before": 4758327296,
+    "finished_utc": "2026-11-07T08:22:48.8176367Z",
+    "removed_bytes": 11631092664,
+    "recursive_removal": false,
+    "removed_paths": [
+      "models/llm/model.safetensors",
+      "models/asr/model.safetensors"
+    ],
+    "status": "TWO_AUTHORIZED_LOCAL_WEIGHT_COPIES_REMOVED",
+    "receipt_sha256_before_cleanup": "175839cccd349fa84a61afd6c88be9a6a0ca92a511b2d9502c49fda12be0f32d"
+  },
+  "limitations": [
+    "Current copied-byte identity; not an original weight receipt of run9731",
+    "Not a packaged image rehash, model load, inference or A30 qualification"
+  ],
+  "transfer": {
+    "before_timestamp": "2026-11-07T14:42:27+07:00",
+    "after_timestamp": "2026-11-07T15:21:51+07:00",
+    "transfer_finished": "2026-11-07T15:21:37.5472183+07:00",
+    "weights_metadata_stable": true,
+    "directory_listing_stable": true,
+    "current_copy_sizes_match": true,
+    "limitations": "Read-only remote metadata plus authenticated transfer; no remote checksum computation",
+    "remote_metadata_receipts": "Retained locally; infrastructure details not published"
+  },
+  "audit_helper_sha256": "c9b9d61fa5839825ac037a69518da96a8de20f3a253a5cd2795efeb68b6ab335",
+  "local_evidence_namespace": "outputs/planner_next/weight-audit-20261107",
+  "original_run9731_weight_receipt_recovered": false,
+  "packaged_image_verified": false,
+  "new_hpc_jobs": 0,
+  "additional_gpu_slice_hours": 0
+}
