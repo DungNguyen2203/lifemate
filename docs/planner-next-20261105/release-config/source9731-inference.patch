@@ -1,0 +1,9 @@
+--- a/src/lifemate/llm_backend.py
++++ b/src/lifemate/llm_backend.py
+@@ -5 +4,0 @@
+-import logging
+@@ -12,2 +11,2 @@
+-# causal_conv1d stays off on purpose (#190: 15/291 rows changed, p50 only -2%), so drop transformers'
+-# per-run reminder about it; the fla fallback warning stays, it means LIFEMATE_FLA was forgotten.
++import logging
++# causal_conv1d stays off on purpose (#190); drop transformers' per-run reminder (#328).

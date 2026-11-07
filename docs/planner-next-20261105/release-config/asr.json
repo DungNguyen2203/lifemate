@@ -1,0 +1,29 @@
+{
+  "component": "asr",
+  "repo": "/models/asr",
+  "revision": "b9136a44b5f2ca664bd0b8f74baecf1715f6eeeb",
+  "source": "https://huggingface.co/vinai/PhoWhisper-large",
+  "license": "BSD-3-Clause",
+  "repo_created": "2023-12-19T03:18:59Z",
+  "revision_committed": "2024-11-12T07:48:02Z",
+  "architecture": "WhisperForConditionalGeneration",
+  "parameters": null,
+  "parameters_method": "to be counted after local load in HPC job; ~1.55B expected",
+  "weights": "model.safetensors",
+  "dtype": {
+    "cuda": "float16",
+    "cpu": "float32"
+  },
+  "language": "vi",
+  "task": "transcribe",
+  "num_beams": 5,
+  "do_sample": false,
+  "max_new_tokens": 225,
+  "max_audio_seconds": 30,
+  "offline": "local_files_only=True; HF_HOME on E:/AI-Cache/huggingface locally",
+  "note": "Release candidate: ASR7244/checkpoint. The weights checksum in audit7774 is historical; verify the packaged artifact against that checksum.",
+  "history_num_beams": 1,
+  "normalize_digits": false,
+  "context_prompt": false,
+  "nbest": 1
+}

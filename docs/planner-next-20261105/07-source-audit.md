@@ -1,5 +1,7 @@
 # 07 — Sổ nguồn và phạm vi xác minh
 
+> **Snapshot lịch sử05/11.** Hiện trạng07/11, disposition Claude và kết quảR2/bf16 ở[11](11-current-roadmap.md); hashes đã recheck ở[12](12-release-freeze.md). Những câu “chưa có kết quả/chưa triển khai” bên dưới chỉ mô tả thời điểm snapshot, không là chỉ thị hiện hành.
+
 ## Phạm vi phiên nghiên cứu gốc #345 (lịch sử)
 
 - Main đã fast-forward trước nghiên cứu; mốc `d4361801c69b1b7ad02b6f1122e120972953d9df`. Branch nghiên cứu `docs/345-planner-next-research`.
