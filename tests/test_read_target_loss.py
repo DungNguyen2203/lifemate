@@ -1,9 +1,11 @@
 import contextlib
 import io
+from importlib.machinery import ModuleSpec
 import json
 import subprocess
 import sys
 import tempfile
+from types import ModuleType, SimpleNamespace
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -158,6 +160,143 @@ class ReadTargetTests(unittest.TestCase):
             for mode in ('eval', 'kd-dump'):
                 with self.subTest(mode=mode), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     training.main([mode, *args[1:], '--read-loss-weight', '2'])
+
+    @unittest.skipIf(torch is None, 'torch not installed')
+    def test_train_loop_encodes_masks_accumulates_clips_and_updates_toy_cpu_parameters(self):
+        """Exercise the actual train loop; replace only model/tokenizer loading, rendering and CUDA.
+
+        Removing the read mask, wrong causal shift, lost multiplier, or omitted grad_accum
+        division changes the observed gradient before clipping. No pretrained model is loaded.
+        """
+        # Model/tokenizer/adapter loading are boundaries, outside this CPU loss test.
+        # Restore only these keys; patch.dict(sys.modules) would remove lazily loaded
+        # torch modules and cause duplicate native-library registration later.
+        peft = ModuleType('peft')
+        peft.__spec__ = ModuleSpec('peft', loader=None)
+        peft.LoraConfig = lambda **kw: kw
+        peft.get_peft_model = lambda model, config: model
+        transformers = ModuleType('transformers')
+        transformers.__spec__ = ModuleSpec('transformers', loader=None)
+        previous_modules = {name: sys.modules.get(name) for name in ('peft', 'transformers')}
+        sys.modules.update(peft=peft, transformers=transformers)
+        def restore_modules():
+            for name, original in previous_modules.items():
+                if original is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = original
+        self.addCleanup(restore_modules)
+        class Tokens(dict):
+            @property
+            def input_ids(self):
+                return self['input_ids']
+
+        class Tokenizer(CharacterTokenizer):
+            def __call__(self, text, **kwargs):
+                return Tokens(input_ids=[ord(c) % 13 for c in text],
+                              offset_mapping=[(i, i + 1) for i in range(len(text))])
+            def convert_tokens_to_ids(self, token):
+                return 12
+
+        class Toy(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.values = torch.nn.Parameter(torch.linspace(-.5, .5, 13))
+                self.config = SimpleNamespace(use_cache=True)
+            def cuda(self):
+                return self
+            def enable_input_require_grads(self):
+                pass
+            def gradient_checkpointing_enable(self):
+                pass
+            def gradient_checkpointing_disable(self):
+                pass
+            def save_pretrained(self, path):
+                pass
+            def forward(self, input_ids, logits_to_keep):
+                return SimpleNamespace(logits=self.values.expand(1, len(logits_to_keep), 13))
+
+        rows = [record('r', [{'name': 'lamp.list', 'arguments': {}},
+                             {'name': 'lamp.set', 'arguments': {'id': 'k'}}])]
+        tokenizer = Tokenizer()
+        actual_loss = training.packed_loss
+        clip = torch.nn.utils.clip_grad_norm_
+        results = {}
+        for weight in (1, 2):
+            toy, gradients, captured = Toy(), [], []
+            def cpu_loss(model, seq, spans, **kwargs):
+                captured.append((seq, spans))
+                return actual_loss(model, seq, spans, device='cpu', **kwargs)
+            def observe_clip(params, max_norm):
+                params = list(params)
+                gradients.append(params[0].grad.detach().clone())
+                return clip(params, max_norm)
+            # Fixed rendered prompt keeps each target separate, so grad_accum combines
+            # three real chains. Prefix packing is exercised by the separate test above.
+            with tempfile.TemporaryDirectory() as folder:
+                config = Path(folder) / 'config.json'
+                config.write_text('{"repo":"toy-only","revision":"fixture"}', encoding='utf-8')
+                transformers.AutoTokenizer = SimpleNamespace(from_pretrained=lambda *a, **k: tokenizer)
+                transformers.AutoModelForCausalLM = SimpleNamespace(from_pretrained=lambda *a, **k: toy)
+                transformers.get_linear_schedule_with_warmup = lambda *a: SimpleNamespace(step=lambda: None)
+                with patch.object(training, '_load', return_value=(rows, catalog_fixture(), {'train': ['r']})), \
+                     patch.object(training, 'render_prompt', return_value=('prompt', 6)), \
+                     patch.object(training, 'packed_loss', side_effect=cpu_loss), \
+                     patch.object(torch.nn.utils, 'clip_grad_norm_', side_effect=observe_clip), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    training.main(['train', '--data-root', folder, '--split-file', folder,
+                                   '--out', str(Path(folder) / 'run'), '--config', str(config),
+                                   '--read-loss-weight', str(weight), '--grad-accum', '8', '--no-merge'])
+                log = [json.loads(s) for s in (Path(folder) / 'run/train_log.jsonl').read_text().splitlines()]
+                self.assertEqual(log[-1]['steps'], 1)  # final partial accumulation flush
+            # Independently compute one mean per original target, never a global token mean.
+            expected_model = Toy()
+            plain = training.build_examples(rows, catalog_fixture(), {'r'})
+            expected = 0
+            for index, example in enumerate(plain):
+                labels = torch.tensor(tokenizer(example['target']).input_ids + [12])
+                ce = torch.nn.functional.cross_entropy(expected_model.values.expand(len(labels), 13), labels, reduction='none')
+                weights = torch.ones(len(labels))
+                if index == 0:
+                    weights[:-1] = weight
+                expected = expected + (ce * weights).mean() / 8
+            expected.backward()
+            self.assertEqual(len(gradients), 1)
+            torch.testing.assert_close(gradients[0], expected_model.values.grad)
+            clip(expected_model.parameters(), 1.)
+            torch.optim.AdamW(expected_model.parameters(), lr=1e-4, weight_decay=0.).step()
+            torch.testing.assert_close(toy.values, expected_model.values)
+            self.assertTrue(all(len(span) == (4 if weight == 2 else 3) for _, spans in captured for span in spans))
+            results[weight] = gradients[0]
+        self.assertFalse(torch.allclose(results[1], results[2]))
+
+    @unittest.skipIf(torch is None, 'torch not installed')
+    def test_read_fraction_does_not_determine_loss_or_gradient_scale(self):
+        # Both cases have one read token of two, but different token losses.
+        # Weighted loss ratios are 1.2 vs 1.8; weighting also changes gradient direction.
+        ratios = []
+        for read_base, other_base in ((1., 4.), (4., 1.)):
+            theta = torch.tensor([0., 0.], requires_grad=True)
+            losses = torch.stack((read_base + theta[0], other_base - 2 * theta[1]))
+            spans = [(1, 2, 0, [True, False])]
+            one = training.packed_loss_from(losses, spans)
+            two = training.packed_loss_from(losses, spans, read_loss_weight=2)
+            g1, = torch.autograd.grad(one, theta, retain_graph=True)
+            g2, = torch.autograd.grad(two, theta)
+            torch.testing.assert_close(g1, torch.tensor([.5, -1.]))
+            torch.testing.assert_close(g2, torch.tensor([1., -1.]))
+            ratios.append(two.item() / one.item())
+        self.assertAlmostEqual(ratios[0], 1.2)
+        self.assertAlmostEqual(ratios[1], 1.8)
+
+    def test_unicode_byte_offsets_may_overlap_within_read_region(self):
+        _, encode = self.helpers()
+        class ByteOffsets:
+            is_fast = True
+            def __call__(self, text, **kwargs):
+                return {'input_ids': [1, 2, 3, 4], 'offset_mapping': [(0, 1), (1, 2), (1, 2), (2, 3)]}
+        self.assertEqual(encode(ByteOffsets(), 'aếz', [(1, 2)], 9),
+                         ([1, 2, 3, 4, 9], [False, True, True, False, False]))
 
 
 if __name__ == '__main__':
