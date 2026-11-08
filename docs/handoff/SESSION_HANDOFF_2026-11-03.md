@@ -6,7 +6,7 @@
 
 ## 1. Trạng thái chốt
 
-- **Bản nộp chính (08/11, người dùng chọn): soup 14 LoRA OPD vòng 1 + 2, public 66.10** (SLM). File `outputs/public/submission_v5_t4_opd14.jsonl` + `.describe.md`; trọng số `runs/wise_11353/merged` (chỉ đọc, không xoá). Public cao nhất OPD 7 seed 66.33 (`runs/wise_9730/merged`, chỉ đọc, không xoá). Docker hiện có: soup5 63.81.
+- **Bản nộp chính (05/11): OPD 7 seed, public 66.33** (SLM). File `outputs/public/submission_v5_t4_opd7.jsonl` + `.describe.md`; trọng số `runs/wise_9730/merged` (chỉ đọc, không xoá). **Gốc cho thí nghiệm từ 08/11: opd14** (soup 14 LoRA, public 66.10, `runs/wise_11353/merged`, chỉ đọc, không xoá). Docker hiện có: soup5 63.81.
   Công thức: Qwen3.5-4B + soup 5 LoRA think0 + augfix (8005, 8320, 8575, 8716, 8717; merge lại ở `runs/wise_9275/merged`),
   prompt v3, think0 (≤ 64 token ở bước 0), value snaps date/minutes/free_text/email, ASR PhoWhisper-large 7244 beam 5.
   Cấu hình inference = `runs/public_8577/llm.json` (= `configs/container/llm.json` trừ `repo`).
@@ -193,4 +193,4 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
 - **08/11 06:20:** public **v5_t4_opd2x7 65.25** (−1.08 so main 66.33, hoà; vòng 2: 2 seed +0.97 → 7 seed −1.08) → theo cây quyết định #249 huỷ vòng 3 (10516–10519) và vòng 4 (11362–11370). Rollout + dump vòng 3 (10511–10515, `runs/opd_opd3`, `runs/kd_opd3`) vẫn giữ: `outputs/hpc/scripts/opd3_resume.sh` chạy lại chỉ train → soup → public (~13h). Bộ cuối không lấy vòng 2. Còn chờ: soup 14 adapter 11354, rescore ASR 11662.
 - **08/11 07:30:** public 11354 ✔ (soup 14 LoRA vòng 1 + vòng 2, `runs/wise_11353/merged`): 632 ok + 2 lỗi (1 step-cap public_0643, 1 PlannerError ask_missing_info sai tham số public_0194), p50/p95/max 8.8/15.7/22.8s, 155/634 dòng khác OPD7 → `outputs/public/submission_v5_t4_opd14.jsonl` (SHA256 `906291ad…`), chờ điểm. Rescore ASR 11662 ✔ (291 clip dev, chia đôi fit/test): so 1-best đang chạy, planner làm LM 37 → 36 lỗi tên riêng/số, WER −0.3 điểm, nhưng planner đã học chính các transcript này (in-sample); Qwen gốc (sạch) lệch hai chiều (19 → 20, 18 → 16) và thêm 4B tham số → **không dùng** (#359).
 - **08/11:** public **v5_t4_opd14 66.10** (−0.23 so main 66.33, hoà; +0.85 so vòng 2 riêng 65.25: thêm LoRA vòng 1 kéo vòng 2 lên nhưng không vượt vòng 1) → main giữ `runs/wise_9730/merged`.
-- **08/11:** người dùng chọn opd14 làm bản chính → `runs/wise_11353/merged` đặt chỉ đọc; Docker cuối dùng bản này.
+- **08/11:** người dùng chọn opd14 làm gốc cho thí nghiệm sau (thay opd7) → `runs/wise_11353/merged` đặt chỉ đọc. Bản chính và Docker cuối vẫn 66.33.
