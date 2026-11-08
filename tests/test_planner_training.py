@@ -223,3 +223,40 @@ class EvalDecodeTests(unittest.TestCase):  # 31/10: the eval decode must stop at
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FreeTextMaskTests(unittest.TestCase):  # #368: distil the teacher's decisions, not its free-text wording
+    def _rows(self, synthetic):
+        row = record("s", [{"name": "lamp.set", "arguments": {"id": "k", "note": "tắt hết đèn nhé"}}])
+        if synthetic:
+            row["synthetic"] = {"source": "frontier"}
+        return row
+
+    def test_synthetic_fuzzy_values_get_char_spans_in_the_target(self):
+        examples = build_examples([self._rows(True)], catalog_fixture(), {"s"}, target_format="xml",
+                                  mask_free_text=True)
+        target, spans = examples[0]["target"], examples[0]["free_spans"]
+        self.assertEqual([target[a:b] for a, b in spans], ["tắt hết đèn nhé"])
+        self.assertEqual(examples[-1]["free_spans"], [])  # stop step: nothing to mask
+
+    def test_gold_records_and_flag_off_keep_every_token(self):
+        gold = build_examples([self._rows(False)], catalog_fixture(), {"s"}, target_format="xml", mask_free_text=True)
+        off = build_examples([self._rows(True)], catalog_fixture(), {"s"}, target_format="xml")
+        self.assertEqual([e.get("free_spans", []) for e in gold + off], [[]] * (len(gold) + len(off)))
+
+    def test_token_mask_zeroes_tokens_overlapping_a_span(self):
+        from training.train_planner import token_mask
+        offsets = [(0, 3), (3, 7), (7, 12), (12, 15)]
+        self.assertEqual(token_mask(offsets, [(4, 9)], extra=1), [1, 0, 0, 1, 1])  # +1 for <|im_end|>
+        self.assertIsNone(token_mask(offsets, [], extra=1))
+
+    def test_pack_keeps_the_mask_and_loss_skips_masked_tokens(self):
+        chains = pack_examples([("a", [1, 2], [3, 4, 9], 0, [1, 0, 1])])
+        self.assertEqual(chains, [([1, 2, 3, 4, 9], [(2, 3, 0, [1, 0, 1])])])
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed")
+        from training.train_planner import packed_loss_from
+        per_token = torch.tensor([1.0, 100.0, 3.0])
+        self.assertAlmostEqual(packed_loss_from(per_token, [(2, 3, 0, [1, 0, 1])]).item(), 2.0)

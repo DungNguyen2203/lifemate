@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -38,7 +39,8 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                    noisy_fraction: float = 0.0, seed: int = 20261027, prompt_version: str = "v1",
                    normalize_digits: bool = False, augment: AugmentConfig | None = None,
                    target_format: str = "json", thinking: bool = False,
-                   rationales: dict | None = None, think_max_step: int | None = None) -> list[dict]:
+                   rationales: dict | None = None, think_max_step: int | None = None,
+                   mask_free_text: bool = False) -> list[dict]:
     """`noisy_fraction` of records (chosen per record, deterministic by seed) use ASR transcripts.
     `augment` (P33, training only) transforms each record and its offered tools before rendering.
     `thinking` (#148): the prompt ends with <think>, so each target starts with the step's rationale
@@ -46,7 +48,10 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
     `think_max_step` (#177): only steps <= N think (`example["thinks"]`; later steps are rendered with
     enable_thinking off and a plain target) and the rationale of each earlier thinking step is kept as
     reasoning_content of its turn, so the chat template renders the history exactly as the earlier target
-    was trained and `pack_examples` chains the record again (7911 without this: 3006 chains, 3x tokens)."""
+    was trained and `pack_examples` chains the record again (7911 without this: 3006 chains, 3x tokens).
+    `mask_free_text` (#368): on records with a `synthetic` key (teacher-labelled), `example["free_spans"]` lists the
+    character spans of x-match fuzzy values in the target, so their tokens carry no loss: the student learns the
+    teacher's decisions but keeps the gold wording conventions of free text."""
     rng = random.Random(seed)
     augment = augment or AugmentConfig()
     examples = []
@@ -70,17 +75,46 @@ def build_examples(records, catalog: dict, ids: set, *, transcripts: dict | None
                                                recovery_prob=augment.recovery_prob, rng=rng,
                                                target_format=target_format):
                 target = example["target"] or STOP_TEXT
+                spans = (free_text_spans(target, variant[1])
+                         if mask_free_text and variant[0].get("synthetic") and example["target"] else [])
                 thinks = thinking and (think_max_step is None or example["step"] <= think_max_step)
                 if thinks:
-                    target = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END + target
+                    head = (rationales or {}).get(f"{example['id']}#{example['step']}", "") + THINK_END
+                    target, spans = head + target, [(a + len(head), b + len(head)) for a, b in spans]
                 if thinking and think_max_step is not None:
                     source = variant[0].get("rationale_id", example["id"])  # ask_cf: the original's steps
                     earlier = [(rationales or {}).get(f"{source}#{k}") if k <= think_max_step else None
                                for k in range(example["step"])]
                     attach_rationales(example["messages"], earlier + ([None] if example.get("recovery") else []))
                 examples.append({**example, "tools": tools, "target": target, "noisy": noisy is not None,
-                                 "thinks": thinks})
+                                 "thinks": thinks, **({"free_spans": spans} if mask_free_text else {})})
     return examples
+
+
+_FUNCTION = re.compile(r"<function=([^>\n]+)>\n(.*?)</function>", re.S)
+_PARAMETER = re.compile(r"<parameter=([^>\n]+)>\n(.*?)\n</parameter>\n", re.S)
+
+
+def free_text_spans(target: str, tools: list[dict]) -> list[tuple[int, int]]:
+    """#368: (start, end) of every x-match fuzzy string value in an xml target, looked up in the offered tools."""
+    schema = {t["name"]: ((t.get("parameters") or {}).get("properties") or {}) for t in tools}
+    spans = []
+    for function in _FUNCTION.finditer(target):
+        properties = schema.get(function.group(1), {})
+        for parameter in _PARAMETER.finditer(function.group(2)):
+            spec = properties.get(parameter.group(1))
+            if isinstance(spec, dict) and spec.get("x-match") == "fuzzy" and parameter.group(2):
+                spans.append((function.start(2) + parameter.start(2), function.start(2) + parameter.end(2)))
+    return spans
+
+
+def token_mask(offsets, spans, extra: int = 0) -> list[int] | None:
+    """#368: 0 for target tokens whose character offsets overlap a free-text span, 1 otherwise, plus `extra`
+    trailing 1s (<|im_end|>); None when nothing is masked (the plain loss path)."""
+    if not spans:
+        return None
+    mask = [0 if any(a < end and b > start for start, end in spans) else 1 for a, b in offsets]
+    return mask + [1] * extra if 0 in mask else None
 
 
 def opd_examples(records: list[dict], catalog: dict, transcripts: dict | None, *, seed: int, thinking: bool,
@@ -159,15 +193,21 @@ def packed_loss(model, seq: list[int], spans, device: str = "cuda", rationale_we
 
 
 def packed_loss_from(per_token, spans, rationale_weight: float = 1.0):
+    """A span's optional 4th value (#368) is a 0/1 token mask: masked tokens drop out of that target's mean."""
     import torch
     parts = per_token.split([span[1] for span in spans])
-    if rationale_weight == 1.0:
+    masked = any(len(span) > 3 and span[3] is not None for span in spans)
+    if rationale_weight == 1.0 and not masked:
         return sum(part.mean() for part in parts)
     total = 0
-    for part, (_, n, *think) in zip(parts, spans):
+    for part, (_, n, *rest) in zip(parts, spans):
         weights = torch.ones(n, device=part.device)
-        weights[:min(n, think[0] if think else 0)] = rationale_weight
-        total = total + (part * weights).sum() / n
+        weights[:min(n, rest[0] if rest else 0)] = rationale_weight
+        if len(rest) > 1 and rest[1] is not None:
+            keep = torch.tensor(rest[1], dtype=weights.dtype, device=part.device)
+            total = total + (part * weights * keep).sum() / keep.sum().clamp(min=1)
+        else:
+            total = total + (part * weights).sum() / n
     return total
 
 
@@ -302,7 +342,7 @@ def train(args) -> None:
     tokenizer = AutoTokenizer.from_pretrained(config["repo"], **kwargs)
     end = tokenizer.convert_tokens_to_ids("<|im_end|>")
     transcripts = _transcripts(args, records, set(split["train"]))
-    data, skipped, noisy = [], 0, 0
+    data, skipped, noisy, masked = [], 0, 0, 0
     augment = AugmentConfig(rename_prob=args.rename_prob, shuffle_tools=args.shuffle_tools,
                             drop_app_prob=args.drop_app_prob, recovery_prob=args.recovery_prob,
                             uninstall_prob=args.uninstall_prob, ask_cf_prob=args.ask_cf_prob,
@@ -310,7 +350,8 @@ def train(args) -> None:
     for example in build_examples(records, catalog, set(split["train"]), transcripts=transcripts,
                                   noisy_fraction=args.noisy_fraction, seed=args.seed, augment=augment,
                                   thinking=_thinking(config), rationales=_rationales(args),
-                                  think_max_step=args.think_max_step, **_options(args)):
+                                  think_max_step=args.think_max_step,
+                                  mask_free_text=getattr(args, "mask_free_text", False), **_options(args)):
         noisy += example["noisy"]
         try:
             text, _ = render_prompt(example["messages"], example["tools"], tokenizer,
@@ -323,8 +364,14 @@ def train(args) -> None:
         if args.rationale_weight != 1.0 and example.get("thinks") and THINK_END in example["target"]:
             head = example["target"][:example["target"].index(THINK_END) + len(THINK_END.rstrip())]
             think = len(tokenizer(head, add_special_tokens=False).input_ids)  # rationale + </think>
-        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, think))
-    print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped}))
+        mask = None
+        if example.get("free_spans"):  # #368
+            offsets = tokenizer(example["target"], add_special_tokens=False, return_offsets_mapping=True).offset_mapping
+            mask = token_mask(offsets, example["free_spans"], extra=1)
+            masked += mask is not None
+        data.append((example["id"], tokenizer(text, add_special_tokens=False).input_ids, target, think, mask))
+    print(json.dumps({"examples": len(data) + skipped, "noisy_examples": noisy, "skipped": skipped,
+                      "free_text_masked_examples": masked}))
     opd_data = []
     if args.opd_records:  # #249: the student's own episodes, kd_only
         opd = [json.loads(line) for line in args.opd_records.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -540,6 +587,8 @@ def main(argv=None) -> int:
     parser.add_argument("--transcripts", type=Path, nargs="+", help="JSON audio path -> ASR text; train: cross-fitted, eval: dev clips (all records)")
     parser.add_argument("--noisy-fraction", type=float, default=0.0, help="train: share of records using it")
     # P30-P34 (defaults reproduce LoRA v1-v3 data exactly)
+    parser.add_argument("--mask-free-text", action="store_true",
+                        help="#368: no loss on x-match fuzzy values of records with a `synthetic` key (teacher labels)")
     parser.add_argument("--rationale-weight", type=float, default=1.0,
                         help="#214 R3: loss weight of the rationale tokens of thinking targets (e.g. 0.2)")
     parser.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1",
