@@ -56,7 +56,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | v5_t4_opdbf16 (07/11) | OPD vòng 1, thầy bf16 thay NF4, 2 seed | SLM | 65.37 (+0.94 so thầy NF4 64.43, hoà < 2) |
 | v5_t4_opd7_queueoff (07/11) | main OPD 7 seed, tắt queue (mỗi lần sinh chỉ chạy call đầu) | SLM | 66.02 (−0.31 so main 66.33, hoà; 18/634 dòng khác) → giữ queue ON |
 | v5_t4_opd2x7 (08/11) | OPD vòng 2, 7 seed (soup 10750 → public 10751) | SLM | 65.25 (−1.08 so main 66.33, hoà; vòng 2 không hơn vòng 1 ở 7 seed) → huỷ vòng 3/4 |
-| v5_t4_opd14 (08/11) | soup 14 LoRA: 7 seed OPD vòng 1 + 7 seed vòng 2 (soup 11353 → public 11354) | SLM | chờ điểm |
+| v5_t4_opd14 (08/11) | soup 14 LoRA: 7 seed OPD vòng 1 + 7 seed vòng 2 (soup 11353 → public 11354) | SLM | 66.10 (−0.23 so main 66.33, hoà; +0.85 so vòng 2 riêng 65.25) → main giữ OPD vòng 1 |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
 
