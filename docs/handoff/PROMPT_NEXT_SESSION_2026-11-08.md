@@ -1,4 +1,4 @@
-# Prompt cho session tiếp theo (viết 08/11/2026 18:10)
+# Prompt cho session tiếp theo (viết 08/11/2026 18:10, thêm kế hoạch 09–16/11 lúc 23:50)
 
 Dán khối dưới vào session mới.
 
@@ -76,6 +76,75 @@ Tiếp tục dự án LifeMate (Zalo AI Challenge 2026) ở `E:\LifeMate`. Trả
 2. Nếu S4f qua cổng: lập plan train thêm trên nền opd14 với dữ liệu đã lọc của Duy.
    - Phải được Duy đồng ý cho dùng dữ liệu (hỏi qua issue).
    - Chạy 2 seed thử, rồi public.
-3. Nếu không qua: hỏi người dùng hướng tiếp. Các lựa chọn: `opd3_resume.sh`, hoặc chuẩn bị Docker cuối từ `wise_9730`.
+3. Dù S4f qua hay không, làm tiếp **kế hoạch 09–16/11** ngay dưới đây, không cần hỏi lại người dùng. Người dùng đã duyệt ngày 08/11.
+
+## Kế hoạch 09–16/11 (viết 08/11 tối)
+
+### Trần điểm: đọc trước khi chọn hướng
+
+Số đo trên dev291 và 453 có sẵn trong `docs/planner-next-20261105/10-asr-postopd-audit.md`. Đây là số proxy, không phải điểm public.
+
+| Mốc | Điểm | Nghĩa |
+|---|---|---|
+| Bản chính hiện tại | public 66.33 | |
+| Planner hiện tại đọc transcript đúng (oracle) | dev291 ~72.3 | ASR mất khoảng 7.5 điểm |
+| Thầy Qwen3.8-27B | 453: 75.05 | Học sinh 4B cùng điều kiện: 62.38 |
+| Đội top public | 96.51 | Có 3 đội > 90 |
+
+**Kết luận:**
+- Model học sinh chưng cất từ thầy 27B không vượt được thầy.
+- Sửa ASR, snap và thêm vòng OPD chỉ có trần khoảng 70–72. Thực tế trong 8 ngày là 68–70.
+- **Muốn tới 80 phải có nhãn hoặc thầy tốt hơn 27B.** Trong repo chỉ hướng labeler frontier của Duy (#368, S1 nhắm ≥ 90) có trần đó. Nó chỉ thành đường lên 80 nếu:
+  - S4f/S5 thắng trên cả 453 và 291;
+  - luật thi cho phép train trên dữ liệu do model API đóng (gpt-6.1-sol) gán nhãn. **Chưa kiểm.** Phải tìm câu luật trên portal/đặc tả trước khi đưa vào bộ cuối; không tìm thấy thì báo người dùng, không tự quyết.
+- Nói thẳng với người dùng: 80 trước 16/11 khó. Mọi hướng dưới đây là đường lên 68–70.
+
+### Luật so sánh A/B: tránh nhầm như 08/11
+
+- **Thay đổi ASR, decode hay snap** thử trên planner opd14 (`runs/wise_11353/merged`) thì so với **66.10**, vì cùng planner.
+- **Thay đổi train** đặt trên nền opd14.
+- Chỉ thành **bản chính** khi public **> 66.33**.
+- Hoà (< 2 điểm) thì không đổi bản chính.
+
+### Thứ tự làm: rẻ trước
+
+Giới hạn 3 job cùng lúc, dùng chung với Duy. Mỗi bước có cổng; không qua thì dừng nhánh đó.
+
+| # | Hướng | Chi phí | Cổng trên dev291 (trước khi tốn lượt public) | Hạn chót bắt đầu |
+|---|---|---|---|---|
+| A1 | **Quét decode ASR**: beam 5 → 8/10, length penalty. Chỉ eval, không train | < 1h GPU | Lỗi thực thể và WER cùng giảm; max giây/mẫu e2e vẫn ≤ 28s (hiện 22.8s) | 09/11 |
+| A2 | **Fine-tune ASR nhân mẫu giọng Trung/Nam**: công thức 7244, oversample nhóm Đà Nẵng/Huế | ~5h | WER từng giọng: Đà Nẵng giảm, Hà Nội không tăng; lỗi thực thể giảm | 10/11 |
+| A3 | **Fine-tune từ Whisper-large-v3**: công thức 7244, cùng cỡ 1.55B. Sửa tên tiếng Anh (Priya Sharma → visa sama) | ~6h | Như A2. Kiểm trước là trọng số v3 đã có offline trên Datastore | 11/11, chỉ sau A1/A2 |
+| A4 | **Dữ liệu lọc của Duy làm CE trên nền opd14**, 2 seed. Chỉ khi S4f thắng cả 453 và 291 | ~10h/seed | Thắng 453 **và** 291 | 11/11 |
+| A5 | **Quy ước call đọc**: tham số tuỳ chọn, query, call đọc thừa/thiếu. Chiếm 34% lỗi trong audit vòng 2. Làm phân tích CPU trước | CPU | Ước trần **chỉ trên trace held-out** (wise_9730 in-sample với dev291), greedy, không dùng số 4.46/100 (in-sample, T 0.7). Không viết luật nếu trần < 1 điểm | 10/11 |
+
+Lưu ý cho A5:
+- S4 của Duy cho thấy học "bỏ tham số tuỳ chọn" làm tụt dev291.
+- Luật hỏi lại (#238) cũng từng thua.
+- Chỉ làm snap tất định khi ước trần held-out đủ lớn và tách theo từng tool.
+
+Các ASR thắng (A1–A3) ghép với nhau rồi chạy **một** public trên opd14. Không tốn lượt nộp cho từng thay đổi nhỏ.
+
+### Không làm trước 16/11
+
+- OPD vòng 3+: vòng 2 đã thua ở 7 seed.
+- Rescore N-best (#359).
+- Đổi model nền hay kiến trúc (`<plan>`, router).
+- Speech-LLM, ROVER hai ASR.
+- Dữ liệu giọng ngoài: license NC/ND.
+
+`outputs/hpc/scripts/opd3_resume.sh` chỉ chạy khi người dùng yêu cầu.
+
+### Docker cuối: bắt buộc, đặt lịch cố định
+
+- Image hiện có là `lifemate:soup5-6381` (63.81), **chưa** phải bản chính. Cách build: handoff 03/11 §5.
+  - Build offline: `--build-context models=... wheels=...`.
+  - Script `outputs/hpc/scripts/tools/docker_soup5.sh` và `docker_smoke.sh`.
+- **14/11:** chốt bản chính (public cao nhất). Tải trọng số từ HPC về `E:\AI-Cache\lifemate-models\<tag>`.
+  - Chép đúng đường dẫn cần dùng; không đụng `runs/wise_8576`.
+  - Cấu hình inference lấy từ `outputs/public/<bản>/llm.json` và `asr.json`, gồm mọi snap/decode mới.
+- **15/11:** build image, chạy `docker_smoke.sh` và `model_audit`. Kiểm tổng tham số < 6B, max giây/mẫu ≤ 30.
+- **16/11:** nộp. Sau 14/11 không mở thí nghiệm mới.
+- Máy local 32GB RAM: build Docker làm RAM tụt. Tắt các thứ khác và tắt Docker khi xong.
 
 Commit kết thúc bằng `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Mô tả PR kết thúc bằng `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
