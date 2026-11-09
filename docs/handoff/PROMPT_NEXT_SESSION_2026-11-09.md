@@ -117,9 +117,11 @@ Tập 453 là fold app hold-out. Model học sinh B-fold được 62.38 trên t�
 > - dev291: 60.42 (−2.46 so 9114).
 > - Chỉ xem lại nếu S6 (11989–11993) thắng cả 453 và 291.
 >
-> **Docker:** đề nghị người dùng build và nộp bản an toàn 66.33 (`wise_9730`) từ **11/11**, không đợi 12/11.
+> **Docker (người dùng đã duyệt 09/11):** build và nộp lần 1 bản an toàn 66.33 (`wise_9730`) **từ 11/11**.
 > - Build ở local, không tốn slot.
-> - Người dùng quyết.
+> - Lần 2 dành cho bản public cao nhất nếu vượt 66.33.
+>
+> Người dùng cũng đã duyệt xin Duy slot (comment #368, 09/11).
 
 Giới hạn 3 job cùng lúc, chung với Duy; job MIG small cũng tính. Mỗi lần nộp ghi job ID vào issue.
 
