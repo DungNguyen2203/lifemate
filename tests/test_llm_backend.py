@@ -70,6 +70,28 @@ class LocalLLMConfigTests(unittest.TestCase):
         for shipped in (Path(__file__).resolve().parents[1] / "configs" / "container").glob("*.json"):
             self.assertNotIn("dev_sampling", json.loads(shipped.read_text(encoding="utf-8")), shipped.name)
 
+    def test_dev_vote_needs_the_dev_env_keeps_greedy_and_never_ships(self):  # #368: step-level self-consistency
+        voting = config(dev_vote={"k": 5, "temperature": 0.7, "seed": 3})
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": ""}):
+            with self.assertRaisesRegex(ValueError, "LIFEMATE_DEV_SAMPLING"):
+                LocalLLM.from_mapping(voting)
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": "1"}):
+            llm = LocalLLM.from_mapping(voting)
+            for bad in ({"k": 1, "temperature": 0.7, "seed": 1}, {"k": 3, "temperature": 0, "seed": 1}):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    LocalLLM.from_mapping(config(dev_vote=bad))
+        self.assertEqual((llm.vote_k, llm.vote_temperature, llm.temperature), (5, 0.7, None))  # greedy stays greedy
+        for shipped in (Path(__file__).resolve().parents[1] / "configs" / "container").glob("*.json"):
+            self.assertNotIn("dev_vote", json.loads(shipped.read_text(encoding="utf-8")), shipped.name)
+
+    def test_vote_picks_the_most_common_decision_ignoring_rationales_and_ties_go_to_greedy(self):
+        from lifemate.llm_backend import vote
+        a, b = "<tool_call>A</tool_call>", "<tool_call>B</tool_call>"
+        self.assertEqual(vote([a, b, b, "x</think>\n" + b]), b)       # 3 of 4 say B, greedy said A
+        self.assertEqual(vote(["r1</think>" + a, b, a]), "r1</think>" + a)  # greedy's own text wins its group
+        self.assertEqual(vote([a, b]), a)                                # tie: greedy
+        self.assertEqual(vote(["r</think>" + b, "s</think>" + b + " "]), "r</think>" + b)
+
     def test_four_bit_teacher_loads_nf4_with_its_adapter(self):  # T4: Qwen3.8-27B teacher on normal 2g.35gb
         from lifemate.llm_backend import load_kwargs
         llm = LocalLLM.from_mapping(config(load_4bit=True, adapter="/runs/planner_1/adapter"))

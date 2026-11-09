@@ -118,6 +118,21 @@ def stop_token_ids(tokenizer, configured) -> list[int]:
     return sorted(ids)
 
 
+def _decision_key(text: str) -> str:
+    return text.rsplit("</think>", 1)[-1].strip()
+
+
+def vote(texts: list[str]) -> str:
+    """#368 step-level self-consistency: the text whose decision (the part after any </think>, stripped) is the
+    most common; ties go to the group of texts[0] (the greedy one), and a group answers with its first text."""
+    groups: dict[str, list[str]] = {}
+    for text in texts:
+        groups.setdefault(_decision_key(text), []).append(text)
+    greedy = _decision_key(texts[0])
+    best = max(groups, key=lambda key: (len(groups[key]), key == greedy))
+    return groups[best][0]
+
+
 def load_kwargs(load_4bit: bool, dtype: str) -> dict:
     """from_pretrained kwargs: bf16 as scored, or NF4 for a teacher too big for a 2g.35gb slice (T4: Qwen3.8-27B
     is 55.6GB in bf16 and 30.9GB in FP8; never the submitted planner, which must stay < 5B)."""
@@ -136,7 +151,8 @@ class LocalLLM:
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
                  prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
                  think_budget: int | None = None, ask_bias: float = 0.0, temperature: float | None = None,
-                 load_4bit: bool = False, adapter: str | None = None):
+                 load_4bit: bool = False, adapter: str | None = None, vote_k: int = 1,
+                 vote_temperature: float | None = None):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -158,6 +174,7 @@ class LocalLLM:
         self.ask_bias = float(ask_bias or 0.0)  # v2.1 #5: logit bias on starting an ask
         self.temperature = temperature  # v5 T0-a: dev-only sampling (pass@k); None = greedy, the scored config
         self.load_4bit, self.adapter = bool(load_4bit), adapter  # T4 teacher: NF4 base + unmerged LoRA
+        self.vote_k, self.vote_temperature = int(vote_k), vote_temperature  # #368 dev-only step vote
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -176,8 +193,19 @@ class LocalLLM:
             temperature, seed = config["dev_sampling"]["temperature"], int(config["dev_sampling"]["seed"])
             if not isinstance(temperature, (int, float)) or temperature <= 0:
                 raise ValueError("dev_sampling temperature must be a number > 0")
+        vote_k, vote_temperature = 1, None
+        if "dev_vote" in config:  # #368: step-level self-consistency, measured on dev before any decision
+            if os.environ.get("LIFEMATE_DEV_SAMPLING") != "1":
+                raise ValueError("dev_vote is dev-only: needs LIFEMATE_DEV_SAMPLING=1 (submissions are greedy)")
+            vote_k, vote_temperature = config["dev_vote"]["k"], config["dev_vote"]["temperature"]
+            if not isinstance(vote_k, int) or vote_k < 2:
+                raise ValueError("dev_vote k must be an integer >= 2")
+            if not isinstance(vote_temperature, (int, float)) or vote_temperature <= 0:
+                raise ValueError("dev_vote temperature must be a number > 0")
+            seed = int(config["dev_vote"]["seed"])
         return cls(config["repo"], config["revision"], max_context_tokens=config["max_context_tokens"],
                    max_new_tokens=config["max_new_tokens"], seed=seed, temperature=temperature,
+                   vote_k=vote_k, vote_temperature=vote_temperature,
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
                    chat_template_kwargs=config.get("chat_template_kwargs"),
                    think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0),
@@ -262,6 +290,24 @@ class LocalLLM:
             else:
                 self._cache = DynamicCache(config=self._model.config)
             extra["past_key_values"] = self._cache
+        samples = []
+        if self.vote_k > 1:  # #368: K-1 sampled decisions from the same prefix, before the greedy one moves the cache
+            import copy
+            for k in range(1, self.vote_k):
+                torch.manual_seed(self.seed + k)
+                sample_extra = {"past_key_values": copy.deepcopy(extra["past_key_values"])} if extra else {}
+                with torch.inference_mode():
+                    sampled = self._model.generate(
+                        **inputs, num_beams=1, max_new_tokens=self.max_new_tokens, do_sample=True,
+                        temperature=float(self.vote_temperature), top_p=1.0, top_k=0,
+                        pad_token_id=self.tokenizer.eos_token_id,
+                        eos_token_id=stop_token_ids(self.tokenizer, self._model.generation_config.eos_token_id),
+                        logits_processor=LogitsProcessorList(
+                            self._processors(inputs["input_ids"].shape[1], thinking_on(kwargs))),
+                        **sample_extra)
+                samples.append(self.tokenizer.decode(sampled[0, inputs["input_ids"].shape[1]:],
+                                                     skip_special_tokens=True).strip())
+            torch.manual_seed(self.seed)
         with torch.inference_mode():
             output = self._model.generate(**inputs, num_beams=1, max_new_tokens=self.max_new_tokens,
                                           **self.decoding(),
@@ -274,4 +320,5 @@ class LocalLLM:
         if self.prefix_cache:
             self._cached_ids = output[0].tolist()
         new_tokens = output[0, inputs["input_ids"].shape[1]:]
-        return self.tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+        text = self.tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+        return vote([text, *samples]) if samples else text
