@@ -82,6 +82,45 @@ Tập 453 là fold app hold-out. Model học sinh B-fold được 62.38 trên t�
 
 ## 3. Kế hoạch 09–16/11
 
+> **Điều chỉnh 09/11 08:00. Đọc khối này trước bảng bên dưới; chỗ nào mâu thuẫn thì theo khối này.**
+>
+> **Mục tiêu: 67–69. Không có đường lên 80 trước 16/11.**
+> - Cần thêm +13.7 điểm.
+> - Thầy 27B chỉ được 75.05 trên 453. Oracle 7 run trên 453 là 81.7.
+> - Public đứng yên 4 ngày.
+> - Mỗi cược còn lại ≤ +1 điểm, dưới ngưỡng nhiễu 2.5.
+>
+> **Job đã nộp, nối nhau trong 1 slot:**
+> - T1: train 11999 → 12003 → soup C1 12004 → public 12005.
+> - T2 (`LANES=1 DEP=afterany:12005`): rollout 12008 → dump 12009 → train 12010–12016 → C2 12017/12018, C3 12019/12020.
+> - Scheduler ước tính 11999 chạy lúc **18:57 09/11** (node đang bị giữ, Duy chạy 2 job). Large phải tới 12/11.
+> - Thời lượng đã đo: rollout 1545 ~2h (10511), dump NF4 ~2–2.5h, train ~7h/seed.
+>
+> **Cắt T2 lúc 13/11 06:00.**
+> - Seed chưa xong thì `scancel`, rồi nộp lại soup C2/C3 chỉ với các seed đã xong.
+> - Đây là nguyên liệu soup, không phải phép kiểm công thức 7 seed.
+> - Với 1 slot thì kịp khoảng 5 seed.
+>
+> **Có thêm slot** (Duy nhường sau khi S6 có kết quả, khoảng 19:00 09/11):
+> - Dùng `scontrol update jobid=<id> dependency=…` để T1 chạy 2 luồng và rollout T2 chạy ngay.
+> - Thêm **C1b** = opd7 + 7 bf16 (14 LoRA, chỉ vòng 1, đúng luật bộ cuối) → public.
+> - Thêm A2.
+>
+> **A2:** chỉ chạy khi có ≥ 2 slot.
+> - Trần nhỏ: giọng vùng miền chỉ chiếm ~23% phần điểm ASR làm mất.
+> - Cross-fit có giọng Huế/Đà Nẵng/TP.HCM nên nhân mẫu được.
+>
+> **Bỏ A3.**
+>
+> **D loại.** S4f không thắng cả hai tập:
+> - 453: 64.35 (+1.97 so 9121).
+> - dev291: 60.42 (−2.46 so 9114).
+> - Chỉ xem lại nếu S6 (11989–11993) thắng cả 453 và 291.
+>
+> **Docker:** đề nghị người dùng build và nộp bản an toàn 66.33 (`wise_9730`) từ **11/11**, không đợi 12/11.
+> - Build ở local, không tốn slot.
+> - Người dùng quyết.
+
 Giới hạn 3 job cùng lúc, chung với Duy; job MIG small cũng tính. Mỗi lần nộp ghi job ID vào issue.
 
 | # | Việc | Slot-giờ | Cổng | Bắt đầu trước |
@@ -141,6 +180,11 @@ Giới hạn 3 job cùng lúc, chung với Duy; job MIG small cũng tính. Mỗi
 - Máy local 32GB RAM: tắt các thứ khác khi build, tắt Docker khi xong.
 
 ## 4. Việc đầu tiên khi mở session
+
+> **Từ 09/11 08:00:** T1 và T2 đã nộp (xem khối điều chỉnh ở §3), nên bỏ qua bước 3 và 4 bên dưới. Đầu session làm 3 việc:
+> - Chạy `squeue`/`sacct` để xem tiến độ chuỗi 11999 → 12020.
+> - Hỏi người dùng Duy có nhường slot không.
+> - Kiểm mốc cắt T2.
 
 1. `squeue`, `sacct` 11882–11884. Đọc kết luận S4f của Duy ở #368. Đếm slot còn trống. Kiểm small có bị drain không.
 2. Mở issue task mới cho T1/T2 (hoặc ghi vào #249) và cho A2/A3 (issue ASR mới, vì #359 đã đóng).
