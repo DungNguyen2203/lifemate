@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 09/11 (người dùng duyệt): **mục tiêu thực tế 67–69, 80 không đạt trước 16/11.** Docker an toàn bản chính 66.33 (`runs/wise_9730/merged`) build và nộp lần 1 **từ 11/11**, không đợi ngày cuối. Lần nộp 2 (BTC chỉ xét lần cuối) dành cho bản public cao nhất nếu có bản mới vượt 66.33. Xin Duy nhường 1–2 slot sau S6 (#368). Kế hoạch: §3 của `docs/handoff/PROMPT_NEXT_SESSION_2026-11-09.md`.
 - 04/11 22:00 (người dùng: "học trò phải hấp thụ toàn bộ thầy"): **OPD vòng 2** = rollout OPD-7 trên 1220 record thầy giải đúng + 1086 biến thể app (`opd_records.py --synthetic-runs`, PR #337) → dump 8656 NF4 → B + KD, 2 seed (9885–9893, `outputs/hpc/scripts/opdmax.sh`, cây `lifemate337`). Thầy 1545 bf16 (9884, PR #338) chờ large cho vòng 3. Huỷ OPD-ext 9733–9739 và 9757–9764.
 - 05/11 trưa: **OPD 7 seed public 66.33** (+1.90 so OPD 2 seed) → bản nộp chính mới; seed và OPD cộng dồn. Vòng 2/3 thắng 64.43 ở 2 seed thì làm 7 seed.
 - 05/11: **LoRA rank 64 public 62.35** (−0.86 so B 2 seed) → giữ rank 16 (alpha 32; adapter_config 9334/9729/8320). Chỉ 2 thứ từng tăng điểm public: thêm seed vào soup và OPD; bản cuối = OPD 7 seed (9731). Vòng 2/3 chỉ gom vào nếu điểm public cao hơn (khi đó thêm seed 3–7 dùng lại dump `opd2`).
