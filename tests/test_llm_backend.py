@@ -170,6 +170,24 @@ class TokenRunGuardTests(unittest.TestCase):
         self.assertEqual(out[0, 5].item(), float("-inf"))
         self.assertTrue(torch.isfinite(out[0, :5]).all())
 
+    def test_guards_act_on_every_row_of_a_batched_vote(self):  # #368: batched dev_vote samples
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed")
+        out = TokenRunGuard(prompt_len=1, max_run=2)(torch.tensor([[0, 1, 2], [0, 7, 7]]), torch.zeros(2, 10))
+        self.assertTrue(torch.isfinite(out[0]).all())
+        self.assertEqual(out[1, 7].item(), float("-inf"))
+        out = ThinkBudget(prompt_len=1, budget=2, close_id=9)(torch.tensor([[0, 9, 3], [0, 3, 4]]), torch.zeros(2, 10))
+        self.assertTrue(torch.isfinite(out[0]).all())
+        self.assertEqual(int(torch.isfinite(out[1]).sum()), 1)
+
+    def test_dev_vote_batched_flag(self):
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": "1"}):
+            self.assertTrue(LocalLLM.from_mapping(
+                config(dev_vote={"k": 3, "temperature": 0.7, "seed": 1, "batched": True})).vote_batched)
+            self.assertFalse(LocalLLM.from_mapping(config(dev_vote={"k": 3, "temperature": 0.7, "seed": 1})).vote_batched)
+
 
 class ThinkingSwitchTests(unittest.TestCase):  # #177
     def test_step_override_decides_whether_the_turn_thinks(self):

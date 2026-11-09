@@ -35,9 +35,10 @@ class TokenRunGuard:
         self.prompt_len, self.max_run = prompt_len, max_run
 
     def __call__(self, input_ids, scores):
-        tail = input_ids[0, self.prompt_len:][-self.max_run:]
-        if len(tail) == self.max_run and bool((tail == tail[-1]).all()):
-            scores[0, tail[-1]] = float("-inf")
+        for row in range(len(input_ids)):  # #368: every row of a batched (vote) generation
+            tail = input_ids[row, self.prompt_len:][-self.max_run:]
+            if len(tail) == self.max_run and bool((tail == tail[-1]).all()):
+                scores[row, tail[-1]] = float("-inf")
         return scores
 
 class ThinkBudget:
@@ -48,11 +49,12 @@ class ThinkBudget:
         self.prompt_len, self.budget, self.close_id = prompt_len, budget, close_id
 
     def __call__(self, input_ids, scores):
-        generated = input_ids[0, self.prompt_len:]
-        if len(generated) >= self.budget and not bool((generated == self.close_id).any()):
-            forced = scores[0, self.close_id].clone()
-            scores[0, :] = float("-inf")
-            scores[0, self.close_id] = forced if forced.isfinite() else 0.0
+        for row in range(len(input_ids)):
+            generated = input_ids[row, self.prompt_len:]
+            if len(generated) >= self.budget and not bool((generated == self.close_id).any()):
+                forced = scores[row, self.close_id].clone()
+                scores[row, :] = float("-inf")
+                scores[row, self.close_id] = forced if forced.isfinite() else 0.0
         return scores
 
 
@@ -95,13 +97,14 @@ class AskBias:
         self.prompt_len, self.bias, self.slots, self.decode, self.window = prompt_len, bias, slots, decode, window
 
     def __call__(self, input_ids, scores):
-        generated = input_ids[0, self.prompt_len:]
-        if len(generated):
-            text = self.decode(generated[-self.window:])
-            for slot, token_id in self.slots.items():
-                if text.endswith(slot):
-                    scores[0, token_id] = scores[0, token_id] + self.bias
-                    break
+        for row in range(len(input_ids)):
+            generated = input_ids[row, self.prompt_len:]
+            if len(generated):
+                text = self.decode(generated[-self.window:])
+                for slot, token_id in self.slots.items():
+                    if text.endswith(slot):
+                        scores[row, token_id] = scores[row, token_id] + self.bias
+                        break
         return scores
 
 
@@ -152,7 +155,7 @@ class LocalLLM:
                  prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
                  think_budget: int | None = None, ask_bias: float = 0.0, temperature: float | None = None,
                  load_4bit: bool = False, adapter: str | None = None, vote_k: int = 1,
-                 vote_temperature: float | None = None):
+                 vote_temperature: float | None = None, vote_batched: bool = False):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -175,6 +178,7 @@ class LocalLLM:
         self.temperature = temperature  # v5 T0-a: dev-only sampling (pass@k); None = greedy, the scored config
         self.load_4bit, self.adapter = bool(load_4bit), adapter  # T4 teacher: NF4 base + unmerged LoRA
         self.vote_k, self.vote_temperature = int(vote_k), vote_temperature  # #368 dev-only step vote
+        self.vote_batched = bool(vote_batched)
         self._cache = None
         self._cached_ids: list[int] = []
         self._model = None
@@ -193,7 +197,7 @@ class LocalLLM:
             temperature, seed = config["dev_sampling"]["temperature"], int(config["dev_sampling"]["seed"])
             if not isinstance(temperature, (int, float)) or temperature <= 0:
                 raise ValueError("dev_sampling temperature must be a number > 0")
-        vote_k, vote_temperature = 1, None
+        vote_k, vote_temperature, vote_batched = 1, None, False
         if "dev_vote" in config:  # #368: step-level self-consistency, measured on dev before any decision
             if os.environ.get("LIFEMATE_DEV_SAMPLING") != "1":
                 raise ValueError("dev_vote is dev-only: needs LIFEMATE_DEV_SAMPLING=1 (submissions are greedy)")
@@ -202,10 +206,10 @@ class LocalLLM:
                 raise ValueError("dev_vote k must be an integer >= 2")
             if not isinstance(vote_temperature, (int, float)) or vote_temperature <= 0:
                 raise ValueError("dev_vote temperature must be a number > 0")
-            seed = int(config["dev_vote"]["seed"])
+            seed, vote_batched = int(config["dev_vote"]["seed"]), bool(config["dev_vote"].get("batched", False))
         return cls(config["repo"], config["revision"], max_context_tokens=config["max_context_tokens"],
                    max_new_tokens=config["max_new_tokens"], seed=seed, temperature=temperature,
-                   vote_k=vote_k, vote_temperature=vote_temperature,
+                   vote_k=vote_k, vote_temperature=vote_temperature, vote_batched=vote_batched,
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
                    chat_template_kwargs=config.get("chat_template_kwargs"),
                    think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0),
@@ -293,20 +297,25 @@ class LocalLLM:
         samples = []
         if self.vote_k > 1:  # #368: K-1 sampled decisions from the same prefix, before the greedy one moves the cache
             import copy
-            for k in range(1, self.vote_k):
-                torch.manual_seed(self.seed + k)
-                sample_extra = {"past_key_values": copy.deepcopy(extra["past_key_values"])} if extra else {}
+            sample_kwargs = dict(num_beams=1, max_new_tokens=self.max_new_tokens, do_sample=True,
+                                 temperature=float(self.vote_temperature), top_p=1.0, top_k=0,
+                                 pad_token_id=self.tokenizer.eos_token_id,
+                                 eos_token_id=stop_token_ids(self.tokenizer, self._model.generation_config.eos_token_id),
+                                 logits_processor=LogitsProcessorList(
+                                     self._processors(inputs["input_ids"].shape[1], thinking_on(kwargs))))
+            prompt_len = inputs["input_ids"].shape[1]
+            if self.vote_batched:  # one batched call: K-1 rows decode together (no prefix cache for the samples)
+                torch.manual_seed(self.seed + 1)
                 with torch.inference_mode():
-                    sampled = self._model.generate(
-                        **inputs, num_beams=1, max_new_tokens=self.max_new_tokens, do_sample=True,
-                        temperature=float(self.vote_temperature), top_p=1.0, top_k=0,
-                        pad_token_id=self.tokenizer.eos_token_id,
-                        eos_token_id=stop_token_ids(self.tokenizer, self._model.generation_config.eos_token_id),
-                        logits_processor=LogitsProcessorList(
-                            self._processors(inputs["input_ids"].shape[1], thinking_on(kwargs))),
-                        **sample_extra)
-                samples.append(self.tokenizer.decode(sampled[0, inputs["input_ids"].shape[1]:],
-                                                     skip_special_tokens=True).strip())
+                    sampled = self._model.generate(**inputs, num_return_sequences=self.vote_k - 1, **sample_kwargs)
+                samples = [self.tokenizer.decode(row[prompt_len:], skip_special_tokens=True).strip() for row in sampled]
+            else:
+                for k in range(1, self.vote_k):
+                    torch.manual_seed(self.seed + k)
+                    sample_extra = {"past_key_values": copy.deepcopy(extra["past_key_values"])} if extra else {}
+                    with torch.inference_mode():
+                        sampled = self._model.generate(**inputs, **sample_kwargs, **sample_extra)
+                    samples.append(self.tokenizer.decode(sampled[0, prompt_len:], skip_special_tokens=True).strip())
             torch.manual_seed(self.seed)
         with torch.inference_mode():
             output = self._model.generate(**inputs, num_beams=1, max_new_tokens=self.max_new_tokens,

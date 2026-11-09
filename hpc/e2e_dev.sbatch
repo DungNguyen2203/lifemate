@@ -53,7 +53,7 @@ if os.environ.get("QUEUE") == "0":  # #359: queue OFF A/B (one call per generati
 if os.environ.get("SAMPLE_SEED"):  # v5 T0-a: dev-only sampled run for pass@k (needs LIFEMATE_DEV_SAMPLING=1 below)
     l["dev_sampling"] = {"temperature": float(os.environ.get("SAMPLE_TEMP", "0.7")), "seed": int(os.environ["SAMPLE_SEED"])}
 if os.environ.get("VOTE_K"):  # #368: dev-only step-level self-consistency (greedy + K-1 samples per step, majority)
-    l["dev_vote"] = {"k": int(os.environ["VOTE_K"]), "temperature": float(os.environ.get("VOTE_TEMP", "0.7")), "seed": 20261109}
+    l["dev_vote"] = {"k": int(os.environ["VOTE_K"]), "temperature": float(os.environ.get("VOTE_TEMP", "0.7")), "seed": 20261109, "batched": os.environ.get("VOTE_BATCHED") == "1"}
 if os.environ.get("THINK_STEPS"):  # v5 T3: think at steps <= N with THINK_BUDGET tokens (rationales land in the journal)
     l["think_max_step"], l["think_budget"] = int(os.environ["THINK_STEPS"]), int(os.environ.get("THINK_BUDGET", "128"))
 json.dump(l, open(out + "/llm.json", "w"), indent=1)
