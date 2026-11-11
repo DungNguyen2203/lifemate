@@ -3,7 +3,7 @@
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
 > **Trạng thái 03/11/2026 (chiều):**
-> - **Bản nộp chính: OPD 7 seed (chưng cất on-policy từ thầy 27B, soup 7 seed), public 66.33** (SLM; `outputs/public/submission_v5_t4_opd7.jsonl`). Luật: bản public cao nhất là bản chính; Docker chỉ build lại ngày cuối. Docker hiện có là soup5 63.81 (`lifemate:soup5-6381`, mục 5).
+> - **Bản nộp chính (11/11): opd14 + S7b ×3 của Duy (#368), public 66.91** (SLM; soup 12572 → public 12573, `runs/wise_12572/merged`). Trước đó: OPD 7 seed 66.33 (`outputs/public/submission_v5_t4_opd7.jsonl`). Luật: bản public cao nhất là bản chính; Docker chỉ build lại ngày cuối. Docker hiện có là soup5 63.81 (`lifemate:soup5-6381`, mục 5).
 > - Leaderboard **chỉ xếp hạng bài gắn loại SLM** khi nộp trên portal; bài gắn "APIs/Others" không được xếp hạng (bản đồ quyết định, mục 8d).
 > - Mọi số dev bên dưới là **proxy** tự chấm trên train, không phải scorer BTC. Chọn model bằng điểm public (cổng 453 đã không dự đoán được public cho các thay đổi train gần đây).
 > - Thời gian mỗi mẫu đo trên MIG H200 (p95 ~21s, max 26.6s với soup5), **chưa** đo trên A30.
@@ -57,6 +57,9 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | v5_t4_opd7_queueoff (07/11) | main OPD 7 seed, tắt queue (mỗi lần sinh chỉ chạy call đầu) | SLM | 66.02 (−0.31 so main 66.33, hoà; 18/634 dòng khác) → giữ queue ON |
 | v5_t4_opd2x7 (08/11) | OPD vòng 2, 7 seed (soup 10750 → public 10751) | SLM | 65.25 (−1.08 so main 66.33, hoà; vòng 2 không hơn vòng 1 ở 7 seed) → huỷ vòng 3/4 |
 | v5_t4_opd14 (08/11) | soup 14 LoRA: 7 seed OPD vòng 1 + 7 seed vòng 2 (soup 11353 → public 11354) | SLM | 66.10 (−0.23 so main 66.33, hoà; +0.85 so vòng 2 riêng 65.25) → main giữ OPD vòng 1 |
+| **v5_t4_opd14s7b (11/11, Duy #368)** | soup 17 LoRA: opd14 + S7b ×3 (dữ liệu tổng hợp S7, train fold 801; soup 12572 → public 12573) | **SLM** | **66.91** (+0.58 so 66.33, hoà nhưng cao nhất → **bản nộp chính**) |
+| v5_t4_soup5fold (11/11, Duy) | S6 ×2 + S7b ×3, không OPD (12567 → 12605) | SLM | 64.31 (453: 67.16, dev291: 63.31) |
+| v5_t4_opd14s7bs6 (11/11, Duy) | soup 19 LoRA: opd14 + S7b ×3 + S6 ×2 (soup 12650 → public 12651, sha `ddcb679c…`) | SLM | 66.15 (−0.76 so 66.91, hoà) → không thêm S6 |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
 
@@ -190,12 +193,13 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 09/11 07:00; giờ là ước tính)
+**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 12/11 00:00; giờ là ước tính)
 
 | Hướng | Việc | Job | Có file nộp khoảng | Issue |
 |---|---|---|---|---|
-| **T1: OPD thầy bf16 lên 7 seed** | seed 3–7 đúng công thức 9358/9359 (`opd_9357`/`kd_9357`) → **C1** = soup opd14 (14) + 7 bf16 = 21 LoRA → public; so 66.10, > 66.33 thì thành bản chính (`outputs/hpc/scripts/opdbf16x7.sh`) | train 11999 → 12000 → 12001 → 12002 → 12003 (nối `afterany`, 1 slot vì Duy giữ 2–3) → soup 12004 → public 12005 | ~11/11 sáng nếu chỉ 1 slot (scheduler ước tính seed đầu chạy 18:57 09/11, ~7h/seed); nếu có slot thì thả song song bằng `scontrol update dependency` | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| T2: OPD thầy học đủ 1545 trên học sinh opd14 | rollout `wise_11353` trên 1545 (1 lần/mẫu) → dump NF4 thầy 9905 → B + KD 7 seed → C2 = opd14 + T2, C3 = opd14 + T1 + T2 (`outputs/hpc/scripts/opdft.sh`) | nối sau C1: rollout 12008 → dump 12009 → train 12010–12016 (1 luồng) → C2 12017/12018, C3 12019/12020; **cắt 13/11 06:00**, seed nào xong thì vào soup | ~13/11 sáng nếu 1 slot (~5 seed) |  [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| T1 → **C1** | opd14 + 7 seed OPD thầy bf16 (9358/9359 + 11999–12003, đủ 7/7) = 21 LoRA | soup 12004 → public 12005 | ~01:15 12/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| T2 → **C2/C3** | cắt ở 6 seed (12010–12015; s7 12016 huỷ). C2 = opd14 + T2 ×6, C3 = opd14 + T1 ×7 + T2 ×6 (`outputs/hpc/scripts/opdft_c23.sh`) | C2 12785/12786, C3 12787/12788 (nối sau C1) | 03:00–14:00 12/11 tuỳ slot | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
+| S7b đủ 1545 (Duy) | train 2 seed → soup opd14 + S7F → public | 12636, 12637 | ~19:30 12/11 | [#368](https://github.com/DungNguyen2203/lifemate/issues/368) |
 
 ## 1. Cài đặt và chạy thử
 
