@@ -2,7 +2,7 @@
 
 > Nguồn sự thật **đã chốt** cho cả nhóm, đọc đầu mỗi session. Chỉ sửa trong PR khi một quyết định hoặc số đo thay đổi. Việc **đang làm** và job HPC đang chạy nằm trên [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues), không ghi ở đây.
 >
-> Cập nhật: 08/11/2026, **bản nộp chính: OPD 7 seed, public 66.33** (9334 + 9335 + 9725–9729 → 9730 → 9731, `outputs/public/submission_v5_t4_opd7.jsonl`, trọng số `runs/wise_9730/merged` (chỉ đọc); bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). **Gốc cho thí nghiệm từ 08/11: opd14** (soup 14 LoRA OPD vòng 1 + 2, public 66.10, 9334 + 9335 + 9725–9729 + 9908 + 9909 + 10745–10749 → 11353 → 11354, `runs/wise_11353/merged`, chỉ đọc). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); OPD 2 seed 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99, LoRA rank 64 62.35; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
+> Cập nhật: 12/11/2026, **bản nộp chính: opd14 + S7b ×3 (Duy, #368), public 66.91** (soup 12572 → public 12573, `runs/wise_12572/merged`). Trước đó: **OPD 7 seed, public 66.33** (9334 + 9335 + 9725–9729 → 9730 → 9731, `outputs/public/submission_v5_t4_opd7.jsonl`, trọng số `runs/wise_9730/merged` (chỉ đọc); bản public cao nhất là bản chính, Docker chỉ build lại ngày cuối). **Gốc cho thí nghiệm từ 08/11: opd14** (soup 14 LoRA OPD vòng 1 + 2, public 66.10, 9334 + 9335 + 9725–9729 + 9908 + 9909 + 10745–10749 → 11353 → 11354, `runs/wise_11353/merged`, chỉ đọc). Docker hiện có: soup5 B 63.81 (8005 + 8320 + 8575 + 8716 + 8717 → 8718 → 8719, `outputs/public/submission_v5_t2_soup5B.jsonl`); OPD 2 seed 64.43, soup7 64.31, soupmix7 64.27, RFT+KD 63.25, B 3 epoch 62.99, LoRA rank 64 62.35; soup3 63.69, B (2 seed) 63.21, B + ASR all 63.09, DPO r2 62.25, final v3 think0 62.14.
 
 ## 1. Mục tiêu và hạn
 
@@ -76,6 +76,7 @@ Lỗi dev291 (B0): value 105, tool_set_differs 79, ask_missing 26, time_value 21
 
 ## 5. Quyết định gần đây
 
+- 11/11–12/11: **public opd14 + S7b ×3 = 66.91** (Duy, #368) → bản nộp chính mới (+0.58, hoà nhưng cao nhất). Thêm S6 ×2 (opd19) = 66.15 → không thêm S6. T2 cắt ở 6 seed (người dùng duyệt 11/11 21:50). Docker an toàn nên dùng bản chính hiện tại (`runs/wise_12572/merged`) thay 66.33.
 - 09/11 (người dùng duyệt): **mục tiêu thực tế 67–69, 80 không đạt trước 16/11.** Docker an toàn bản chính 66.33 (`runs/wise_9730/merged`) build và nộp lần 1 **từ 11/11**, không đợi ngày cuối. Lần nộp 2 (BTC chỉ xét lần cuối) dành cho bản public cao nhất nếu có bản mới vượt 66.33. Xin Duy nhường 1–2 slot sau S6 (#368). Kế hoạch: §3 của `docs/handoff/PROMPT_NEXT_SESSION_2026-11-09.md`.
 - 04/11 22:00 (người dùng: "học trò phải hấp thụ toàn bộ thầy"): **OPD vòng 2** = rollout OPD-7 trên 1220 record thầy giải đúng + 1086 biến thể app (`opd_records.py --synthetic-runs`, PR #337) → dump 8656 NF4 → B + KD, 2 seed (9885–9893, `outputs/hpc/scripts/opdmax.sh`, cây `lifemate337`). Thầy 1545 bf16 (9884, PR #338) chờ large cho vòng 3. Huỷ OPD-ext 9733–9739 và 9757–9764.
 - 05/11 trưa: **OPD 7 seed public 66.33** (+1.90 so OPD 2 seed) → bản nộp chính mới; seed và OPD cộng dồn. Vòng 2/3 thắng 64.43 ở 2 seed thì làm 7 seed.
