@@ -24,4 +24,4 @@ adapters=()
 for a in $ADAPTERS; do adapters+=("$PWD/$a"); done
 cd src
 python training/wise_ft.py --config "${LLM_BASE_CONFIG:-configs/llm-model.example.json}" --adapters "${adapters[@]}" \
-  --alpha "$ALPHA" --out "$out/merged" ${CHECK:+--check-against "$PWD/../$CHECK"}
+  --alpha "$ALPHA" ${TIES:+--ties "$TIES"} --out "$out/merged" ${CHECK:+--check-against "$PWD/../$CHECK"}
