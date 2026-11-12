@@ -60,6 +60,9 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | **v5_t4_opd14s7b (11/11, Duy #368)** | soup 17 LoRA: opd14 + S7b ×3 (dữ liệu tổng hợp S7, train fold 801; soup 12572 → public 12573) | **SLM** | **66.91** (+0.58 so 66.33, hoà nhưng cao nhất → **bản nộp chính**) |
 | v5_t4_soup5fold (11/11, Duy) | S6 ×2 + S7b ×3, không OPD (12567 → 12605) | SLM | 64.31 (453: 67.16, dev291: 63.31) |
 | v5_t4_opd14s7bs6 (11/11, Duy) | soup 19 LoRA: opd14 + S7b ×3 + S6 ×2 (soup 12650 → public 12651, sha `ddcb679c…`) | SLM | 66.15 (−0.76 so 66.91, hoà) → không thêm S6 |
+| v5_t4_c1_opd14bf16x7 (12/11) | C1: opd14 + T1 OPD thầy bf16 ×7 (21 LoRA, soup 12004 → public 12892) | SLM | 66.11 (+0.01 so opd14 66.10, hoà; < main 66.91) |
+| v5_t4_c2_opd14opdftx6 (12/11) | C2: opd14 + T2 OPD thầy 1545 ×6 (20 LoRA, soup 12785 → public 12786) | SLM | 66.13 (+0.03 so opd14, hoà; < main 66.91) → thêm seed OPD vào opd14 không tăng nữa |
+| opd14 + S7F / S7b ×2 trọng số (12/11, Duy) | 12884 / 13030 / 13100 | SLM | 66.18 / 66.39 / 66.50 (đều < 66.91) → trục trộn soup dừng ở 66.91 |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
 
