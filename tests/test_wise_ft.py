@@ -11,7 +11,7 @@ if ML:  # ML extras are not installed in CI (pip install -e .)
     import torch
     from safetensors.torch import save_file
 
-    from training.wise_ft import combine, lora_deltas, merge_into, stream_merge
+    from training.wise_ft import combine, lora_deltas, merge_into, stream_merge, ties_delta
 
 
 def adapter(folder: Path, a: torch.Tensor, b: torch.Tensor, r=2, alpha=4, **extra):
@@ -75,6 +75,19 @@ class WiseFtTests(unittest.TestCase):  # P3 (#87)
         got = {key: torch.zeros(4, 3)}
         self.assertEqual(stream_merge(got, [e1, e2], 0.8), 1)
         torch.testing.assert_close(got[key], expected[key])
+
+    def test_ties_trims_elects_sign_and_averages_agreeing(self):
+        d1, d2 = torch.tensor([3.0, -1.0, 0.5, 2.0]), torch.tensor([2.0, 1.0, -4.0, -0.1])
+        # density 0.5 keeps top-2 |delta| per adapter: [3,0,0,2], [2,0,-4,0]; sign of sum [+,0,-,+]
+        torch.testing.assert_close(ties_delta([d1, d2], 0.5), torch.tensor([2.5, 0.0, -4.0, 2.0]))
+
+    def test_stream_merge_ties_with_density_one_and_same_sign_equals_mean(self):
+        key = "model.layers.0.self_attn.q_proj.weight"
+        e1, e2 = adapter(self.root / "t1", self.a1, self.b1), adapter(self.root / "t2", self.a1, 2 * self.b1)
+        plain, ties = {key: torch.zeros(4, 3)}, {key: torch.zeros(4, 3)}
+        stream_merge(plain, [e1, e2], 1.2)
+        stream_merge(ties, [e1, e2], 1.2, ties=1.0)
+        torch.testing.assert_close(ties[key], plain[key])
 
     def test_unsupported_lora_variants_rejected(self):
         with self.assertRaises(ValueError):
