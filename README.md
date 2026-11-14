@@ -63,6 +63,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | v5_t4_c1_opd14bf16x7 (12/11) | C1: opd14 + T1 OPD thầy bf16 ×7 (21 LoRA, soup 12004 → public 12892) | SLM | 66.11 (+0.01 so opd14 66.10, hoà; < main 66.91) |
 | v5_t4_c2_opd14opdftx6 (12/11) | C2: opd14 + T2 OPD thầy 1545 ×6 (20 LoRA, soup 12785 → public 12786) | SLM | 66.13 (+0.03 so opd14, hoà; < main 66.91) → thêm seed OPD vào opd14 không tăng nữa |
 | v5_t4_opd14s7bs3_expo115 (13/11) | #385 P1: bản chính 17 LoRA, ngoại suy alpha 1.15 (soup 16236 → public 16237) | SLM | 66.35 (−0.56 so main 66.91, trong nhiễu ±1.4) → alpha > 1 không thắng; gate 453 proxy (+1.47) không chuyển sang public. P2 TIES 0.2 chỉ 53.90 trên 453 (loại) |
+| v5_t4_opd14s7bs5 (14/11) | opd14 + S7b ×5 (19 LoRA, alpha 1; soup 25410 → public 25411; 2 seed mới 13345/13346) | SLM | **67.58** (+0.67 so main cũ 66.91) → **bản chính mới**; thêm seed S7b vẫn tăng (3 → 66.91, 5 → 67.58) |
 | opd14 + S7F / S7b ×2 trọng số (12/11, Duy) | 12884 / 13030 / 13100 | SLM | 66.18 / 66.39 / 66.50 (đều < 66.91) → trục trộn soup dừng ở 66.91 |
 
 Đã thử và không hơn (chi tiết ở bảng "Đã có kết quả" bên dưới và bản đồ quyết định mục 8d): DPO, RFT, ask_cf, luật hỏi lại / chép văn bản, ASR all, soup ASR, ASR + TTS/FLEURS, prompt v4/v5, ask bias, bỏ phiếu nhiều lần sinh, N-best ASR.
