@@ -202,3 +202,4 @@ Session 03/11 dừng ở ~98% hạn mức tuần của người dùng. Session s
 - **12/11:** public **C1 66.11, C2 66.13** (hoà opd14 66.10). Duy: opd14 + S7F s27 66.18, opd14 + S7b ×3 + S7F ×2 66.39, S7b ×2 trọng số 66.50. Main giữ **66.91**. Bỏ C4.
 - **13/11:** #385 P1 alpha 1.15 trên bản chính (soup 16236, run 16237, file `submission_v5_t4_opd14s7bs3_expo115.jsonl`) public **66.35** < main 66.91. Gate 453 proxy (soup5 fold): base 65.53, alpha 1.15 66.99 (Δ +1.47, P 0.95), alpha 1.3 66.30; TIES 0.2 53.90. Code TIES: PR #390. 2 seed S7b mới (13345/13346) đang chạy, chưa có kết quả.
 - **14/11:** public **opd14 + S7b ×5 = 67.58** (soup 25410, run 25411) → bản chính mới. Docker build từ `runs/wise_25410/merged` nếu 3 seed mới (30524–30526) không hơn. Thứ tự: 3 seed → 66.91, 5 seed → 67.58.
+- **15/11:** opd14 + S7b ×8 (soup 34279, run 34280) = **66.73** < 67.58 → main giữ wise_25410; Docker build từ đó. Seed: 3 → 66.91, 5 → 67.58, 8 → 66.73 (bão hòa/nhiễu).
