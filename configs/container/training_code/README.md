@@ -1,6 +1,6 @@
 # LifeMate — Zalo AI Challenge 2026 (Agentic AI): ý tưởng, training, inference
 
-Đội: DungNguyen2203 (4 thành viên). Toàn bộ mã nằm trong image này: `/code/training_code/` (huấn luyện, chuẩn bị dữ liệu, script Slurm đã chạy trên cụm UIT) và `/app/src/lifemate` (inference).
+Đội: UIT_4M1Z (4 thành viên). Toàn bộ mã nằm trong image này: `/code/training_code/` (huấn luyện, chuẩn bị dữ liệu, script Slurm đã chạy trên cụm UIT) và `/app/src/lifemate` (inference).
 
 ## 1. Inference (offline, trong image)
 
