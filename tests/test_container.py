@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lifemate.container import infer_args, resolve_layout, timed_rows
+from lifemate.container import infer_args, resolve_layout, sample_problems, timed_rows
 
 
 def split(root: Path, name: str) -> None:
@@ -39,6 +39,11 @@ class ContainerLayoutTests(unittest.TestCase):
             (run / "journal.jsonl").write_text(
                 json.dumps({"fingerprint": "x"}) + "\n" + json.dumps({"id": "a", "event": "started"}) + "\n"
                 + json.dumps({"id": "a", "status": "ok", "seconds": 8.4567, "event": "ok"}) + "\n", encoding="utf-8")
+            with open(run / "journal.jsonl", "a", encoding="utf-8") as j:
+                j.write(json.dumps({"id": "b", "status": "error", "error": "RuntimeError: " + "x" * 900,
+                                    "event": "error"}) + "\n")
+            self.assertEqual([(p["id"], p["status"], len(p["error"])) for p in sample_problems(run)],
+                             [("b", "error", 500)])
             rows = timed_rows(run)
             self.assertEqual([(r["id"], r["time"]) for r in rows], [("a", 8457), ("b", 30000)])
             self.assertEqual(set(rows[0]), {"id", "tool_calls", "state_hash", "time"})
