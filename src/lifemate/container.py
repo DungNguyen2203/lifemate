@@ -75,6 +75,20 @@ def timed_rows(run_dir: Path) -> list[dict]:
     return [{**row, "time": int(round(seconds.get(row["id"], 30.0) * 1000))} for row in rows]
 
 
+def sample_problems(run_dir: Path) -> list[dict]:
+    """Non-ok samples of the run with their error text (truncated), from the journal."""
+    journal = run_dir / "journal.jsonl"
+    if not journal.is_file():
+        return []
+    problems = []
+    for line in journal.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line)
+        if entry.get("status") not in (None, "ok"):
+            problems.append({"id": entry.get("id"), "status": entry["status"],
+                             "error": str(entry.get("error", ""))[:500]})
+    return problems
+
+
 def main(worker=None, prefix: str = "") -> int:
     from .cli import main as cli_main
 
@@ -93,6 +107,8 @@ def main(worker=None, prefix: str = "") -> int:
     finally:
         if owned:
             worker.close()
+    for problem in sample_problems(run_dir):  # the organizer only shows stdout: make failures visible there
+        print(json.dumps(problem, ensure_ascii=False), flush=True)
     if (run_dir / "predictions.jsonl").is_file():
         rows = timed_rows(run_dir)
         with open(result / f"{prefix}submission.jsonl", "w", encoding="utf-8") as out:

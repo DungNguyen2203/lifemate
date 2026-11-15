@@ -21,6 +21,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HOME=/tmp/hf TRITON_CACHE_DIR=/tmp/triton TORCHINDUCTOR_CACHE_DIR=/tmp/inductor XDG_CACHE_HOME=/tmp/cache \
     MPLCONFIGDIR=/tmp/mpl PYTHONPATH=/app/src
 RUN pip install torch==2.11.0 --index-url "$TORCH_INDEX"
+# Triton JIT-compiles its CUDA launcher with a C compiler at run time; without one fla falls back to CPU and every
+# sample fails (organizer Test Solution 15/11: "all 5 result lines have an empty tool_calls list").
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=bind,from=wheels,target=/wheels \
     cd /wheels && sha256sum -c SHA256SUMS >/dev/null \
  && pip install --no-index --find-links /wheels -r /wheels/requirements.txt
