@@ -1,6 +1,6 @@
 # LifeMate — Zalo AI Challenge 2026 (Agentic AI): ý tưởng, training, inference
 
-Đội: DungNguyen2203 (4 thành viên). Mã nguồn: `training/` (huấn luyện, chuẩn bị dữ liệu), `hpc/` (script Slurm đã chạy trên cụm UIT), `/app/src/lifemate` (inference, đóng trong image).
+Đội: DungNguyen2203 (4 thành viên). Toàn bộ mã nằm trong image này: `/code/training_code/` (huấn luyện, chuẩn bị dữ liệu, script Slurm đã chạy trên cụm UIT) và `/app/src/lifemate` (inference).
 
 ## 1. Inference (offline, trong image)
 
@@ -28,4 +28,11 @@ Chạy: `bash /code/predict.sh` (đọc `/data/<split>/`, ghi `/result/submissio
 
 - Dữ liệu train/public test: gói của BTC (`train/`, `public_test/`).
 - Model nền: `Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, `vinai/PhoWhisper-large` (HuggingFace). Không đóng trong image.
-- Dữ liệu tổng hợp, model thầy, adapter (22 LoRA) và trọng số cuối: URL tải xuống (HuggingFace) — **điền sau khi upload, không đổi sau deadline nộp Docker**.
+- **Dữ liệu tổng hợp, adapter và lý do mẫu** (Google Drive, file zip 2.3 GB, không thay đổi sau deadline nộp Docker): https://drive.google.com/file/d/1ncB0YX_vFy1dKW1dsfLv6lAeiLZz1Mpd/view?usp=sharing
+  - `synthetic_data/` (`records_s7.jsonl` 2,862 mẫu, `syn_s7_transcripts.json`, `empty_catalog.json`), `rationales/rationales.json`, `adapters/planner_<job>/` (19 LoRA tạo nên model trong image), `README.md` mô tả từng phần.
+  - Dữ liệu tổng hợp sinh từ các mẫu train của BTC nên dùng lại ngữ cảnh người dùng của BTC; không đăng công khai.
+- Model thầy (Qwen3.8-27B) và model sinh dữ liệu (Qwen3.5-35B-A3B) chỉ dùng lúc train; chỉ ghi nhận tên, không đóng vào image.
+
+## 4. Bố cục thư mục
+
+`training_code/` có `training/` (script train và chuẩn bị dữ liệu), `hpc/` (script Slurm; trên cụm UIT nằm ở `src/hpc/`), `configs/` (cấu hình model dùng khi train, các script gọi `configs/*.json`), `src/lifemate/` (thư viện dùng chung, cần `PYTHONPATH=src`) và `pyproject.toml`. Lệnh train mẫu là `hpc/planner_train.sbatch` (planner), `hpc/asr_train.sbatch` (ASR), `hpc/wise_ft.sbatch` (gộp LoRA).
