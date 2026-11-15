@@ -1,8 +1,9 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from lifemate.container import infer_args, resolve_layout
+from lifemate.container import infer_args, resolve_layout, timed_rows
 
 
 def split(root: Path, name: str) -> None:
@@ -26,6 +27,21 @@ class ContainerLayoutTests(unittest.TestCase):
                 resolve_layout(Path(tmp), {})
             self.assertEqual(resolve_layout(Path(tmp), {"LIFEMATE_SPLIT": "public_test"}),
                              (Path(tmp), "public_test"))
+
+    def test_submission_rows_get_time_in_ms_from_the_journal(self):
+        # Organizer format: {id, tool_calls, state_hash, time}; time = whole-sample milliseconds.
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            h = "0" * 64
+            (run / "predictions.jsonl").write_text(
+                json.dumps({"id": "a", "tool_calls": [], "state_hash": h}) + "\n"
+                + json.dumps({"id": "b", "tool_calls": [], "state_hash": h}) + "\n", encoding="utf-8")
+            (run / "journal.jsonl").write_text(
+                json.dumps({"fingerprint": "x"}) + "\n" + json.dumps({"id": "a", "event": "started"}) + "\n"
+                + json.dumps({"id": "a", "status": "ok", "seconds": 8.4567, "event": "ok"}) + "\n", encoding="utf-8")
+            rows = timed_rows(run)
+            self.assertEqual([(r["id"], r["time"]) for r in rows], [("a", 8457), ("b", 30000)])
+            self.assertEqual(set(rows[0]), {"id", "tool_calls", "state_hash", "time"})
 
     def test_infer_args_use_bundled_configs_and_partial_rows(self):
         args = infer_args(Path("/data"), "private_test", Path("/app/result/run"))
