@@ -24,8 +24,10 @@ def _check_json_types(value) -> None:
 
 
 def _check_row(row: dict) -> None:
-    if not isinstance(row, dict) or set(row) != {"id", "tool_calls", "state_hash"}:
-        raise ValueError("each row must contain exactly id, tool_calls, state_hash")
+    if not isinstance(row, dict) or set(row) - {"time"} != {"id", "tool_calls", "state_hash"}:
+        raise ValueError("each row must contain exactly id, tool_calls, state_hash (and optionally time)")
+    if "time" in row and (isinstance(row["time"], bool) or not isinstance(row["time"], int) or row["time"] < 0):
+        raise ValueError("time must be a non-negative integer (milliseconds)")
     if not isinstance(row["id"], str) or not row["id"].strip():
         raise ValueError("id must be a nonempty string")
     if not isinstance(row["state_hash"], str) or not _HASH.fullmatch(row["state_hash"]):

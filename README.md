@@ -299,15 +299,15 @@ Model cuối train trên toàn bộ train bằng `SPLIT=../data/split_all.json`.
 ```bash
 # wheels/: mọi gói Python trừ torch, ghim theo venv HPC đã chấm điểm (tạo trên HPC: bash src/hpc/docker_wheels.sh)
 docker build --build-context models=<dir có asr/ và llm/> --build-context wheels=<dir wheels> -t lifemate:<tag> .
-docker run --rm --gpus all --network none -v <data>:/data -v <result>:/app/result lifemate:<tag>
+docker run --rm --gpus all --network none -v <data>:/data:ro -v <result>:/result lifemate:<tag>
 ```
 
-- Image hiện có: `lifemate:soup5-6381` (soup5, public 63.81 + ASR 7244), build 03/11 trên máy local (dữ liệu Docker ở `E:\DockerData`); trọng số ở `E:\AI-Cache\lifemate-models\soup5`, wheel ở `E:\AI-Cache\lifemate-wheels`. model_audit: 5,815,443,456 tham số, sha256 trọng số khớp HPC.
+- Image hiện có: `lifemate:zac-67-58` (bản public 67.58 + ASR 7244, build 15/11 theo hướng dẫn Docker của BTC: `/code/predict.sh`, notebook, torch cu128). model_audit: 5,815,443,456 tham số, sha256 `model.safetensors` khớp HPC. Dữ liệu Docker ở `E:\DockerData`; bản lưu trọng số/adapter ở `build/keep` và `build/docker/models`.
 - Smoke 03/11 (`--network none`, CPU, 2 mẫu public): nạp model từ `/models`, SDK, journal và `submission.jsonl` đều chạy; ASR trùng từng chữ với HPC. Chưa đo thời gian trên GPU ≥ 16 GB (máy local chỉ có RTX 3050 4 GB).
 - Mạng UIT làm hỏng TLS tới PyPI nên build không cài gì từ PyPI: torch lấy từ index PyTorch, còn lại từ `wheels/` (`--no-index`, kiểm SHA256SUMS).
 
-- Entry point là `python -m lifemate.container`; cấu hình ở `configs/container/`.
-- Layout mount (`/data/<split>/`, `/app/result/submission.jsonl`) là **giả định** cho tới khi BTC công bố hướng dẫn. Có thể override bằng biến `LIFEMATE_*`; xem [container contract](docs/container-contract.md).
+- Entry point là `CMD bash /code/predict.sh` → `python -m lifemate.container`; cấu hình ở `configs/container/`.
+- Layout mount (`/data/<split>/`, `/result/submission.jsonl` kèm `time`) theo hướng dẫn Docker của BTC (15/11). Override bằng biến `LIFEMATE_*`; xem [container contract](docs/container-contract.md).
 
 ## 6. Cấu trúc dự án
 

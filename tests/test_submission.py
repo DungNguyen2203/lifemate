@@ -24,6 +24,14 @@ class SubmissionTests(unittest.TestCase):
         self.assertEqual(len(self.path.read_text(encoding="utf-8").splitlines()), 2)
         self.assertEqual(validate_submission(self.path, ["invented_2", "invented_1"]), rows)
 
+    def test_organizer_time_field_in_ms_is_accepted_but_nothing_else(self):
+        from lifemate.submission import validate_submission, write_submission
+        write_submission(self.path, [dict(row(), time=8457)])
+        self.assertEqual(validate_submission(self.path, ["invented_1"])[0]["time"], 8457)
+        for bad in ("8", -1, 1.5, True):
+            with self.subTest(time=bad), self.assertRaises(ValueError):
+                write_submission(self.root / f"bad_{bad}.jsonl", [dict(row(), time=bad)])
+
     def test_existing_file_not_overwritten(self):
         from lifemate.submission import write_submission
         self.path.parent.mkdir()

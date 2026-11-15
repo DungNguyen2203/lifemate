@@ -12,7 +12,7 @@
 # flash-linear-attention 0.6.0, #33; HPC runs load the same wheels via LIFEMATE_FLA=1). EXTRA_PIP is no longer used
 # but stays declared: it is part of the cached torch layer's key.
 FROM python:3.12-slim
-ARG TORCH_INDEX=https://download.pytorch.org/whl/cu126
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 ARG EXTRA_PIP="einops==0.8.2 fla-core==0.6.0 flash-linear-attention==0.6.0"
 # Offline at run time; every cache a library may write to points at a writable path, so the image also
 # works when started read-only with a tmpfs /tmp or as a non-root user.
@@ -24,12 +24,22 @@ RUN pip install torch==2.11.0 --index-url "$TORCH_INDEX"
 RUN --mount=type=bind,from=wheels,target=/wheels \
     cd /wheels && sha256sum -c SHA256SUMS >/dev/null \
  && pip install --no-index --find-links /wheels -r /wheels/requirements.txt
+# The organizer times inference by running /code/predict_notebook.ipynb in JupyterLab (Docker guide, 15/11).
+RUN pip install jupyterlab==4.6.6
 COPY --from=models asr /models/asr
 COPY --from=models llm /models/llm
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ src/
 COPY configs/container/ configs/container/
-RUN mkdir -p /app/result && chmod 1777 /tmp /app/result \
+COPY training/ /code/training_code/training/
+COPY hpc/ /code/training_code/hpc/
+# Organizer contract (Docker guide, 15/11): /code/predict.sh (input /data, output /result/submission.jsonl),
+# /code/start_jupyter.sh, /code/predict_notebook.ipynb, /code/training_code/README.md; started through CMD.
+RUN mkdir -p /code /result && chmod 1777 /tmp /result \
+ && for f in predict.sh start_jupyter.sh; do sed 's/\r$//' /app/configs/container/$f > /code/$f && chmod 0755 /code/$f; done \
+ && cp /app/configs/container/predict_notebook.ipynb /code/ \
+ && cp /app/configs/container/training_code/README.md /code/training_code/README.md \
  && python -m lifemate.model_audit --component llm=/models/llm --component asr=/models/asr --out /app/model_audit.json
-ENTRYPOINT ["python", "-m", "lifemate.container"]
+WORKDIR /code
+CMD ["bash", "/code/predict.sh"]
