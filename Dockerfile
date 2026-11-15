@@ -34,6 +34,10 @@ COPY src/ src/
 COPY configs/container/ configs/container/
 COPY training/ /code/training_code/training/
 COPY hpc/ /code/training_code/hpc/
+COPY configs/*.json /code/training_code/configs/
+COPY configs/pinned/ /code/training_code/configs/pinned/
+COPY src/ /code/training_code/src/
+COPY pyproject.toml /code/training_code/
 # Organizer contract (Docker guide, 15/11): /code/predict.sh (input /data, output /result/submission.jsonl),
 # /code/start_jupyter.sh, /code/predict_notebook.ipynb, /code/training_code/README.md; started through CMD.
 RUN mkdir -p /code /result && chmod 1777 /tmp /result \
