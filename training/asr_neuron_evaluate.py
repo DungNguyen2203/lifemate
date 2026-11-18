@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 from collections import defaultdict
 from contextlib import nullcontext
 from datetime import datetime
-import json
 from pathlib import Path
 
 import numpy as np
@@ -14,10 +14,19 @@ import numpy as np
 from lifemate.asr import OfflineTranscriber, read_wav
 from lifemate.data import Dataset
 from lifemate.dev_split import make_dev_split, profile_group
-from lifemate.evaluate_asr import edit_distance, entity_error, load_train_records, normalize
+from lifemate.evaluate_asr import (
+    edit_distance,
+    entity_error,
+    load_train_records,
+    normalize,
+)
 from lifemate.evaluation import fuzzy_fields
-from training.asr_neuron_discovery import first_word_edit, item_hash, read_json, write_json
-from training.asr_neuron_refine import code, inputs, batch_deltas
+from training.asr_neuron_discovery import (
+    first_word_edit,
+    item_hash,
+    read_json,
+    write_json,
+)
 from training.asr_neuron_pilot import (
     BASE_REV,
     SPLIT_SHA,
@@ -27,6 +36,7 @@ from training.asr_neuron_pilot import (
     paired_changes,
     sha_file,
 )
+from training.asr_neuron_refine import batch_deltas, code, inputs
 from training.asr_neuron_selection import choose_on_v, exact_mcnemar
 
 
@@ -104,6 +114,91 @@ def compare(before, after):
     return {**rows, "baseline_wer": w0, "hook_wer": w1, "wer_pp": w1 - w0, "baseline_cer": c0, "hook_cer": c1}
 
 
+def transcript_changes(baseline, variant, records):
+    counts = {
+        "raw_changed": 0,
+        "normalized_changed": 0,
+        "both_wrong_fewer_edits": 0,
+        "both_wrong_same_edits_changed": 0,
+        "both_wrong_more_edits": 0,
+    }
+    for sample_id, record in records.items():
+        original = baseline[sample_id]["hyp"]
+        edited = variant[sample_id]["hyp"]
+        if original == edited:
+            continue
+        counts["raw_changed"] += 1
+        original_words, edited_words = normalize(original), normalize(edited)
+        if original_words == edited_words:
+            continue
+        counts["normalized_changed"] += 1
+        ref = normalize(record["audio_text"])
+        if ref == original_words or ref == edited_words:
+            continue
+        d = edit_distance(ref, edited_words) - edit_distance(ref, original_words)
+        if d < 0:
+            counts["both_wrong_fewer_edits"] += 1
+        elif d > 0:
+            counts["both_wrong_more_edits"] += 1
+        else:
+            counts["both_wrong_same_edits_changed"] += 1
+    return counts
+
+
+def persona_sensitivity(before, after):
+    groups = defaultdict(set)
+    for sample_id, row in before.items():
+        groups[row["persona"]].add(sample_id)
+    by_persona, leave_one_out = {}, {}
+    for persona, members in groups.items():
+        for subset, dest in ((members, by_persona), (before.keys() - members, leave_one_out)):
+            if subset:
+                dest[persona] = {
+                    "n": len(subset),
+                    **compare({i: before[i] for i in subset}, {i: after[i] for i in subset}),
+                }
+    macro = np.mean([(r["entity"]["fixed"] - r["entity"]["broken"]) / r["n"] for r in by_persona.values()])
+    return {
+        "by_persona": by_persona,
+        "leave_one_out": leave_one_out,
+        "macro_entity_benefit_pp": float(100 * macro),
+    }
+
+
+def evaluation_fingerprint(checkpoint):
+    from importlib.metadata import version
+
+    from lifemate import asr, evaluate_asr, vi_itn
+    from training import asr_neuron_pilot, asr_neuron_selection
+
+    files = [
+        Path(__file__),
+        *(
+            Path(module.__file__)
+            for module in (asr, evaluate_asr, vi_itn, asr_neuron_pilot, asr_neuron_selection)
+        ),
+    ]
+    config_names = (
+        "config.json",
+        "generation_config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "added_tokens.json",
+        "special_tokens_map.json",
+        "normalizer.json",
+        "vocab.json",
+        "merges.txt",
+    )
+    return {
+        "code": {p.name: sha_file(p) for p in files},
+        "processor_and_config": {
+            name: sha_file(checkpoint / name) for name in config_names if (checkpoint / name).is_file()
+        },
+        "backend": {name: version(name) for name in ("torch", "transformers", "tokenizers")},
+    }
+
+
 def validation_margins(asr, dataset, records, baseline, cfgs):
     tok = asr._processor.tokenizer
     tok.set_prefix_tokens(language="vi", task="transcribe", predict_timestamps=False)
@@ -169,6 +264,8 @@ def evaluate(args):
             raise ValueError("model/split/selection gate failed")
         if sha_file(args.lock.parent / "result.json") != lock["V_result_sha256"]:
             raise ValueError("V scores changed since locking")
+        if lock["evaluator"] != evaluation_fingerprint(args.checkpoint):
+            raise ValueError("H decoder, metric or backend changed since locking")
         cfgs = [lock["winner"], lock["control"]]
     args.out.mkdir(parents=True, exist_ok=False)
     asr = OfflineTranscriber(str(args.checkpoint), BASE_REV, num_beams=5, device="cuda")
@@ -191,7 +288,10 @@ def evaluate(args):
     fuzzy = fuzzy_fields(dataset.load_catalog())
     before = metrics(baseline, records, fuzzy)
     after = [metrics(v, records, fuzzy) for v in variants]
-    comparisons = [compare(before, v) for v in after]
+    comparisons = [
+        {**compare(before, scored), "transcript_changes": transcript_changes(baseline, decoded, records)}
+        for decoded, scored in zip(variants, after, strict=True)
+    ]
     if arm == "V":
         delta = validation_margins(asr, dataset, records, baseline, cfgs)
         rows = [
@@ -219,6 +319,7 @@ def evaluate(args):
                     "weight_sha256": weights,
                     "split_sha256": SPLIT_SHA,
                     "V_result_sha256": sha_file(args.out / "result.json"),
+                    "evaluator": evaluation_fingerprint(args.checkpoint),
                     "decision_protocol": "#401 at 10198e2; one opening of H",
                 },
             )
@@ -226,13 +327,6 @@ def evaluate(args):
         F, B = comparisons[0]["entity"]["fixed"], comparisons[0]["entity"]["broken"]
         cf, cb = comparisons[1]["entity"]["fixed"], comparisons[1]["entity"]["broken"]
         p = exact_mcnemar(F, B)
-        groups = defaultdict(list)
-        for i in sorted(ids):
-            groups[before[i]["persona"]].append(i)
-        bygroup = {
-            g: compare({i: before[i] for i in keys}, {i: after[0][i] for i in keys})
-            for g, keys in groups.items()
-        }
         output = {
             "phase": "H",
             "n": len(ids),
@@ -242,8 +336,9 @@ def evaluate(args):
             "hook": comparisons[0],
             "random_control": comparisons[1],
             "hook_vs_control": compare(after[1], after[0]),
+            "hook_vs_control_ci95": bootstrap(after[1], after[0]),
             "bootstrap_ci95": bootstrap(before, after[0]),
-            "by_persona": bygroup,
+            **persona_sensitivity(before, after[0]),
             "mcnemar_two_sided": p,
             "entity_gate": bool(F - B >= 6 and p < 0.05 and F - B > cf - cb),
         }
