@@ -4,6 +4,8 @@
 # Submit: ASR_RUN=runs/asr_ft_6462 LLM_RUN=runs/planner_6619 \
 #         sbatch --chdir=/datastore/$USER/lifemate --export=ALL -J <user>_<issue>_public src/hpc/public_run.sbatch
 # Optional: BEAMS, HISTORY_BEAMS, DIGITS, ASR_PROMPT, PROMPT, BUDGET as in e2e_dev.sbatch.
+# DATA_SPLIT=private_test (#405, AUTHORIZATION §17) runs the private kit in data/private_test/ -> runs/private_<job>/;
+# pass -o/-e .../logs/private_%j.* so its logs are not named public_*.
 #SBATCH --job-name=lifemate_public
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -19,9 +21,11 @@
 set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" && -f "${ASR_RUN:-}/asr-config.json" && -d "${LLM_RUN:-}/merged" ]] \
   || { echo 'BLOCKED: run inside Slurm with ASR_RUN, LLM_RUN (has merged/)' >&2; exit 2; }
+split=${DATA_SPLIT:-public_test}
+[[ $split == public_test || $split == private_test ]] || { echo "BLOCKED: DATA_SPLIT=$split" >&2; exit 2; }
 source src/hpc/env.sh
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}
-out=$PWD/runs/public_${RUN_ID:-$SLURM_JOB_ID}  # RUN_ID: see planner_train.sbatch
+out=$PWD/runs/${split%_test}_${RUN_ID:-$SLURM_JOB_ID}  # RUN_ID: see planner_train.sbatch
 mkdir -p "$out"
 python - "$(realpath "$ASR_RUN")" "$(realpath "$LLM_RUN")" "$out" "${BEAMS:-5}" "${HISTORY_BEAMS:-1}" \
   "${DIGITS:-0}" "${ASR_PROMPT:-0}" "${PROMPT:-v1}" "${NBEST:-1}" <<'PY'
@@ -45,9 +49,9 @@ json.dump(l, open(out + "/llm.json", "w"), indent=1)
 PY
 cd src
 set +e
-python -m lifemate infer --data-root ../data --split public_test --asr-config "$out/asr.json" \
+python -m lifemate infer --data-root ../data --split "$split" --asr-config "$out/asr.json" \
   --llm-config "$out/llm.json" --out "$out/run" --budget-seconds "${BUDGET:-30}" --partial-rows
 echo "infer exit=$?"
 set -e
 cp "$out/run/predictions.jsonl" "$out/submission.jsonl"
-python -m lifemate validate --data-root ../data --split public_test --submission "$out/submission.jsonl"
+python -m lifemate validate --data-root ../data --split "$split" --submission "$out/submission.jsonl"
