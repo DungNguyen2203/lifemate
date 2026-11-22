@@ -2,11 +2,12 @@
 
 Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** (Zalo AI Challenge 2026). Pipeline đi từ giọng nói đến hành động: ASR tiếng Việt chép lời yêu cầu và lịch sử hội thoại, LLM chọn tool theo từng bước, mọi lệnh gọi đều thực thi qua SDK chính thức của đề.
 
-> **Trạng thái 03/11/2026 (chiều):**
-> - **Bản nộp chính (11/11): opd14 + S7b ×3 của Duy (#368), public 66.91** (SLM; soup 12572 → public 12573, `runs/wise_12572/merged`). Trước đó: OPD 7 seed 66.33 (`outputs/public/submission_v5_t4_opd7.jsonl`). Luật: bản public cao nhất là bản chính; Docker chỉ build lại ngày cuối. Docker hiện có là soup5 63.81 (`lifemate:soup5-6381`, mục 5).
+> **Trạng thái 22/11/2026:** đã nộp xong, không còn thí nghiệm hay job HPC nào đang chạy.
+> - **Bản nộp cuối: opd14 + S7b ×5 (19 LoRA, alpha 1) + ASR 7244, public 67.58** (SLM; `runs/wise_25410/merged`). **Điểm private do BTC chấm: 54.01** (−13.57 so public). Chạy lại public bằng cùng cấu hình khớp 634/634 dòng và lỗi chạy 4/625 (private) so 4/634 (public), nên chênh lệch đến từ dữ liệu private (29 app không có trong train/public), không đến từ cấu hình ([#405](https://github.com/DungNguyen2203/lifemate/issues/405)).
+> - **Docker nộp 16/11:** nền `nvidia/cuda:13.2.0-devel-ubuntu22.04` theo hướng dẫn BTC, model 5,815,443,456 tham số; file export MD5 `0498d3033b368ef5bb6dc9c55f1dfa96`, đã tải lên Drive (mục 5).
+> - **Server HPC đã dọn sạch 22/11** ([#408](https://github.com/DungNguyen2203/lifemate/issues/408)): trọng số, adapter, log và script lưu ở `build/keep` (ngoài Git, mục 4). Muốn chạy lại phải dựng lại venv và dữ liệu.
 > - Leaderboard **chỉ xếp hạng bài gắn loại SLM** khi nộp trên portal; bài gắn "APIs/Others" không được xếp hạng (bản đồ quyết định, mục 8d).
-> - Mọi số dev bên dưới là **proxy** tự chấm trên train, không phải scorer BTC. Chọn model bằng điểm public (cổng 453 đã không dự đoán được public cho các thay đổi train gần đây).
-> - Thời gian mỗi mẫu đo trên MIG H200 (p95 ~21s, max 26.6s với soup5), **chưa** đo trên A30.
+> - Mọi số dev bên dưới là **proxy** tự chấm trên train, không phải scorer BTC. Điểm public/private lấy từ portal BTC.
 > - Trạng thái chi tiết: [docs/STATE.md](docs/STATE.md). Bản đồ quyết định: [docs/decision-map.md](docs/decision-map.md). Bài học từ các cuộc thi: [docs/competition-lessons.md](docs/competition-lessons.md). Việc đang làm: [GitHub Issues](https://github.com/DungNguyen2203/lifemate/issues).
 
 ## Mục lục
@@ -27,7 +28,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 | Thành phần | Model | Ghi chú |
 |---|---|---|
 | ASR | `vinai/PhoWhisper-large` (BSD-3), fine-tune toàn bộ 6 epoch + SpecAugment + speed perturb (job 7244) | fp16 GPU, beam 5; WER dev291 8.80%, lỗi thực thể 12.71% |
-| Planner | `Qwen/Qwen3.5-4B` (Apache-2.0) + **soup 5 LoRA** (8005, 8320, 8575, 8716, 8717; think0 + augfix), merge bf16 | prompt v3, nghĩ ngắn ở bước 0 (≤ 64 token), greedy, context ≤ 16,384, value snaps (ngày, phút, văn bản, email) |
+| Planner | `Qwen/Qwen3.5-4B` (Apache-2.0) + **trung bình trọng số 19 LoRA** (14 OPD: 7 seed × 2 vòng; 5 S7b), alpha 1, merge bf16 (`wise_25410`) | prompt v3, nghĩ ngắn ở bước 0 (≤ 64 token), greedy, context ≤ 16,384, value snaps (ngày, phút, văn bản, email) |
 | Tổng | 1,609,692,160 + 4,205,751,296 = **5,815,443,456** tham số (model_audit trong image) | dưới 6B; LLM dưới 5B |
 
 **Điểm public (portal BTC, 634 mẫu)**, theo thời gian. Loại = loại bài khi nộp (chỉ SLM được xếp hạng):
@@ -82,7 +83,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 ## Tiến độ thí nghiệm
 
-> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **05/11/2026 13:00**. Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
+> Cập nhật mỗi khi có kết quả mới (theo yêu cầu operator). Lần cập nhật: **22/11/2026** (bảng bên dưới là lịch sử thí nghiệm tới 05/11; bản cuối và điểm private ở bảng điểm public phía trên). Chi tiết và job ID: xem issue ở cột cuối. Số dev là proxy; điểm public lấy từ portal BTC.
 
 **Đã có kết quả**
 
@@ -200,13 +201,7 @@ Agent offline cho **LifeMate — Agentic AI That Turns Your Voice Into Action** 
 
 Operator 29/10: **hủy P2** (synth theo `DOMAINS` cũ, vùng xám, [#65](https://github.com/DungNguyen2203/lifemate/issues/65)), **dừng Q1**. Tiếp theo: fold lớn E1 ([#64](https://github.com/DungNguyen2203/lifemate/issues/64)), track A ([#66](https://github.com/DungNguyen2203/lifemate/issues/66)), track D ([#65](https://github.com/DungNguyen2203/lifemate/issues/65)). Handoff: [SESSION_HANDOFF_2026-10-29](docs/handoff/SESSION_HANDOFF_2026-10-29.md).
 
-**Đang chạy / chờ GPU** (cả nhóm tối đa 3 job HPC cùng lúc; cập nhật 12/11 00:00; giờ là ước tính)
-
-| Hướng | Việc | Job | Có file nộp khoảng | Issue |
-|---|---|---|---|---|
-| T1 → **C1** | opd14 + 7 seed OPD thầy bf16 (9358/9359 + 11999–12003, đủ 7/7) = 21 LoRA | soup 12004 → public 12005 | ~01:15 12/11 | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| T2 → **C2/C3** | cắt ở 6 seed (12010–12015; s7 12016 huỷ). C2 = opd14 + T2 ×6, C3 = opd14 + T1 ×7 + T2 ×6 (`outputs/hpc/scripts/opdft_c23.sh`) | C2 12785/12786, C3 12787/12788 (nối sau C1) | 03:00–14:00 12/11 tuỳ slot | [#249](https://github.com/DungNguyen2203/lifemate/issues/249) |
-| S7b đủ 1545 (Duy) | train 2 seed → soup opd14 + S7F → public | 12636, 12637 | ~19:30 12/11 | [#368](https://github.com/DungNguyen2203/lifemate/issues/368) |
+**Đang chạy / chờ GPU** (cập nhật 22/11): không còn job nào. Các hướng C1/C2/C3 (opd14 + thêm seed OPD) đã đo xong và không vượt 67.58 (bảng điểm public); Datastore đã xóa ([#408](https://github.com/DungNguyen2203/lifemate/issues/408)).
 
 ## 1. Cài đặt và chạy thử
 
@@ -280,6 +275,8 @@ $env:HF_HOME = '<HF_HOME>'; $env:HF_HUB_OFFLINE = '1'
 
 Mọi bước huấn luyện chạy trên UIT HPC qua Slurm. Trước khi làm, phải đọc `.agents/skills/run-uit-hpc/SKILL.md`, policy, và [hướng dẫn HPC](docs/hpc-execution.md). Chạy checker cho từng plan trước khi submit. Data, code, venv và cache nằm trên Datastore.
 
+> **22/11:** toàn bộ `lifemate*` trên Datastore đã bị xóa ([#408](https://github.com/DungNguyen2203/lifemate/issues/408)). Bản lưu ở `build/keep` (ngoài Git, ~14 GB): `runs/wise_25410/merged` (model nộp, sha256 `e51c0edf…b5d2bc`), `runs/asr_ft_7244/checkpoint`, 22 adapter `planner_*/adapter`, `runs/` nhỏ (file nộp public/private, config, train_log), `server_20261122/x` (logs, script `.sh`, split JSON). Dữ liệu BTC (train, public, private) không lưu ở đó; lấy lại từ thư mục `dataset/`.
+
 | Script | Việc |
 |---|---|
 | `training/train_asr.py`, `hpc/asr_train.sbatch` | Fine-tune PhoWhisper trên clip train (loại mọi clip của dev), rồi chấm WER dev |
@@ -303,7 +300,7 @@ docker build --build-context models=<dir có asr/ và llm/> --build-context whee
 docker run --rm --gpus all --network none -v <data>:/data:ro -v <result>:/result lifemate:<tag>
 ```
 
-- Image hiện có: `lifemate:zac-67-58` (bản public 67.58 + ASR 7244, build 15/11 theo hướng dẫn Docker của BTC: `/code/predict.sh`, notebook, torch cu128). model_audit: 5,815,443,456 tham số, sha256 `model.safetensors` khớp HPC. Dữ liệu Docker ở `E:\DockerData`; bản lưu trọng số/adapter ở `build/keep` và `build/docker/models`.
+- Image nộp (16/11): bản public 67.58 + ASR 7244, nền `nvidia/cuda:13.2.0-devel-ubuntu22.04` (BTC yêu cầu CUDA 13.2), Python 3.12 từ deadsnakes trong venv, có gcc cho Triton JIT, torch 2.11.0 cu128, `/code/predict.sh`, notebook, `requirements.txt` do `pip freeze`. model_audit: 5,815,443,456 tham số, sha256 `model.safetensors` khớp bản lưu `build/keep/runs/wise_25410/merged`. File export MD5 `0498d3033b368ef5bb6dc9c55f1dfa96`. Cache Docker đã dọn (16/11) để giải phóng ổ E; muốn build lại, đặt trọng số từ `build/keep` vào build context `models`.
 - Smoke 03/11 (`--network none`, CPU, 2 mẫu public): nạp model từ `/models`, SDK, journal và `submission.jsonl` đều chạy; ASR trùng từng chữ với HPC. Chưa đo thời gian trên GPU ≥ 16 GB (máy local chỉ có RTX 3050 4 GB).
 - Mạng UIT làm hỏng TLS tới PyPI nên build không cài gì từ PyPI: torch lấy từ index PyTorch, còn lại từ `wheels/` (`--no-index`, kiểm SHA256SUMS).
 
