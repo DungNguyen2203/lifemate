@@ -19,9 +19,9 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" && -n "${ADAPTERS:-}" && -n "${ALPHA:-}" ]] || { echo 'BLOCKED: run inside Slurm with ADAPTERS, ALPHA' >&2; exit 2; }
 source src/hpc/env.sh
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src
-out=$PWD/runs/wise_$SLURM_JOB_ID
+out=$PWD/runs/wise_${RUN_ID:-$SLURM_JOB_ID}  # RUN_ID: see planner_train.sbatch
 adapters=()
 for a in $ADAPTERS; do adapters+=("$PWD/$a"); done
 cd src
 python training/wise_ft.py --config "${LLM_BASE_CONFIG:-configs/llm-model.example.json}" --adapters "${adapters[@]}" \
-  --alpha "$ALPHA" --out "$out/merged" ${CHECK:+--check-against "$PWD/../$CHECK"}
+  --alpha "$ALPHA" ${TIES:+--ties "$TIES"} --out "$out/merged" ${CHECK:+--check-against "$PWD/../$CHECK"}

@@ -139,6 +139,14 @@ class TurnQueueTests(unittest.TestCase):
         self.assertEqual(len(llm.seen), 2)
         self.assertEqual(planner.generations, 2)
 
+    def test_queue_off_generates_again_after_each_result(self):  # #359
+        llm = ScriptedLLM(self.TWO, call("lamp.set", {"id": "k2"}), "Xong.")
+        planner = OfflinePlanner(llm, queue_turns=False)
+        first = planner.next_call(request(), TOOLS, [])
+        obs = [Observation(first, {"ok": True, "lamps": [{"id": "k2"}]}, True)]
+        self.assertEqual(planner.next_call(request(), TOOLS, obs), ToolCall("lamp.set", {"id": "k2"}))
+        self.assertEqual(len(llm.seen), 2)  # the queued lamp.set k1 was not replayed
+
     def test_queue_dropped_after_rejected_or_not_done_result(self):
         for result, executed in (({"ok": False, "error": "x"}, False), ({"ok": True, "done": False}, True)):
             llm = ScriptedLLM(self.TWO, "Không làm được.")
@@ -184,6 +192,16 @@ class TurnQueueTests(unittest.TestCase):
         self.assertEqual([m["role"] for m in last[-4:]], ["assistant", "user", "assistant", "user"])
         self.assertIn("invalid JSON", last[-3]["content"])
         self.assertIn("tv.power", last[-1]["content"])
+
+    def test_unavailable_tool_retry_lists_the_offered_names(self):  # #200: think0 public_0141/0511, fold train_1141
+        llm = ScriptedLLM(call("tv.power", {}), call("lamp.list", {}))
+        planner = OfflinePlanner(llm, max_retries=1)
+        self.assertEqual(planner.next_call(request(), TOOLS, []), ToolCall("lamp.list", {}))
+        note = llm.seen[-1][0][-1]["content"]
+        self.assertIn("lamp.list, lamp.set", note)
+        llm = ScriptedLLM("<tool_call>{oops</tool_call>", call("lamp.list", {}))
+        OfflinePlanner(llm, max_retries=1).next_call(request(), TOOLS, [])
+        self.assertNotIn("lamp.set", llm.seen[-1][0][-1]["content"])  # other errors: note unchanged
 
     def test_retries_exhausted_still_raise(self):
         llm = ScriptedLLM(call("tv.power", {}), call("tv.power", {}))

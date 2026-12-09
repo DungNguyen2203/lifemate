@@ -2,7 +2,8 @@
 
 31/10: fold-large jobs 7896/7897 were resubmitted without SPLIT and trained on the persona split, which
 contains the fold's dev records; their e2e would have scored a leaked model. The split a planner trained on
-is the `split_file` of its train_log.jsonl (WiSE-FT runs: of each adapter's run), relative to src/.
+is the `split_file` of its train_log.jsonl (WiSE-FT runs: of each adapter's run; DPO runs: of the SFT run in
+dpo.json's `sft_base`), relative to src/.
 
     python training/check_eval_ids.py --llm-run runs/planner_7907 --ids data/app_holdout10/split.json [--key dev]
 """
@@ -14,6 +15,10 @@ from pathlib import Path
 
 
 def train_logs(llm_run: Path) -> list[Path]:
+    dpo = llm_run / "dpo.json"
+    if dpo.is_file():  # train_dpo.py: the pairs come from the SFT run's train halves, so its split decides
+        base = Path(json.loads(dpo.read_text(encoding="utf-8"))["sft_base"])
+        return train_logs(base.parent if base.name == "merged" else base)
     for manifest in (llm_run / "merged" / "wise_ft.json", llm_run / "wise_ft.json"):  # wise_ft.sbatch: merged/
         if manifest.is_file():
             return [Path(a).parent / "train_log.jsonl"

@@ -26,13 +26,15 @@ source src/hpc/env.sh
 python -c "import peft" 2>/dev/null || pip install --no-index --no-deps wheels/peft-0.21.2-py3-none-any.whl
 L=/datastore/$USER/lifemate
 if [[ ! -d $L/pylib/trl/trl ]]; then  # datasets' and aiohttp's runtime deps that the venv lacks; the rest is in the venv
-  pip install -q --no-deps --target "$L/pylib/trl" trl datasets pyarrow pandas python-dateutil pytz tzdata six \
-    dill xxhash multiprocess aiohttp aiohappyeyeballs aiosignal attrs frozenlist multidict yarl propcache
+  # trl pinned (31/10 audit: rpo_alpha left DPOConfig in 1.x; train_dpo maps RPO to loss_type/loss_weights)
+  pip install -q --no-deps --target "$L/pylib/trl" "trl==1.17.1" datasets pyarrow pandas python-dateutil pytz tzdata \
+    six dill xxhash multiprocess aiohttp aiohappyeyeballs aiosignal attrs frozenlist multidict yarl propcache \
+    requests urllib3 certifi charset-normalizer idna
   pip freeze --path "$L/pylib/trl" > "logs/dpo_${SLURM_JOB_ID}.freeze"
 fi
 export PYTHONPATH=$L/pylib/trl${PYTHONPATH:+:$PYTHONPATH}
 export HF_HUB_OFFLINE=1 PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH} PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-python -c "import trl, datasets, transformers; print({'trl': trl.__version__, 'datasets': datasets.__version__, 'transformers': transformers.__version__})"
+python -c "import trl, datasets, transformers; from trl import DPOConfig, DPOTrainer; print({'trl': trl.__version__, 'datasets': datasets.__version__, 'transformers': transformers.__version__})"
 out=$PWD/runs/dpo_$SLURM_JOB_ID
 base=$(realpath "$BASE")
 mkdir -p "$out"

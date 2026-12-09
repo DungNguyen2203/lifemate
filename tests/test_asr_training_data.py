@@ -32,6 +32,12 @@ class AsrTrainingDataTests(unittest.TestCase):
         self.assertNotIn("audio/b/earlier.wav", [p for p, _ in pairs])
         self.assertTrue(all(not p.startswith("audio/b/") for p, _ in pairs))
 
+    def test_repeat_city_repeats_those_speakers_clips(self):  # #359
+        rows = records()
+        rows[0].setdefault("context", {}).setdefault("user_profile", {})["city"] = "Huế"
+        pairs = asr_pairs(rows, train_ids={"a"}, dev_ids={"b"}, repeat_city={"Huế": 2})
+        self.assertEqual(pairs, [("audio/a/latest.wav", "a final")] * 2 + [("audio/a/earlier.wav", "a earlier")] * 2)
+
     def test_overlapping_splits_rejected(self):
         with self.assertRaises(ValueError):
             asr_pairs(records(), train_ids={"a", "b"}, dev_ids={"b"})

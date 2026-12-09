@@ -29,6 +29,12 @@ Nhóm 4 người, mỗi người làm qua AI. Ba nơi ghi thông tin, mỗi nơi
 1. Comment kết quả vào issue theo mục "Kết quả" của template (số đo, đường dẫn đầu ra, lệnh chạy lại, ảnh hưởng tới người khác). Ngắn, không dán log dài.
 2. Nếu PR làm đổi sự thật trong `docs/STATE.md` thì sửa `docs/STATE.md` trong cùng PR, và comment vào các issue đang mở có mục "Dựa trên" bị ảnh hưởng.
 3. Commit/push branch của issue. Chưa xong thì ghi rõ "đang dở ở đâu" trong issue.
+4. **Xong thì đóng issue**, để danh sách issue mở chỉ còn việc đang làm:
+   - PR làm xong issue ghi `Closes #<số>` trong mô tả, để issue tự đóng khi merge.
+   - Việc không qua PR (chỉ chạy job, đo, phân tích) xong thì `gh issue close <số>` sau khi comment kết quả.
+   - Bỏ hoặc hủy việc (thua A/B, cấu hình lỗi thời, đã chuyển sang issue khác) thì comment một dòng lý do, dẫn issue thay thế nếu có, rồi đóng.
+   - Issue `decision`: đóng khi người dùng đã duyệt và quyết định đã ghi vào `docs/STATE.md` (hoặc đã bị từ chối). Việc thực hiện theo dõi ở issue task riêng.
+   - Còn dở thì để mở và làm theo mục 3. Đóng nhầm thì mở lại (`gh issue reopen`).
 
 **Đổi thứ đã chốt** (mục 4 của `docs/STATE.md`: dev split, prompt, `contracts.py`, evaluator, cấu hình chấm) phải mở issue template `decision` và được người dùng đồng ý trước.
 

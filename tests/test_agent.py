@@ -247,6 +247,26 @@ class RailTests(unittest.TestCase):
         self.assertIn("rail_override", events)
         self.assertNotIn("repeated_rejection_stop", events)
 
+    def test_override_never_resends_a_write_answered_done_false(self):
+        # 31/10 audit: veto -> override -> SDK says done=false -> the same call was "overridden" again and re-sent
+        result, _, events = self.rails([ToolCall("lamp.set", {"id": "ghost"})] * 4 + [None])
+        self.assertEqual(result["tool_calls"], [{"name": "lamp.set", "arguments": {"id": "ghost"}}])
+        self.assertIn("rail_override", events)
+        self.assertIn("repeated_rejection_stop", events)
+
+    def test_value_snaps_reach_the_sdk_only_when_enabled(self):  # R1 (31/10 audit)
+        from lifemate.agent import run_sample
+        catalog = catalog_fixture()
+        catalog["apps"][0]["tools"][1]["parameters"]["properties"]["label"] = {"type": "string"}
+        self.transcriber.transcribe = lambda audio: {"earlier.wav": "x", "latest.wav": "bật đèn CineViệt"}[audio.name]
+        call = ToolCall("lamp.set", {"id": "old", "label": "Cine Việt"})
+        for snaps, label in ((frozenset({"free_text"}), "CineViệt"), (frozenset(), "Cine Việt")):
+            self.env, events = MemoryEnvironment(), []
+            run_sample(self.sample, catalog, self.transcriber, SequencePlanner([call, None]), self.factory,
+                       value_snaps=snaps, events=events)
+            self.assertEqual(self.env.calls[0]["arguments"]["label"], label)
+            self.assertEqual("text_snapped" in events, bool(snaps))
+
     def test_rails_off_by_default(self):
         result = self.run_agent(SequencePlanner([ToolCall("lamp.set", {"id": "ghost"}), None]))
         self.assertEqual(len(result["tool_calls"]), 1)

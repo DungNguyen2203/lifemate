@@ -1,6 +1,7 @@
 #!/bin/bash
 # Dev WER of an ASR run with decoding overrides (e.g. beam search). Final-turn clips of P02 dev only.
 # Base model instead of a run: CONFIG=configs/asr-qwen3-0.6b.json (pinned repo is downloaded first).
+# NBEST=3: hypotheses carry the beam alternatives (decision #24 format) for an oracle check (#263).
 # Submit: RUN=runs/asr_ft_6462 BEAMS=5 sbatch --chdir=/datastore/$USER/lifemate --export=ALL src/hpc/asr_eval.sbatch
 #SBATCH --job-name=lifemate_asr_eval
 #SBATCH --account=uit
@@ -27,9 +28,9 @@ else
 fi
 export HF_HUB_OFFLINE=1
 mkdir -p "$out"
-python - "$src_cfg" "$out/asr-config.json" "${BEAMS:-1}" <<'PY'
+python - "$src_cfg" "$out/asr-config.json" "${BEAMS:-1}" "${NBEST:-1}" <<'PY'
 import json, sys
-c = json.load(open(sys.argv[1])); c["num_beams"] = int(sys.argv[3])
+c = json.load(open(sys.argv[1])); c["num_beams"] = int(sys.argv[3]); c["nbest"] = int(sys.argv[4])  # NBEST: oracle headroom (#263)
 json.dump(c, open(sys.argv[2], "w"), indent=1)
 PY
 cd src

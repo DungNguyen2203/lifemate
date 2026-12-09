@@ -42,6 +42,14 @@ class InferOneTests(unittest.TestCase):
         self.assertEqual(result["trace"]["decisions"], [{"name": "lamp.set", "arguments": {"id": "k"}}, None])
         self.assertNotIn("TRAIN TRANSCRIPT", repr(result))
 
+    def test_trace_keeps_this_samples_rationales_for_rft(self):  # v5 T3: verified traces become SFT data
+        class Thinking(SequencePlanner):
+            def rationales(self, sample_id):
+                return {0: "đèn k", 2: "xong"} if sample_id == "invented_1" else {0: "khác"}
+        result = self.infer(Thinking([ToolCall("lamp.set", {"id": "k"}), None]))
+        self.assertEqual(result["trace"]["rationales"], {"0": "đèn k", "2": "xong"})
+        self.assertNotIn("rationales", self.infer(SequencePlanner([None]))["trace"])
+
     def test_rails_reach_the_agent(self):
         result = self.infer(SequencePlanner([ToolCall("lamp.set", {"id": "k"}), None]), rails=True)
         self.assertEqual(result["row"]["tool_calls"], [])  # "k" never appeared in a result

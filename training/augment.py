@@ -119,14 +119,36 @@ def _param_map(tool: dict, rng: random.Random | None = None) -> dict:
     return mapping
 
 
-def _rename_schema(tool: dict, new_name: str, params: dict, tool_map: dict) -> dict:
+def _renamed_ref(ref, app_map: dict):
+    """x-ref "app.collection" -> new app, same collection: the collection must still match the result keys
+    and the read tool's `returns`, so it is never renamed or masked (31/10 audit)."""
+    if not isinstance(ref, str) or "." not in ref:
+        return ref
+    app, collection = ref.split(".", 1)
+    return f"{app_map.get(app, app)}.{collection}"
+
+
+def _rename_schema(tool: dict, new_name: str, params: dict, tool_map: dict, app_map: dict | None = None) -> dict:
     tool = copy.deepcopy(tool)
     tool["name"] = new_name
     tool["app"] = _app(new_name)
     renames = {**tool_map, **{k: v for k, v in params.items() if "_" in k}}  # one-word params stay in prose
-    for old, new in sorted(renames.items(), key=lambda kv: -len(kv[0])):
-        tool["description"] = re.sub(rf"(?<![\w.]){re.escape(old)}(?![\w])", new, tool.get("description", ""))
+    ordered = sorted(renames.items(), key=lambda kv: -len(kv[0]))
+
+    def rewrite(text: str) -> str:
+        for old, new in ordered:
+            text = re.sub(rf"(?<![\w.]){re.escape(old)}(?![\w])", new, text)
+        return text
+
+    tool["description"] = rewrite(tool.get("description", ""))
     spec = tool.get("parameters") or {}
+    for prop in (spec.get("properties") or {}).values():  # "ID ..., lấy từ <app.tool>" and x-ref (31/10 audit)
+        for node in (prop, prop.get("items")):
+            if isinstance(node, dict):
+                if isinstance(node.get("description"), str):
+                    node["description"] = rewrite(node["description"])
+                if "x-ref" in node:
+                    node["x-ref"] = _renamed_ref(node["x-ref"], app_map or {})
     if spec.get("properties"):
         spec["properties"] = {params.get(k, k): v for k, v in spec["properties"].items()}
     if spec.get("required"):
@@ -157,8 +179,8 @@ def rename_record(item: dict, tools: list[dict], rng: random.Random, mask: bool 
     parameter names become random strings, so only descriptions and "ID from tool X" carry meaning."""
     app_map, tool_map = _name_maps(tools, rng, mask)
     param_maps = {t["name"]: _param_map(t, rng if mask else None) for t in tools if t["name"] != SYSTEM_TOOL}
-    new_tools = [t if t["name"] == SYSTEM_TOOL else _rename_schema(t, tool_map[t["name"]], param_maps[t["name"]], tool_map)
-                 for t in tools]
+    new_tools = [t if t["name"] == SYSTEM_TOOL else
+                 _rename_schema(t, tool_map[t["name"]], param_maps[t["name"]], tool_map, app_map) for t in tools]
     item = copy.deepcopy(item)
     item["context"]["installed_apps"] = {
         app_map.get(app, app): {**entry, "tools": [tool_map.get(n, n) for n in entry["tools"]]}
@@ -238,12 +260,16 @@ def _xref_param(call: dict, tools: list[dict], value) -> str | None:
 
 
 def _fresh_ids(old: str, item: dict, count: int) -> list[str]:
-    """IDs in the same format as `old` (prefix + zero-padded number) that the record never mentions."""
+    """IDs in the same format as `old` (prefix + zero-padded number; a bare name like `light_bedroom` gets a
+    number, as `light_bedroom2` in train) that the record never mentions."""
     match = re.fullmatch(r"(.*?)(\d+)", old)
-    if not match:
-        return []
-    text, (prefix, number) = json.dumps(item, ensure_ascii=False), match.groups()
-    fresh = [c for c in (f"{prefix}{int(number) + k:0{len(number)}d}" for k in range(1, 100)) if c not in text]
+    text = json.dumps(item, ensure_ascii=False)
+    if match:
+        prefix, number = match.groups()
+        candidates = (f"{prefix}{int(number) + k:0{len(number)}d}" for k in range(1, 100))
+    else:
+        candidates = (f"{old}{k}" for k in range(2, 100))
+    fresh = [c for c in candidates if c not in text]
     return fresh[:count] if len(fresh) >= count else []
 
 
@@ -287,20 +313,36 @@ def uninstall_counterfactual(item: dict, tools: list[dict]):
 
 
 def two_candidates_counterfactual(item: dict, tools: list[dict], rng: random.Random):
-    """A read finds one item whose ID the next write uses; with a twin found, ask for the ID and stop."""
+    """A read lists the item whose ID the next write uses; with a look-alike twin listed after it, the user's
+    words no longer pick one: ask for that ID and stop. #238: the fold model asks right on seen tools (91/125
+    gold asks) but writes on unseen ones (12 of 21), whose gold asks are mostly such IDs, so the twin goes into
+    any listing, not only a one-item one. Skipped when the action uses several items of the listing ("tắt hết
+    đèn": a twin is one more item to act on). The read stays the original's step (`no_target_steps`, its
+    rationale via `rationale_id`): only the ask is a new target."""
     calls, results = item["label"]["tool_calls"], item["label"]["tool_results"]
     if not _tool(tools, SYSTEM_TOOL):
         return None
     for i in range(len(calls) - 1):
-        found = _single_found(results[i]) if (_tool(tools, calls[i]["name"]) or {}).get("kind") == "read" else None
-        param = found and _xref_param(calls[i + 1], tools, found[1]["id"])
-        twin = param and _fresh_ids(found[1]["id"], item, 1)
-        if twin:
-            key, only = found
-            ask = {"name": SYSTEM_TOOL, "arguments": {"tool_name": calls[i + 1]["name"], "params": [param]}}
+        write = calls[i + 1]
+        if (_tool(tools, calls[i]["name"]) or {}).get("kind") != "read" or (_tool(tools, write["name"]) or {}).get("kind") != "write":
+            continue
+        for value in write["arguments"].values():
+            param = isinstance(value, str) and _xref_param(write, tools, value)
+            key = param and next((k for k, v in (results[i].items() if isinstance(results[i], dict) else [])
+                                  if isinstance(v, list) and any(isinstance(x, dict) and x.get("id") == value for x in v)), None)
+            if not key:
+                continue
+            listed = results[i][key]
+            used = {c["arguments"].get(param) for c in calls[i + 1:] if c["name"] == write["name"]}
+            twin = len(used & {x.get("id") for x in listed if isinstance(x, dict)}) == 1 and _fresh_ids(value, item, 1)
+            if not twin:
+                return None
+            at = next(k for k, x in enumerate(listed) if isinstance(x, dict) and x.get("id") == value)
+            shown = listed[:at + 1] + [_look_alike(listed[at], twin[0], rng)] + listed[at + 1:]
+            ask = {"name": SYSTEM_TOOL, "arguments": {"tool_name": write["name"], "params": [param]}}
             return (_counterfactual(item, "ask_cf", calls[:i + 1] + [ask],
-                                    results[:i] + [{**results[i], key: [only, _look_alike(only, twin[0], rng)]}, ASKED]),
-                    tools)
+                                    results[:i] + [{**results[i], key: shown}, ASKED],
+                                    no_target_steps=list(range(i + 1)), rationale_id=item["id"]), tools)
     return None
 
 

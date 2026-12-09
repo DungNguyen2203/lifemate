@@ -127,6 +127,51 @@ class PlannerTrainingTests(unittest.TestCase):
                                                              torch.tensor(t)) for _, p, t in data)
         self.assertAlmostEqual(packed.item(), unpacked.item(), places=4)
 
+    def test_kd_loss_is_cross_entropy_to_the_teacher_top_k(self):  # #219
+        try:
+            import torch
+            from transformers import Qwen3Config, Qwen3ForCausalLM
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        from training.train_planner import kd_targets
+        torch.manual_seed(0)
+        make = lambda: Qwen3ForCausalLM(Qwen3Config(vocab_size=50, hidden_size=32, intermediate_size=64,  # noqa: E731
+                                                     num_hidden_layers=2, num_attention_heads=4,
+                                                     num_key_value_heads=2, head_dim=8)).eval()
+        student, teacher = make(), make()
+        (seq, spans), = pack_examples([("a", [1, 2, 3], [4, 5]), ("a", [1, 2, 3, 4, 5, 6], [7])])
+        with torch.no_grad():
+            kd = kd_targets(teacher, seq, spans, k=50, device="cpu")  # full vocab: exact soft labels
+            positions = [2, 3, 6]
+            p = torch.softmax(teacher(input_ids=torch.tensor([seq])).logits[0, positions], -1)
+            logq = torch.log_softmax(student(input_ids=torch.tensor([seq])).logits[0, positions], -1)
+            per = -(p * logq).sum(-1)
+            expected = per[:2].mean() + per[2:].mean()
+            got = packed_loss(student, seq, spans, device="cpu", kd=kd, kd_weight=1.0)
+            self.assertAlmostEqual(got.item(), expected.item(), delta=0.02)  # teacher log-probs stored as fp16
+            self.assertAlmostEqual(packed_loss(student, seq, spans, device="cpu", kd=kd, kd_weight=0.0).item(),
+                                   packed_loss(student, seq, spans, device="cpu").item(), places=6)
+
+    def test_rationale_weight_scales_only_the_leading_rationale_tokens(self):  # #214 R3
+        try:
+            import torch
+            from transformers import Qwen3Config, Qwen3ForCausalLM
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        torch.manual_seed(0)
+        model = Qwen3ForCausalLM(Qwen3Config(vocab_size=50, hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                             num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
+        prompt, target = [1, 2, 3], [4, 5, 6, 7]  # first 2 target tokens are the rationale
+        (seq, spans), = pack_examples([("a", prompt, target, 2)])
+        self.assertEqual(spans, [(3, 4, 2)])
+        with torch.no_grad():
+            ce = torch.nn.functional.cross_entropy(model(input_ids=torch.tensor([prompt + target])).logits[0, 2:-1],
+                                                   torch.tensor(target), reduction="none")
+            for weight in (1.0, 0.2, 0.0):
+                expected = (ce * torch.tensor([weight, weight, 1, 1])).sum() / 4
+                got = packed_loss(model, seq, spans, device="cpu", rationale_weight=weight)
+                self.assertAlmostEqual(got.item(), expected.item(), places=5)
+
 
 class ThinkPackingTests(unittest.TestCase):  # #177: think only at steps <= N so the record packs again
     def test_think_max_step_thinks_only_early_and_keeps_the_rationale_in_history(self):
@@ -156,6 +201,24 @@ class ThinkPackingTests(unittest.TestCase):  # #177: think only at steps <= N so
             path.write_text(json.dumps({"a#0": " x \n", "a#1": "y"}), encoding="utf-8")
             self.assertEqual(load_rationales(path, 0), {"a#0": "x"})
             self.assertEqual(load_rationales(path, None), {"a#0": "x", "a#1": "y"})
+
+
+class EvalDecodeTests(unittest.TestCase):  # 31/10: the eval decode must stop at <|im_end|> like inference (#104)
+    def test_generation_stops_at_the_turn_end(self):
+        from training.train_planner import generation_kwargs
+
+        class Tok:
+            eos_token_id = 248044
+
+            def convert_tokens_to_ids(self, token):
+                return {"<|im_end|>": 248046}.get(token)
+
+        class Model:
+            generation_config = type("G", (), {"eos_token_id": 248044})()
+
+        kw = generation_kwargs(Tok(), Model())
+        self.assertEqual(kw["eos_token_id"], [248044, 248046])
+        self.assertEqual((kw["do_sample"], kw["max_new_tokens"], kw["pad_token_id"]), (False, 256, 248044))
 
 
 if __name__ == "__main__":

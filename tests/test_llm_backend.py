@@ -1,6 +1,8 @@
+import importlib.util
 import json
 import os
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from lifemate.llm_backend import (LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, snapshot_plan,
@@ -52,6 +54,39 @@ class LocalLLMConfigTests(unittest.TestCase):
         self.assertEqual(reusable_prefix([1, 2, 3], [1, 2, 3, 4], cached=4), 2)  # identical prompt: recompute last
         self.assertEqual(reusable_prefix([1, 2, 3, 4], [1, 2], cached=1), 1)   # never beyond what is cached
         self.assertEqual(reusable_prefix([7, 2], [1, 2], cached=2), 0)
+
+    def test_dev_sampling_needs_the_dev_env_and_never_ships(self):  # v5 T0-a: pass@k on dev only
+        sampled = config(dev_sampling={"temperature": 0.7, "seed": 11})
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": ""}):
+            with self.assertRaisesRegex(ValueError, "LIFEMATE_DEV_SAMPLING"):
+                LocalLLM.from_mapping(sampled)
+            self.assertEqual(LocalLLM.from_config(CONFIG).decoding(), {"do_sample": False, "temperature": None,
+                                                                       "top_p": None, "top_k": None})
+        with unittest.mock.patch.dict(os.environ, {"LIFEMATE_DEV_SAMPLING": "1"}):
+            llm = LocalLLM.from_mapping(sampled)
+            for bad in (0, -1, "0.7"):
+                with self.subTest(temperature=bad), self.assertRaisesRegex(ValueError, "temperature"):
+                    LocalLLM.from_mapping(config(dev_sampling={"temperature": bad, "seed": 1}))
+        self.assertEqual(llm.seed, 11)
+        self.assertEqual(llm.decoding(), {"do_sample": True, "temperature": 0.7, "top_p": 1.0, "top_k": 0})
+        for shipped in (Path(__file__).resolve().parents[1] / "configs" / "container").glob("*.json"):
+            self.assertNotIn("dev_sampling", json.loads(shipped.read_text(encoding="utf-8")), shipped.name)
+
+    def test_four_bit_teacher_config_keeps_its_adapter(self):
+        llm = LocalLLM.from_mapping(config(load_4bit=True, adapter="/runs/planner_1/adapter"))
+        self.assertEqual((llm.load_4bit, llm.adapter), (True, "/runs/planner_1/adapter"))
+        self.assertFalse(LocalLLM.from_config(CONFIG).load_4bit)
+
+    @unittest.skipUnless(
+        all(importlib.util.find_spec(name) for name in ("torch", "transformers", "bitsandbytes")),
+        "NF4 configuration needs torch, transformers, and bitsandbytes",
+    )
+    def test_four_bit_load_kwargs_uses_nf4(self):
+        from lifemate.llm_backend import load_kwargs
+
+        q = load_kwargs(True, "bfloat16")["quantization_config"]
+        self.assertEqual((q.load_in_4bit, q.bnb_4bit_quant_type, q.bnb_4bit_use_double_quant), (True, "nf4", True))
+        self.assertNotIn("quantization_config", load_kwargs(False, "bfloat16"))
 
     def test_snapshot_plan_extends_only_a_still_valid_prefix(self):  # #183
         self.assertEqual(snapshot_plan([1, 2, 3, 4, 5, 6], [1, 2, 3, 4], snap_ids=[1, 2]), (4, 2))
@@ -196,3 +231,18 @@ class AskBiasTests(unittest.TestCase):  # v2.1 #5
             scores = Grid()
             AskBias(1, 2.5, {'{"name": "': 7}, lambda ids: texts[state])(Ids([[0, 1, 2]]), scores)
             self.assertEqual(scores[0, 7], expected)
+
+
+class KernelWarningTest(unittest.TestCase):
+    def test_only_causal_conv1d_fallback_is_dropped(self):
+        import logging
+        import lifemate.llm_backend  # noqa: F401  (installs the filter)
+
+        log = logging.getLogger("transformers.integrations.hub_kernels")
+        msg = ("`{0}` is falling back to its reference PyTorch implementation because `{1}` is not installed. "
+               "This is correct but much slower; install `{1}` for the optimized kernel.")
+        with self.assertLogs(log, "WARNING") as seen:
+            log.warning(msg.format("causal_conv1d_fn", "causal_conv1d"))
+            log.warning(msg.format("chunk_gated_delta_rule", "flash-linear-attention"))
+        self.assertEqual(len(seen.records), 1)
+        self.assertIn("flash-linear-attention", seen.records[0].getMessage())

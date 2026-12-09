@@ -28,6 +28,13 @@ class SbatchScriptTests(unittest.TestCase):
             text = (HPC / name).read_text(encoding="utf-8")
             self.assertIn("PYTHONPATH=$PWD/src/src${PYTHONPATH:+:$PYTHONPATH}", text, name)
 
+    def test_public_run_takes_the_split_for_infer_and_validate(self):
+        # #405: the same job runs private_test; SPLIT already means a split json in planner_train.sbatch.
+        text = (HPC / "public_run.sbatch").read_text(encoding="utf-8")
+        self.assertIn("split=${DATA_SPLIT:-public_test}", text)
+        self.assertEqual(text.count('--split "$split"'), 2)
+        self.assertNotIn("--split public_test", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,7 +22,8 @@ def _clips(item: dict):
             yield turn["audio"], turn["audio_text"]
 
 
-def asr_pairs(records, train_ids: set, dev_ids: set) -> list[tuple[str, str]]:
+def asr_pairs(records, train_ids: set, dev_ids: set, repeat_city: dict | None = None) -> list[tuple[str, str]]:
+    """`repeat_city` (#359): {user_profile city: n} repeats those speakers' clips n times per epoch."""
     if train_ids & dev_ids:
         raise ValueError("train and dev IDs overlap")
     banned = {path for item in records if item["id"] in dev_ids for path, _ in _clips(item)}
@@ -35,7 +36,8 @@ def asr_pairs(records, train_ids: set, dev_ids: set) -> list[tuple[str, str]]:
                 raise ValueError(f"{item['id']}: empty transcript for {path}")
             if path not in banned and path not in seen:
                 seen.add(path)
-                pairs.append((path, text.strip()))
+                city = item.get("context", {}).get("user_profile", {}).get("city")
+                pairs += [(path, text.strip())] * (repeat_city or {}).get(city, 1)
     return pairs
 
 
@@ -100,11 +102,13 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=20261027)
     parser.add_argument("--train-encoder", action="store_true", help="default: encoder frozen")
     parser.add_argument("--limit", type=int, help="smoke runs only: first N pairs")
+    parser.add_argument("--repeat-city", default="", help="#359: e.g. 'Đà Nẵng=2,Huế=2' repeats those speakers' clips")
     parser.add_argument("--spec-augment", action="store_true",
                         help="P32: Whisper SpecAugment during training (time/feature masks 0.05)")
     parser.add_argument("--speed-perturb", default="",
                         help="P32: comma list of speed factors, e.g. 0.9,1.1; each clip uses one at random half the time")
-    parser.add_argument("--extra-pairs", type=Path, help="A2: external corpus pairs.jsonl (A1)")
+    parser.add_argument("--extra-pairs", type=Path, nargs="+", action="extend",
+                        help="A2: external corpus pairs.jsonl (A1); T5-c: also TTS pairs (repeatable, pooled)")
     parser.add_argument("--extra-max-share", type=float, default=0.4, help="A2: cap of extra pairs per epoch")
     parser.add_argument("--save-every-epoch", action="store_true", help="A2: fp16 checkpoint_epoch<N> after each epoch")
     parser.add_argument("--save-from-epoch", type=int, default=3,
@@ -127,8 +131,9 @@ def main(argv=None) -> int:
     folder = args.data_root / "train"
     with (folder / "train.jsonl").open(encoding="utf-8") as stream:
         records = [json.loads(line) for line in stream if line.strip()]
-    pairs = asr_pairs(records, set(split["train"]), set(split["dev"]))[:args.limit]
-    extra = load_extra_pairs(args.extra_pairs) if args.extra_pairs else []
+    repeat = {k: int(v) for k, v in (x.split("=") for x in args.repeat_city.split(",") if x)}
+    pairs = asr_pairs(records, set(split["train"]), set(split["dev"]), repeat)[:args.limit]
+    extra = [pair for path in args.extra_pairs or [] for pair in load_extra_pairs(path)]
     config = json.loads(args.config.read_text(encoding="utf-8"))
 
     args.out.mkdir(parents=True, exist_ok=False)

@@ -1,24 +1,21 @@
 {
  "component": "llm",
  "repo": "/models/llm",
- "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
- "source": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
+ "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+ "source": "https://huggingface.co/Qwen/Qwen3.5-4B",
  "license": "Apache-2.0",
- "repo_created": "2025-08-05T10:58:03Z",
- "revision_committed": "2025-09-17T06:56:53Z",
- "architecture": "Qwen3ForCausalLM (non-thinking instruct)",
- "parameters": 4022468096,
- "parameters_method": "sum of tensor shapes in local safetensors headers; equals HF API safetensors.total",
+ "repo_created": "2026-02-27T14:45:03Z",
+ "revision_committed": "2026-03-02T00:52:52Z",
+ "architecture": "Qwen3_5ForCausalLM via AutoModelForCausalLM (text part; hybrid Gated DeltaNet + full attention)",
+ "parameters": 4205751296,
+ "parameters_method": "sum(p.numel()) after AutoModelForCausalLM load, probe job 6986, 29/10/2026",
  "backend": "transformers AutoModelForCausalLM",
  "dtype": "bfloat16",
  "quantization": null,
  "max_context_tokens": 16384,
- "max_new_tokens": 384,
- "max_new_tokens_note": "P30: 256 -> 384 so a multi-call turn is not cut; the decoder also keeps complete leading blocks of a cut turn",
- "prompt_version": "v1",
- "prompt_version_note": "v1 = prompt LoRA v1-v3 were trained on; switch to v2 only together with an adapter trained on v2 data",
+ "max_new_tokens": 448,
+ "prompt_version": "v3",
  "planner_retries": 1,
- "planner_retries_note": "P30: an invalid turn (bad JSON, tool not offered, invalid ask) is shown back once; nothing reaches the SDK log",
  "generation": {
   "do_sample": false,
   "num_beams": 1,
@@ -34,7 +31,21 @@
   "revision": "2026-10-27 P13 run 1: model emitted two well-formed blocks (Qwen tool header allows several); was 'exactly one block'"
  },
  "offline": "local_files_only=True; weights baked into image at /models/llm",
- "revision_note": "revision = base commit; repo is a local directory baked into the image",
- "prefix_cache": true,
- "prefix_cache_note": "P20.a: reuse KV of the shared prompt prefix between turns; A/B job 6445 same next-call accuracy (50/101), LLM/sample p95 16.0s -> 11.4s"
+ "prefix_cache": false,
+ "prefix_cache_note": "linear-attention layers keep recurrent state that DynamicCache.crop cannot roll back (probe 6986)",
+ "chat_template_kwargs": {
+  "enable_thinking": true
+ },
+ "tool_call_format": "xml <function=...> (decision_decoder accepts it, #33); train with --target-format xml",
+ "think_budget": 64,
+ "think_note": "#177: as llm-qwen35-4b-think.json, but only step 0 thinks (think_max_step 0): later steps are rendered with enable_thinking false and the step-0 rationale stays in its turn as reasoning_content, so training packs a record's steps into one chain again (7911 could not: 3x tokens). Train with --think-max-step 0 --rationales <step-0 keys>.",
+ "think_max_step": 0,
+ "value_snaps": [
+  "date",
+  "minutes",
+  "free_text",
+  "email"
+ ],
+ "weights_note": "#211: merged LoRA planner_8005 (think0, v3, 1545 records; public 62.14, job 8011), text-only Qwen3_5ForCausalLM; build with --build-context models=<dir> where llm/ = runs/planner_8005/merged",
+ "image_note": "#211: Qwen3.5 needs flash-linear-attention in the image: --build-arg EXTRA_PIP='einops==0.8.2 fla-core==0.6.0 flash-linear-attention==0.6.0'; planner_retries now also names the offered tools after an unavailable-tool turn (#200), so public_0141/0511 may differ from 8011"
 }

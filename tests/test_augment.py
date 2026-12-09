@@ -57,6 +57,28 @@ class MaskTests(unittest.TestCase):  # v2.1 #3 (Hammer function masking)
         self.assertTrue(set(ask["arguments"]["params"]) <= set(target["parameters"]["properties"]))
         self.assertEqual(sorted(set_call["arguments"].values()), ["bếp", "k"])  # values never change
 
+    def test_param_descriptions_and_x_ref_follow_the_new_names(self):
+        # 31/10 audit: 78 catalog param descriptions say "lấy từ <app.tool>" and 68 params carry an x-ref; both kept
+        # the original names, so a renamed record pointed at a tool that does not exist and a masked one leaked it.
+        data = catalog()
+        lamp_set = data["apps"][0]["tools"][1]
+        lamp_set["parameters"]["properties"]["id"]["description"] = "ID đèn, lấy từ lamp.list"
+        lamp_set["parameters"]["properties"]["ids"] = {"type": "array", "items": {"type": "string", "x-ref": "lamp.devices"}}
+        tools = tools_for_sample(data, record()["context"])
+        for mask in (False, True):
+            _, new = rename_record(record(), tools, random.Random(5), mask=mask)
+            text = json.dumps([t for t in new if t["name"] != "sys.ask_missing_info"], ensure_ascii=False)
+            self.assertNotIn("lamp.list", text, mask)
+            self.assertNotIn('"lamp.devices"', text, mask)
+            setter = next(t for t in new if "x-ref" in json.dumps(t))
+            app = setter["name"].split(".")[0]
+            props = setter["parameters"]["properties"]
+            ref = next(v for v in props.values() if "x-ref" in v)
+            self.assertEqual(ref["x-ref"], f"{app}.devices")  # collection kept: it must match result keys / returns
+            self.assertEqual(next(v for v in props.values() if "items" in v)["items"]["x-ref"], f"{app}.devices")
+            listing = next(t for t in new if t["kind"] == "read" and t["name"].startswith(app + "."))
+            self.assertIn(listing["name"], ref["description"])
+
     def test_mask_prob_in_augment(self):
         _, tools = augment_record(record(), tools_for_sample(catalog(), record()["context"]), random.Random(0),
                                   AugmentConfig(mask_prob=1.0))
@@ -185,13 +207,34 @@ class CounterfactualTests(unittest.TestCase):  # D4 (#65)
         self.assertEqual(len(new["label"]["tool_calls"]), 2)
         self.assertEqual(new["label"]["tool_results"][-1], {"ok": True, "waiting_for_user": True})
 
-    def test_two_candidates_needs_exactly_one_found_item_feeding_a_write(self):
-        two = cf_record(results=[{"ok": True, "contacts": [{"id": "c_05", "name": "Minh"}, {"id": "c_06", "name": "Minh"}]},
-                                 {"ok": True}])
-        self.assertIsNone(two_candidates_counterfactual(two, cf_tools(), random.Random(0)))
+    def test_two_candidates_skip_actions_on_several_listed_items(self):  # "tắt hết đèn": a twin is one more item
+        both = cf_record(calls=[{"name": "contacts.search", "arguments": {"query": "Minh"}},
+                                {"name": "phone.call", "arguments": {"contact_id": "c_05"}},
+                                {"name": "phone.call", "arguments": {"contact_id": "c_06"}}],
+                         results=[{"ok": True, "contacts": [{"id": "c_05", "name": "Minh"}, {"id": "c_06", "name": "Lan"}]},
+                                  {"ok": True}, {"ok": True}])
+        self.assertIsNone(two_candidates_counterfactual(both, cf_tools(), random.Random(0)))
         unrelated = cf_record(calls=[{"name": "contacts.search", "arguments": {"query": "Minh"}},
                                      {"name": "phone.call", "arguments": {"phone_number": "0912"}}])
         self.assertIsNone(two_candidates_counterfactual(unrelated, cf_tools(), random.Random(0)))
+
+    def test_two_candidates_twin_the_picked_item_of_a_longer_list(self):  # #238: unseen tools list many items
+        listed = [{"id": "c_04", "name": "Lan", "relation": "vợ"}, {"id": "c_05", "name": "Minh", "relation": "bạn"},
+                  {"id": "c_07", "name": "Hà", "relation": "sếp"}]
+        item = cf_record(results=[{"ok": True, "contacts": listed}, {"ok": True}])
+        new, _ = two_candidates_counterfactual(item, cf_tools(), random.Random(0))
+        shown = new["label"]["tool_results"][0]["contacts"]
+        self.assertEqual(len(shown), 4)
+        twin = next(c for c in shown if c["id"] not in {"c_04", "c_05", "c_07"})
+        self.assertEqual({k: v for k, v in twin.items() if k != "id"}, {"name": "Minh", "relation": "bạn"})
+        self.assertEqual(new["label"]["tool_calls"][-1]["arguments"], {"tool_name": "phone.call", "params": ["contact_id"]})
+        self.assertEqual(new["no_target_steps"], [0])  # the read is the original's step: shown, not trained twice
+        self.assertEqual(new["rationale_id"], "r9")
+
+    def test_fresh_ids_for_ids_without_a_number(self):
+        from training.augment import _fresh_ids
+        self.assertEqual(_fresh_ids("light_bedroom", {"x": "light_bedroom2"}, 1), ["light_bedroom3"])
+        self.assertEqual(_fresh_ids("c_05", {"x": "c_06"}, 2), ["c_07", "c_08"])
 
     def test_empty_read_then_list_then_pick(self):
         new, _ = empty_read_counterfactual(cf_record(), cf_tools(), random.Random(0))
@@ -229,7 +272,18 @@ class CounterfactualTests(unittest.TestCase):  # D4 (#65)
         mixed = build_examples([cf_record()], data, {"r9"},
                                augment=AugmentConfig(ask_cf_prob=1.0, empty_read_prob=1.0, uninstall_prob=1.0))
         self.assertEqual({e["id"] for e in mixed}, {"r9", "r9#ask_cf", "r9#empty_read"})
-        self.assertEqual(len(mixed), len(plain) + 3 + 3)
+        self.assertEqual(len(mixed), len(plain) + 2 + 3)  # ask_cf: the ask and the stop after it
+
+    def test_counterfactual_context_keeps_the_original_step_rationale(self):  # think0 (#177) + ask_cf
+        data = {"apps": [{"id": a, "tools": [t for t in cf_tools() if t["name"].startswith(a + ".")]}
+                         for a in ("contacts", "phone", "sys")]}
+        out = build_examples([cf_record()], data, {"r9"}, augment=AugmentConfig(ask_cf_prob=1.0), thinking=True,
+                             rationales={"r9#0": "Tìm Minh trong danh bạ."}, think_max_step=0)
+        ask = next(e for e in out if e["id"] == "r9#ask_cf" and e["step"] == 1)
+        turns = [m for m in ask["messages"] if m["role"] == "assistant"]
+        self.assertEqual(turns[-1].get("reasoning_content"), "Tìm Minh trong danh bạ.")
+        self.assertNotIn("</think>", ask["target"])
+        self.assertIn("sys.ask_missing_info", ask["target"])
 
 
 

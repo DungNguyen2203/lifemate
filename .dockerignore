@@ -9,6 +9,21 @@
 !configs/
 !configs/container/
 !configs/container/*.json
+!configs/container/*.sh
+!configs/container/*.ipynb
+!configs/container/training_code/
+!configs/container/training_code/README.md
+# Training code for the organizer's reproduction check (Docker guide: training_code/ next to predict.sh).
+!configs/*.json
+!configs/pinned/
+!configs/pinned/**
+!pyproject.toml
+!training/
+!training/*.py
+!hpc/
+!hpc/*.sbatch
+!hpc/*.sh
+!hpc/*.py
 
 # Defense in depth against future allow-list expansion.
 **/*_environment/

@@ -63,6 +63,16 @@ def app_holdout_split(records: list[dict], train_ids, holdout_apps) -> dict[str,
     return {"train": train, "dev": dev}
 
 
+def holdout_rest(records: list[dict], fold: dict) -> dict[str, list[str]]:
+    """#208 (plan v4 M-a): the records an app hold-out fold uses for neither side (they install a held-out
+    app that gold never calls). dev = those, train = the fold's train, so the fold's planners can be scored
+    on them (check_eval_ids) and fold-744 = fold dev + rest."""
+    train, dev = set(fold["train"]), set(fold["dev"])
+    if train & dev:
+        raise ValueError("fold train and dev overlap")
+    return {"train": sorted(train), "dev": sorted(r["id"] for r in records if r["id"] not in train | dev)}
+
+
 def persona_halves(ids, groups: dict[str, str], seed: int) -> tuple[list[str], list[str]]:
     """v2.1: split `ids` into two persona-disjoint halves (cross-fit for DPO pairs, #1; tune/gate halves
     of the fold dev for the ask bias, #5). Same greedy group packing as `make_dev_split`."""
@@ -98,10 +108,13 @@ def _holdout_main(args) -> int:
     train_ids = base["train"] if base else [r["id"] for r in records]
     apps = list(HOLDOUT10_APPS) if args.holdout_apps == "holdout10" else [a for a in args.holdout_apps.split(",") if a]
     split = app_holdout_split(records, train_ids, apps)
+    kind = "app_holdout"
+    if args.holdout_rest:
+        split, kind = holdout_rest(records, split), "app_holdout_rest"
     path = args.out / args.name / "split.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", encoding="utf-8") as stream:  # never overwrite a locked split
-        json.dump({"kind": "app_holdout", "holdout_apps": sorted(apps),
+        json.dump({"kind": kind, "holdout_apps": sorted(apps),
                    "base_split": str(args.base_split) if args.base_split else None,
                    "counts": {k: len(v) for k, v in split.items()}, **split}, stream, indent=1)
     print(json.dumps({"path": str(path), "counts": {k: len(v) for k, v in split.items()},
@@ -122,6 +135,8 @@ def main(argv=None) -> int:
                              "'holdout10' = the 10-app large fold of #70)")
     parser.add_argument("--base-split", type=Path, help="with --holdout-apps: keep only this split's train IDs")
     parser.add_argument("--name", default="app_holdout", help="with --holdout-apps: output folder under --out")
+    parser.add_argument("--holdout-rest", action="store_true",
+                        help="with --holdout-apps: write the records the fold leaves out as dev (#208, fold-744)")
     parser.add_argument("--halves", type=Path,
                         help="v2.1: split this split.json's --side into two persona-disjoint halves (half_a/half_b)")
     parser.add_argument("--side", choices=("train", "dev"), default="train", help="with --halves")

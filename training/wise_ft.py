@@ -42,16 +42,35 @@ def lora_deltas(adapter_dir: Path) -> dict:
     return {k: scaling * (b.float() @ a.float()) for k, (b, a) in factors.items()}
 
 
-def stream_merge(weights: dict, adapter_dirs: list[Path], alpha: float) -> int:
-    """weights[k] += alpha * mean_i(delta_i[k]), one module at a time: peak extra memory is one fp32
-    matrix instead of every delta of every adapter (a 4B model's deltas are ~16 GB in fp32)."""
+def ties_delta(deltas: list, density: float):
+    """TIES-Merging (arXiv 2306.01708): keep each delta's top `density` fraction by |value|, elect the
+    sign of the summed kept deltas, average only the kept entries that agree with it (#385 P2)."""
+    import torch
+    stacked = torch.stack(deltas)
+    n = stacked[0].numel()
+    k = max(1, int(n * density))
+    for i in range(len(deltas)):
+        cut = stacked[i].abs().flatten().kthvalue(n - k + 1).values
+        stacked[i][stacked[i].abs() < cut] = 0
+    sign = torch.sign(stacked.sum(0))
+    agree = (torch.sign(stacked) == sign) & (stacked != 0)
+    return (stacked * agree).sum(0) / agree.sum(0).clamp(min=1)
+
+
+def stream_merge(weights: dict, adapter_dirs: list[Path], alpha: float, ties: float | None = None) -> int:
+    """weights[k] += alpha * mean_i(delta_i[k]) (or the TIES merge of them with density `ties`), one
+    module at a time: peak extra memory is one module's deltas instead of every delta of every adapter
+    (a 4B model's deltas are ~16 GB in fp32)."""
     loaded = [_factors(d) for d in adapter_dirs]
     keys = set(loaded[0][1])
     if any(set(f) != keys for _, f in loaded):
         raise ValueError("adapters target different modules")
     for key in sorted(keys):
-        delta = sum(s * (f[key][0].float() @ f[key][1].float()) for s, f in loaded)
-        merge_into(weights, {key: alpha * delta / len(loaded)})
+        if ties is None:
+            delta = sum(s * (f[key][0].float() @ f[key][1].float()) for s, f in loaded) / len(loaded)
+        else:
+            delta = ties_delta([s * (f[key][0].float() @ f[key][1].float()) for s, f in loaded], ties)
+        merge_into(weights, {key: alpha * delta})
     return len(keys)
 
 
@@ -87,9 +106,12 @@ def main(argv=None) -> int:
     parser.add_argument("--adapters", type=Path, nargs="+", required=True)
     parser.add_argument("--alpha", type=parse_alphas, required=True,
                         help="one value, or a comma list (0.6,0.8,1.0): one merged model per alpha in <out>/alpha_<a>")
+    parser.add_argument("--ties", type=float, help="TIES merge with this density (0, 1] instead of the plain mean")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--check-against", type=Path, help="a PEFT-merged model; prints the max abs weight difference")
     args = parser.parse_args(argv)
+    if args.ties is not None and not 0 < args.ties <= 1:
+        parser.error("--ties density must be in (0, 1]")
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -100,13 +122,13 @@ def main(argv=None) -> int:
     for alpha, out in alpha_outputs(args.alpha, args.out):
         model = AutoModelForCausalLM.from_pretrained(config["repo"], dtype=torch.bfloat16, **kwargs)  # fresh base
         with torch.no_grad():
-            modules = stream_merge(dict(model.named_parameters()), args.adapters, alpha)
+            modules = stream_merge(dict(model.named_parameters()), args.adapters, alpha, args.ties)
         model.config.use_cache = True
         out.mkdir(parents=True, exist_ok=False)
         model.save_pretrained(out)
         AutoTokenizer.from_pretrained(config["repo"], **kwargs).save_pretrained(out)
         (out / "wise_ft.json").write_text(json.dumps({
-            "base": f"{config['repo']}@{config['revision']}", "alpha": alpha,
+            "base": f"{config['repo']}@{config['revision']}", "alpha": alpha, "ties": args.ties,
             "adapters": [str(a) for a in args.adapters], "modules": modules,
             "params": sum(p.numel() for p in model.parameters())}, indent=1), encoding="utf-8")
         print(json.dumps({"out": str(out), "alpha": alpha, "adapters": len(args.adapters)}))

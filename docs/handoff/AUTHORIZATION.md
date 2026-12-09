@@ -199,3 +199,11 @@ Operator, nguyên văn: **“bạn hãy bỏ luật cần người khác review 
   - Code của đội không mở, đọc hay parse `public_test_environment/`; chỉ SDK chính thức nạp.
   - **Không bao giờ** dùng public_test để train/tune hay gán nhãn. Không có gold public; điểm public chỉ đến từ portal.
 
+## 17. Private test lên HPC cho #405 — 20/11/2026
+
+Agent hỏi nơi chạy 625 mẫu private_test (GPU local 4GB không đủ, §16 chỉ cấp public). Operator chọn nguyên văn: **“HPC UIT (Recommended)”**. Lựa chọn đó là: upload private_test (manifest, catalog, audio, `private_test_environment/`, `zaic_tools/`) lên Datastore của đội với quyền 700, chạy bằng đúng weights và cấu hình của job 25411, kèm một lượt chạy lại public 634 mẫu để đối chiếu.
+
+- Upload vào `/datastore/<user>/lifemate/data/private_test/` (tar stream, bỏ `__MACOSX`/`.DS_Store`), `chmod -R go-rwx`. Code của đội không mở, đọc hay parse `private_test_environment/`; chỉ SDK chính thức nạp.
+- Chỉ inference, một lần, đúng bản đã đóng băng. **Không bao giờ** dùng private_test để train/tune, gán nhãn hay chọn cấu hình. Không có gold private; điểm private chỉ đến từ BTC.
+- Mọi job qua Slurm và checker theo §10–12.
+

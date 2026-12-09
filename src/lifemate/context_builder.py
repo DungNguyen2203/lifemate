@@ -18,7 +18,8 @@ MAX_CONTEXT_TOKENS = 16_384  # competition ceiling
 # arguments when there is nothing to filter (264/279 train gold queries are verbatim, 60% of reads take none).
 # v5 (v2.1 #8, needs a decision issue before a submission uses it): v3 + description-first tool rendering
 # ("[GHI]"/"[ĐỌC]" tags, "<param>: ID lấy từ kết quả <x-ref>" notes) + an elapsed-minutes hint ("từ X đến giờ").
-PROMPT_VERSIONS = ("v1", "v2", "v3", "v4", "v5")
+# v6 (v5 plan T6-a, D2 #232): v3 + a 14-day weekday calendar line in the system context (from current_time).
+PROMPT_VERSIONS = ("v1", "v2", "v3", "v4", "v5", "v6")
 KIND_TAGS_V5 = {"read": "[ĐỌC] ", "write": "[GHI] ", "meta": ""}
 WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
 KIND_TAGS = {"read": "[đọc] ", "write": "[ghi] ", "meta": ""}
@@ -100,6 +101,17 @@ def calendar_facts(current_time: str) -> dict:
             "this_week": week(monday), "next_week": week(monday + timedelta(days=7)), "example_time": example}
 
 
+def calendar_line(current_time: str) -> str:
+    """v6: the 14 days from today with their weekdays, so "thứ ba tuần sau" is a lookup, not arithmetic."""
+    try:
+        today = datetime.fromisoformat(current_time).date()
+    except (TypeError, ValueError):
+        return ""
+    days = [today + timedelta(days=n) for n in range(14)]
+    return "- Lịch 14 ngày: " + ", ".join(f"{WEEKDAYS[d.weekday()]} {d.isoformat()}" + (" (hôm nay)" if d == today else "")
+                                         for d in days)
+
+
 def value_hints(text: str, current_time: str, elapsed: bool = False) -> str:
     """v3: numbers said in words and every resolvable time in `text`; "" when there is nothing to add.
     A number already written as digits adds nothing; an ambiguous clock ("tám giờ") is left out.
@@ -127,7 +139,7 @@ def value_hints(text: str, current_time: str, elapsed: bool = False) -> str:
 
 
 def _user(text: str, current_time: str, prompt_version: str) -> str:
-    hint = value_hints(text, current_time, elapsed=prompt_version == "v5") if prompt_version in ("v3", "v4", "v5") else ""
+    hint = value_hints(text, current_time, elapsed=prompt_version == "v5") if prompt_version in ("v3", "v4", "v5", "v6") else ""
     return f"{text}\n{hint}" if hint else text
 
 
@@ -167,6 +179,8 @@ def build_messages(request: Request, observations: list[Observation], prompt_ver
         system = SYSTEM_V4.format(**fields)
     else:
         system = SYSTEM.format(**fields)
+    if prompt_version == "v6" and (line := calendar_line(context["current_time"])):
+        system = system.replace("\n- Vị trí", f"\n{line}\n- Vị trí", 1)
     messages: list[dict] = [{"role": "system", "content": system}]
     for turn in request.history:
         if turn["role"] == "user":

@@ -9,7 +9,8 @@ from .data import SPLITS, Dataset
 from .submission import validate_submission, write_submission
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, worker=None) -> int:
+    """`worker`: an already started ModelWorker (the notebook loads models in its own cell); not closed here."""
     parser = argparse.ArgumentParser(description="LifeMate offline agent")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="run invented, fully simulated scenarios")
@@ -43,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "infer":
-            report = _infer(args)
+            report = _infer(args, worker)
             print(json.dumps(report, ensure_ascii=True))
             return 0 if report["complete"] else 2
         if args.command == "demo":
@@ -76,19 +77,25 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _infer(args) -> dict:
+def _infer(args, worker=None) -> dict:
     """Validate everything cheap before the worker loads models or any ToolEnv is created."""
     from functools import partial
 
     from .batch import Pipeline, run_batch
+    from .arg_normalizer import VALUE_SNAPS
     from .inference import InferenceConfig
     from .models import build_models, run_fingerprint
     from .runtime import ToolEnvFactory
     from .worker import ModelWorker, RemotePlanner, RemoteTranscriber
 
     soft = min(args.soft_reserve_seconds, args.budget_seconds / 2)
-    snap = bool(json.loads(Path(args.llm_config).read_text(encoding="utf-8")).get("snap_queries", False))
-    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds, snap_queries=snap,
+    llm = json.loads(Path(args.llm_config).read_text(encoding="utf-8"))
+    snaps = frozenset(llm.get("value_snaps") or ())
+    unknown = snaps - VALUE_SNAPS
+    if unknown:
+        raise ValueError(f"unknown value_snaps {sorted(unknown)}; known: {sorted(VALUE_SNAPS)}")
+    config = InferenceConfig(max_steps=args.max_steps, budget_seconds=args.budget_seconds,
+                             snap_queries=bool(llm.get("snap_queries", False)), value_snaps=tuple(sorted(snaps)),
                              soft_reserve_seconds=soft, rails=not args.no_rails)
     for path in (args.asr_config, args.llm_config):
         json.loads(Path(path).read_text(encoding="utf-8"))
@@ -110,8 +117,10 @@ def _infer(args) -> dict:
         tools_for_sample(catalog, sample.context)
     if not (dataset.folder / "zaic_tools" / "__init__.py").is_file():
         raise ValueError("split SDK is missing")
-    worker = ModelWorker(partial(build_models, str(args.asr_config), str(args.llm_config),
-                                 args.llm_dtype, args.llm_max_memory))
+    owned = worker is None
+    if owned:
+        worker = ModelWorker(partial(build_models, str(args.asr_config), str(args.llm_config),
+                                     args.llm_dtype, args.llm_max_memory))
 
     def set_deadline(deadline):
         worker.deadline = deadline
@@ -128,7 +137,8 @@ def _infer(args) -> dict:
         if worker.alive:  # a killed worker would reload models just to report memory
             resources = worker.call("stats", "peak")
     finally:
-        worker.close()
+        if owned:
+            worker.close()
     report["model_worker_starts"] = worker.starts
     report["resources"] = resources
     if args.budget_seconds != 30.0:

@@ -1,18 +1,19 @@
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
-import torch
-
 from training.probe_fla import compare
 
 
-def save(path, grads, fla, seconds):
-    torch.save({"grads": grads, "meta": {"fla": fla, "step_seconds": [seconds]}}, path)
-
-
+@unittest.skipUnless(importlib.util.find_spec("torch"), "torch is an ML extra")
 class ProbeFlaTests(unittest.TestCase):  # #108
     def test_pass_only_when_gradients_agree_and_one_side_used_fla(self):
+        import torch
+
+        def save(path, grads, fla, seconds):
+            torch.save({"grads": grads, "meta": {"fla": fla, "step_seconds": [seconds]}}, path)
+
         with tempfile.TemporaryDirectory() as tmp:
             a, b, c = (str(Path(tmp) / n) for n in ("a.pt", "b.pt", "c.pt"))
             g = {"w": torch.ones(4)}
