@@ -1,10 +1,12 @@
+import importlib.util
 import json
 import os
 import unittest
 import unittest.mock
 from pathlib import Path
 
-from lifemate.llm_backend import LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, stop_token_ids
+from lifemate.llm_backend import (LocalLLM, ThinkBudget, TokenRunGuard, reusable_prefix, snapshot_plan,
+                                  stop_token_ids)
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "llm-model.example.json"
 
@@ -70,14 +72,30 @@ class LocalLLMConfigTests(unittest.TestCase):
         for shipped in (Path(__file__).resolve().parents[1] / "configs" / "container").glob("*.json"):
             self.assertNotIn("dev_sampling", json.loads(shipped.read_text(encoding="utf-8")), shipped.name)
 
-    def test_four_bit_teacher_loads_nf4_with_its_adapter(self):  # T4: Qwen3.8-27B teacher on normal 2g.35gb
-        from lifemate.llm_backend import load_kwargs
+    def test_four_bit_teacher_config_keeps_its_adapter(self):
         llm = LocalLLM.from_mapping(config(load_4bit=True, adapter="/runs/planner_1/adapter"))
         self.assertEqual((llm.load_4bit, llm.adapter), (True, "/runs/planner_1/adapter"))
+        self.assertFalse(LocalLLM.from_config(CONFIG).load_4bit)
+
+    @unittest.skipUnless(
+        all(importlib.util.find_spec(name) for name in ("torch", "transformers", "bitsandbytes")),
+        "NF4 configuration needs torch, transformers, and bitsandbytes",
+    )
+    def test_four_bit_load_kwargs_uses_nf4(self):
+        from lifemate.llm_backend import load_kwargs
+
         q = load_kwargs(True, "bfloat16")["quantization_config"]
         self.assertEqual((q.load_in_4bit, q.bnb_4bit_quant_type, q.bnb_4bit_use_double_quant), (True, "nf4", True))
         self.assertNotIn("quantization_config", load_kwargs(False, "bfloat16"))
-        self.assertFalse(LocalLLM.from_config(CONFIG).load_4bit)
+
+    def test_snapshot_plan_extends_only_a_still_valid_prefix(self):  # #183
+        self.assertEqual(snapshot_plan([1, 2, 3, 4, 5, 6], [1, 2, 3, 4], snap_ids=[1, 2]), (4, 2))
+        self.assertEqual(snapshot_plan([1, 2, 3, 4, 5], [1, 2, 3], snap_ids=[1, 2, 3]), (3, 3))  # retry: reuse as is
+        self.assertEqual(snapshot_plan([1, 9, 3, 4, 5], [1, 9, 3], snap_ids=[1, 2]), (3, 0))  # stale: fresh prefill
+        self.assertEqual(snapshot_plan([1, 2, 3, 4], [1, 2, 7], snap_ids=[]), (0, 0))  # rendered prefix differs
+        self.assertEqual(snapshot_plan([1, 2, 3], [1, 2, 3], snap_ids=[]), (0, 0))  # nothing left to generate from
+        self.assertFalse(LocalLLM.from_mapping(config()).prefix_snapshot)
+        self.assertTrue(LocalLLM.from_mapping(config(prefix_snapshot=True)).prefix_snapshot)
 
     def test_rejects_context_over_limit(self):
         with self.assertRaisesRegex(ValueError, "16384"):

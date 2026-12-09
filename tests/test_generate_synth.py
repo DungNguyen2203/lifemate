@@ -1,6 +1,5 @@
+import importlib.util
 import unittest
-
-import torch
 
 from training.generate_synth import Teacher
 
@@ -16,6 +15,8 @@ class FakeTokenizer:
         return chat[0]["content"]
 
     def __call__(self, texts, return_tensors, padding):
+        import torch
+
         assert self.padding_side == "left" and padding
         rows = [[ord(c) for c in t] for t in texts]
         width = max(map(len, rows))
@@ -33,11 +34,14 @@ class FakeModel:
         self.batches = []
 
     def generate(self, input_ids, attention_mask, **kwargs):
+        import torch
+
         self.batches.append(input_ids.shape[0])
         reply = torch.tensor([[ord("o"), ord("k"), 9]] * input_ids.shape[0])
         return torch.cat([input_ids, reply], dim=1)
 
 
+@unittest.skipUnless(importlib.util.find_spec("torch"), "torch is an ML extra")
 class TeacherBatchTests(unittest.TestCase):
     def test_transformers_path_batches_and_disables_thinking(self):
         teacher = Teacher.__new__(Teacher)

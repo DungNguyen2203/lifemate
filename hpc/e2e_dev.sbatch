@@ -6,7 +6,7 @@
 # IDS may be a JSON list (dev30.json) or a split.json (its "dev" list, i.e. all 291 dev IDs; IDS_KEY to change).
 # One-variable A/B switches (defaults keep the ASR/LLM settings of the 72.22 run; P30 runtime guards are always on): DIGITS=1 (spoken digits -> numerals),
 # ASR_PROMPT=1 (profile + history context prompt for the final clip), HISTORY_BEAMS (default 1, as the container),
-# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only; TRANSCRIPTS="<json> ..." puts e.g. cross-fit ASR text first, v5 T3), THINK_STEPS=N [THINK_BUDGET=128] (think at steps <= N), TRACES=1 (with ORACLE=1 SAMPLE_SEED: teacher episodes on records it trained on, as SFT data for the student, #249), NO_RAILS=1 (rails off, A/B for #56), ASR_CACHE=1 (reuse identical ASR decodes, runs/asr_cache/; planner-only comparisons, no timing.json, #108), SAMPLE_SEED=<int> [SAMPLE_TEMP=0.7] (dev-only sampled planner for pass@k, v5 T0-a; never a submission). Job name: <github-user>_<issue>_<task> via sbatch -J.
+# LLM_BASE_CONFIG=src/configs/llm-qwen35-4b.json LIFEMATE_FLA=1 for a Qwen3.5 run (#33), PROMPT=v2 (only with an adapter trained on v2 data), NBEST=3 (final-clip N-best, decision #24; only with an adapter trained on N-best data), ORACLE=1 (gold transcripts instead of ASR, diagnostic only; TRANSCRIPTS="<json> ..." puts e.g. cross-fit ASR text first, v5 T3), THINK_STEPS=N [THINK_BUDGET=128] (think at steps <= N), TRACES=1 (with ORACLE=1 SAMPLE_SEED: teacher episodes on records it trained on, as SFT data for the student, #249), NO_RAILS=1 (rails off, A/B for #56), SNAPSHOT=1 (prefix snapshot, #183), ASR_CACHE=1 (reuse identical ASR decodes, runs/asr_cache/; planner-only comparisons, no timing.json, #108), SAMPLE_SEED=<int> [SAMPLE_TEMP=0.7] (dev-only sampled planner for pass@k, v5 T0-a; never a submission). Job name: <github-user>_<issue>_<task> via sbatch -J.
 #SBATCH --job-name=lifemate_e2e
 #SBATCH --account=uit
 #SBATCH --partition=small
@@ -42,6 +42,8 @@ if os.path.isdir(llm_run + "/merged"):
     l.update(repo=llm_run + "/merged", prompt_version=version)
 else:  # T4: 4-bit teacher saved as adapter only; base repo/revision come from LLM_BASE_CONFIG
     l.update(adapter=llm_run + "/adapter", prompt_version=version)
+if os.environ.get("SNAPSHOT") == "1":  # #183: hybrid-model prefix snapshot (latency)
+    l["prefix_snapshot"] = True
 if os.environ.get("SNAP") == "1":  # v2.1 #4: query snapping
     l["snap_queries"] = True
 if os.environ.get("SNAPS"):  # R1 (31/10 audit): e.g. SNAPS=date,minutes,free_text,email

@@ -1,3 +1,4 @@
+import importlib.util
 import tempfile
 import unittest
 import wave
@@ -42,6 +43,7 @@ class TtsSynthTests(unittest.TestCase):  # v5 T5-c (#263), invented records only
         rows = [{"text": "a", "ids": ["r1"]}, {"text": "b", "ids": ["r1", "r9"]}, {"text": "c", "ids": ["r2"]}]
         self.assertEqual(keep_rows(rows, {"r1", "r2"}), [rows[0], rows[2]])
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "numpy is an ML extra")
     def test_writes_16k_mono_pcm16_that_read_wav_accepts(self):
         from lifemate.asr import read_wav
         with tempfile.TemporaryDirectory() as tmp:

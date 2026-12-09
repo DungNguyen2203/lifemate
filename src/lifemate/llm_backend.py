@@ -25,6 +25,18 @@ def reusable_prefix(new_ids: list[int], old_ids: list[int], *, cached: int) -> i
     return max(0, min(common, cached, len(new_ids) - 1))
 
 
+def snapshot_plan(ids: list[int], prefix_ids: list[int], *, snap_ids: list[int]) -> tuple[int, int]:
+    """#183 (hybrid models, whose recurrent state cannot be cropped): (b, start) where b is where the
+    snapshot of this turn ends (the rendered messages without the generation prompt, only when they are
+    exactly a token prefix of the prompt) and start is how much of it the previous snapshot already holds.
+    (0, 0) means no snapshot this turn."""
+    b = len(prefix_ids)
+    if not 0 < b < len(ids) or ids[:b] != prefix_ids:
+        return 0, 0
+    start = len(snap_ids)
+    return b, start if 0 < start <= b and ids[:start] == snap_ids else 0
+
+
 
 class TokenRunGuard:
     """Greedy decoding can loop on one token (job 7082, train_1117: a number of endless zeros until
@@ -136,7 +148,7 @@ class LocalLLM:
                  seed: int, dtype: str = "bfloat16", max_memory: dict | None = None,
                  prefix_cache: bool = False, chat_template_kwargs: dict | None = None,
                  think_budget: int | None = None, ask_bias: float = 0.0, temperature: float | None = None,
-                 load_4bit: bool = False, adapter: str | None = None):
+                 load_4bit: bool = False, adapter: str | None = None, prefix_snapshot: bool = False):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("revision must be a pinned 40-hex commit")
         if not 0 < max_new_tokens < max_context_tokens <= MAX_CONTEXT_TOKENS:
@@ -152,6 +164,10 @@ class LocalLLM:
         # P20.a: keep the KV cache of the previous turn and reuse the shared token prefix
         # (system + tools + earlier turns) instead of re-prefilling it on every generation.
         self.prefix_cache = prefix_cache
+        # #183: Qwen3.5 instead keeps a copy of the cache at the end of the last message and extends it
+        # with only the new turns on the next step (the prefill continues the recurrent state).
+        self.prefix_snapshot = prefix_snapshot
+        self._snap, self._snap_ids = None, []
         # e.g. {"enable_thinking": false} for hybrid-thinking models (Qwen3.5); None for Qwen3-2507
         self.chat_template_kwargs = dict(chat_template_kwargs or {})
         self.think_budget = think_budget  # #148: max rationale tokens when enable_thinking is on
@@ -181,7 +197,8 @@ class LocalLLM:
                    dtype=config["dtype"], prefix_cache=config.get("prefix_cache", False),
                    chat_template_kwargs=config.get("chat_template_kwargs"),
                    think_budget=config.get("think_budget"), ask_bias=config.get("ask_bias", 0.0),
-                   load_4bit=config.get("load_4bit", False), adapter=config.get("adapter"), **overrides)
+                   load_4bit=config.get("load_4bit", False), adapter=config.get("adapter"),
+                   prefix_snapshot=config.get("prefix_snapshot", False), **overrides)
 
     @classmethod
     def from_config(cls, path: Path, **overrides) -> "LocalLLM":
@@ -219,6 +236,30 @@ class LocalLLM:
         before it (a cache kept across samples gave 83/101 turns equal to no-cache). Within a sample
         the cache is still reused between steps."""
         self._cache, self._cached_ids = None, []
+        self._snap, self._snap_ids = None, []
+
+    def _snapshot_cache(self, ids: list[int], messages: list[dict], chat_tools: list[dict], kwargs: dict):
+        """#183: cache holding ids[:b] for this turn's generate (None: no snapshot), and a copy kept for the next."""
+        import copy
+        import torch
+        from transformers import DynamicCache
+
+        prefix = self.tokenizer.apply_chat_template(messages, tools=chat_tools or None, add_generation_prompt=False,
+                                                    tokenize=False, **kwargs)
+        prefix_ids = self.tokenizer(prefix, add_special_tokens=False).input_ids
+        b, start = snapshot_plan(ids, prefix_ids, snap_ids=self._snap_ids)
+        if not b:
+            self._snap, self._snap_ids = None, []
+            return None
+        cache = self._snap if start else DynamicCache(config=self._model.config)
+        with torch.inference_mode():
+            if b > start:
+                self._model(input_ids=torch.tensor([ids[start:b]], device=self._model.device),
+                            past_key_values=cache, use_cache=True, logits_to_keep=1)
+            if cache.get_seq_length() != b:
+                raise RuntimeError(f"snapshot cache holds {cache.get_seq_length()} tokens, expected {b}")
+            self._snap, self._snap_ids = copy.deepcopy(cache), ids[:b]
+        return cache
 
     def _processors(self, prompt_len: int, thinking: bool = True) -> list:
         processors = [TokenRunGuard(prompt_len)]
@@ -262,6 +303,10 @@ class LocalLLM:
             else:
                 self._cache = DynamicCache(config=self._model.config)
             extra["past_key_values"] = self._cache
+        elif self.prefix_snapshot:
+            cache = self._snapshot_cache(inputs["input_ids"][0].tolist(), messages, chat_tools, kwargs)
+            if cache is not None:
+                extra["past_key_values"] = cache
         with torch.inference_mode():
             output = self._model.generate(**inputs, num_beams=1, max_new_tokens=self.max_new_tokens,
                                           **self.decoding(),

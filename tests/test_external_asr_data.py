@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import struct
 import tempfile
@@ -46,6 +47,7 @@ class FleursTests(unittest.TestCase):  # A1 (#66), invented rows only
                                   "source": "fleurs_vi/train"}])
         self.assertEqual(dropped, 1)
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "numpy is an ML extra")
     def test_float32_wav_becomes_pcm16_that_read_wav_accepts(self):
         from lifemate.asr import read_wav
         write_float_wav(self.root / "train" / "a.wav", [0.0, 0.5, -1.0, 2.0] * 4000)
